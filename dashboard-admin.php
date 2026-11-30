@@ -1307,15 +1307,8 @@ require __DIR__ . '/includes/admin-layout-start.php';
           />
         </div>
 
-        <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
-          <!-- Quick Filter by Feature Access -->
-          <div style="display:inline-flex; background:#f1f5f9; padding:3px; border-radius:10px; border:1px solid #e2e8f0;">
-            <button type="button" class="emp-access-pill-btn active" data-access-filter="all" onclick="filterPerusahaanAccess('all', this)" style="padding:5px 12px; border-radius:8px; border:none; background:#fff; font-size:0.78rem; font-weight:700; color:#0f172a; cursor:pointer; box-shadow:0 1px 2px rgba(0,0,0,0.05);">Semua</button>
-            <button type="button" class="emp-access-pill-btn" data-access-filter="granted" onclick="filterPerusahaanAccess('granted', this)" style="padding:5px 12px; border-radius:8px; border:none; background:transparent; font-size:0.78rem; font-weight:700; color:#64748b; cursor:pointer;">Akses Khusus (<span id="countPillGranted"><?php echo $grantedCount; ?></span>)</button>
-            <button type="button" class="emp-access-pill-btn" data-access-filter="standard" onclick="filterPerusahaanAccess('standard', this)" style="padding:5px 12px; border-radius:8px; border:none; background:transparent; font-size:0.78rem; font-weight:700; color:#64748b; cursor:pointer;">Standar (<span id="countPillStandard"><?php echo $standardCount; ?></span>)</button>
-          </div>
-
-          <button type="button" class="emp-hero-btn" onclick="alert('Filter tambahan: Lokasi, Industri, Rentang Tanggal pendaftaran')" style="padding:8px 14px; border-radius:10px; font-size:0.82rem;">
+        <div>
+          <button type="button" class="emp-hero-btn" onclick="alert('Filter tambahan: Lokasi, Industri, Rentang Tanggal pendaftaran')" style="padding:8px 16px; border-radius:10px; font-size:0.84rem;">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>
             Filter
           </button>
@@ -1328,26 +1321,25 @@ require __DIR__ . '/includes/admin-layout-start.php';
           <table class="verify-table" id="empAccessTable">
             <thead>
               <tr>
-                <th style="min-width: 250px;">
+                <th style="min-width: 250px; white-space: nowrap;">
                   <span style="display:inline-flex; align-items:center; gap:6px;">
                     Nama Perusahaan
                     <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M7 15l5 5 5-5M7 9l5-5 5 5"/></svg>
                   </span>
                 </th>
-                <th>Email</th>
-                <th>Telepon</th>
-                <th>NIB</th>
-                <th>PIC</th>
-                <th>Lokasi</th>
-                <th style="text-align: center;">Fitur Khusus</th>
-                <th style="text-align: center;">Status</th>
-                <th style="min-width: 140px;">
+                <th style="white-space: nowrap;">Email</th>
+                <th style="white-space: nowrap;">Telepon</th>
+                <th style="white-space: nowrap;">NIB</th>
+                <th style="white-space: nowrap;">PIC</th>
+                <th style="white-space: nowrap;">Lokasi</th>
+                <th style="text-align: center; white-space: nowrap;">Status</th>
+                <th style="min-width: 140px; white-space: nowrap;">
                   <span style="display:inline-flex; align-items:center; gap:4px;">
                     Tanggal Daftar
                     <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M19 9l-7 7-7-7"/></svg>
                   </span>
                 </th>
-                <th style="text-align: center; width: 120px;">Aksi</th>
+                <th style="text-align: center; width: 120px; white-space: nowrap;"></th>
               </tr>
             </thead>
             <tbody>
@@ -1371,7 +1363,7 @@ require __DIR__ . '/includes/admin-layout-start.php';
                 $eInitials = strtoupper(substr(preg_replace('/[^a-zA-Z]/', '', $eName) ?: 'PT', 0, 2));
               ?>
                 <tr class="emp-row" data-employer="<?php echo htmlspecialchars($eName, ENT_QUOTES, 'UTF-8'); ?>" data-access-state="<?php echo $eStateAttr; ?>" data-status-category="<?php echo $eStatusCategory; ?>" data-search="<?php echo htmlspecialchars($eSearchHaystack, ENT_QUOTES, 'UTF-8'); ?>">
-                  <td>
+                  <td style="white-space: nowrap;">
                     <div style="display:flex; align-items:center; gap:12px;">
                       <div style="width:36px; height:36px; border-radius:50%; background:#eff6ff; color:#2563eb; display:flex; align-items:center; justify-content:center; font-weight:800; font-size:0.80rem; flex-shrink:0; border:1px solid #dbeafe;">
                         <?php echo htmlspecialchars($eInitials, ENT_QUOTES, 'UTF-8'); ?>
@@ -1384,28 +1376,12 @@ require __DIR__ . '/includes/admin-layout-start.php';
                       </div>
                     </div>
                   </td>
-                  <td style="font-size:0.82rem; color:#475569;"><?php echo htmlspecialchars($eEmail, ENT_QUOTES, 'UTF-8'); ?></td>
-                  <td style="font-size:0.82rem; color:#475569;"><?php echo htmlspecialchars($ePhone, ENT_QUOTES, 'UTF-8'); ?></td>
-                  <td style="font-size:0.82rem; color:#475569;"><?php echo htmlspecialchars($eNib, ENT_QUOTES, 'UTF-8'); ?></td>
-                  <td style="font-size:0.82rem; color:#475569; font-weight:600;"><?php echo htmlspecialchars($ePic, ENT_QUOTES, 'UTF-8'); ?></td>
-                  <td style="font-size:0.80rem; color:#475569; max-width:200px;"><?php echo htmlspecialchars($eLocation, ENT_QUOTES, 'UTF-8'); ?></td>
-                  <td style="text-align:center;" class="emp-badge-cell">
-                    <div style="display:inline-flex; align-items:center; gap:8px;">
-                      <span class="pill-badge <?php echo $eAccess ? 'green' : 'gray'; ?>" style="font-size:0.70rem; padding:2px 8px;">
-                        <?php echo $eAccess ? 'Aktif' : 'Standar'; ?>
-                      </span>
-                      <form method="POST" action="dashboard-admin.php?tab=employers" class="emp-action-form" style="margin:0; display:inline-block;">
-                        <input type="hidden" name="action" value="toggle_employer_special_access" />
-                        <input type="hidden" name="employer_name" value="<?php echo htmlspecialchars($eName, ENT_QUOTES, 'UTF-8'); ?>" />
-                        <input type="hidden" name="has_access" class="input-access-state" value="<?php echo $eAccess ? '0' : '1'; ?>" />
-                        <label class="switch-toggle-label" title="<?php echo $eAccess ? 'Cabut izin kualifikasi khusus' : 'Beri izin kualifikasi khusus'; ?>">
-                          <input type="checkbox" <?php echo $eAccess ? 'checked' : ''; ?> onchange="handleEmployerAccessToggle('<?php echo htmlspecialchars(addslashes($eName), ENT_QUOTES, 'UTF-8'); ?>', this.checked, this)" />
-                          <span class="switch-slider"></span>
-                        </label>
-                      </form>
-                    </div>
-                  </td>
-                  <td style="text-align:center;">
+                  <td style="font-size:0.82rem; color:#475569; white-space: nowrap;"><?php echo htmlspecialchars($eEmail, ENT_QUOTES, 'UTF-8'); ?></td>
+                  <td style="font-size:0.82rem; color:#475569; white-space: nowrap;"><?php echo htmlspecialchars($ePhone, ENT_QUOTES, 'UTF-8'); ?></td>
+                  <td style="font-size:0.82rem; color:#475569; white-space: nowrap;"><?php echo htmlspecialchars($eNib, ENT_QUOTES, 'UTF-8'); ?></td>
+                  <td style="font-size:0.82rem; color:#475569; font-weight:600; white-space: nowrap;"><?php echo htmlspecialchars($ePic, ENT_QUOTES, 'UTF-8'); ?></td>
+                  <td style="font-size:0.84rem; color:#334155; white-space: nowrap;"><?php echo htmlspecialchars($eLocation, ENT_QUOTES, 'UTF-8'); ?></td>
+                  <td style="text-align:center; white-space: nowrap;">
                     <?php if ($isVerified): ?>
                       <span class="pill-badge green"><span class="pill-dot"></span> Terverifikasi</span>
                     <?php elseif ($isDitolak): ?>
@@ -1414,8 +1390,8 @@ require __DIR__ . '/includes/admin-layout-start.php';
                       <span class="pill-badge blue"><span class="pill-dot"></span> Dikirim</span>
                     <?php endif; ?>
                   </td>
-                  <td style="font-size:0.78rem; color:#64748b;"><?php echo htmlspecialchars($eCreated, ENT_QUOTES, 'UTF-8'); ?></td>
-                  <td style="text-align:center;">
+                  <td style="font-size:0.78rem; color:#64748b; white-space: nowrap;"><?php echo htmlspecialchars($eCreated, ENT_QUOTES, 'UTF-8'); ?></td>
+                  <td style="text-align:center; white-space: nowrap;">
                     <a href="admin-employer-detail.php?id=<?php echo urlencode($eId); ?>" class="emp-hero-btn" style="padding:6px 14px; font-size:0.78rem; text-decoration:none;">
                       Lihat Detail
                     </a>
@@ -1423,7 +1399,7 @@ require __DIR__ . '/includes/admin-layout-start.php';
                 </tr>
               <?php endforeach; ?>
               <tr id="empNoResultsRow" style="display: none;">
-                <td colspan="10" style="text-align: center; padding: 40px 20px; color: #64748b;">
+                <td colspan="9" style="text-align: center; padding: 40px 20px; color: #64748b;">
                   <div style="font-size: 1.05rem; font-weight: 700; color: #334155; margin-bottom: 4px;">Perusahaan tidak ditemukan</div>
                   <div style="font-size: 0.84rem;">Coba sesuaikan kata kunci pencarian atau filter status.</div>
                 </td>
