@@ -494,14 +494,15 @@ require __DIR__ . '/includes/admin-layout-start.php';
       <div class="flash <?php echo htmlspecialchars($flashType, ENT_QUOTES, 'UTF-8'); ?>"><?php echo htmlspecialchars($flash, ENT_QUOTES, 'UTF-8'); ?></div>
     <?php endif; ?>
 
+    <?php if ($tab !== 'employers'): ?>
     <nav class="admin-subtabs" aria-label="Tab dashboard admin">
       <a href="?tab=verification" class="<?php echo $tab === 'verification' ? 'active' : ''; ?>">Verifikasi</a>
       <a href="?tab=workers" class="<?php echo $tab === 'workers' ? 'active' : ''; ?>">Gig Worker<?php $wQueue = (int)$metrics['workers_pending'] + (int)$metrics['worker_profile_edits_pending']; echo $wQueue > 0 ? ' (' . $wQueue . ')' : ''; ?></a>
       <a href="?tab=projects" class="<?php echo $tab === 'projects' ? 'active' : ''; ?>">Lowongan Proyek<?php echo $metrics['vacancies_review'] > 0 ? ' (' . (int)$metrics['vacancies_review'] . ')' : ''; ?></a>
-      <a href="?tab=employers" class="<?php echo $tab === 'employers' ? 'active' : ''; ?>">Pemberi Kerja <span style="font-size:0.75rem;padding:2px 7px;border-radius:999px;background:#e0f2fe;color:#0284c7;font-weight:800;"><?php echo $empAccessCount; ?> aktif</span></a>
       <a href="?tab=offers" class="<?php echo $tab === 'offers' ? 'active' : ''; ?>">Riwayat Tawaran Proyek</a>
       <a href="?tab=profiling" class="<?php echo $tab === 'profiling' ? 'active' : ''; ?>">Progressive Profiling</a>
     </nav>
+    <?php endif; ?>
 
     <?php if ($tab === 'verification'): ?>
       <div class="admin-toolbar-row">
