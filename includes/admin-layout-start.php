@@ -14,6 +14,7 @@ $sidebarTabs = [
     'verification' => ['title' => 'Verifikasi', 'icon' => '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>'],
     'workers' => ['title' => 'Gig Worker', 'icon' => '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>'],
     'projects' => ['title' => 'Lowongan', 'icon' => '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>'],
+    'employers' => ['title' => 'Perusahaan', 'icon' => '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="2" width="16" height="20" rx="2" ry="2"/><line x1="9" y1="22" x2="9" y2="22.01"/><line x1="15" y1="22" x2="15.01" y2="22"/><line x1="9" y1="6" x2="9.01" y2="6"/><line x1="15" y1="6" x2="15.01" y2="6"/><line x1="9" y1="10" x2="9.01" y2="10"/><line x1="15" y1="10" x2="15.01" y2="10"/><line x1="9" y1="14" x2="9.01" y2="14"/><line x1="15" y1="14" x2="15.01" y2="14"/><line x1="9" y1="18" x2="9.01" y2="18"/><line x1="15" y1="18" x2="15.01" y2="18"/></svg>'],
     'profiling' => ['title' => 'Progressive Profiling', 'icon' => '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>'],
 ];
 ?>
@@ -72,15 +73,31 @@ $sidebarTabs = [
     <header class="app-navbar">
       <div class="navbar-left">
         <div class="breadcrumbs">
-          <a href="karirhub-home.php" style="color:inherit;text-decoration:none;">Beranda</a>
-          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
-          <span class="current"><?php echo htmlspecialchars($breadcrumbCurrent, ENT_QUOTES, 'UTF-8'); ?></span>
+          <span style="display:inline-flex;align-items:center;gap:6px;color:#94a3b8;font-size:0.85rem;margin-right:8px;">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="15 18 9 12 15 6"/></svg>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"/></svg>
+            <span style="color:#cbd5e1;margin-left:2px;">|</span>
+          </span>
+          <?php if (!empty($breadcrumbLinks) && is_array($breadcrumbLinks)): ?>
+            <?php foreach ($breadcrumbLinks as $bLink): ?>
+              <?php if (!empty($bLink['url'])): ?>
+                <a href="<?php echo htmlspecialchars($bLink['url'], ENT_QUOTES, 'UTF-8'); ?>" style="color:inherit;text-decoration:none;"><?php echo htmlspecialchars($bLink['label'], ENT_QUOTES, 'UTF-8'); ?></a>
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
+              <?php else: ?>
+                <span class="current"><?php echo htmlspecialchars($bLink['label'], ENT_QUOTES, 'UTF-8'); ?></span>
+              <?php endif; ?>
+            <?php endforeach; ?>
+          <?php else: ?>
+            <a href="karirhub-home.php" style="color:inherit;text-decoration:none;">Beranda</a>
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
+            <span class="current"><?php echo htmlspecialchars($breadcrumbCurrent, ENT_QUOTES, 'UTF-8'); ?></span>
+          <?php endif; ?>
         </div>
       </div>
       <div class="navbar-center">
         <form class="search-bar admin-search-mini" method="get" action="dashboard-admin.php">
           <input type="hidden" name="tab" value="<?php echo htmlspecialchars($adminTab, ENT_QUOTES, 'UTF-8'); ?>" />
-          <input type="text" name="q" placeholder="Cari pendaftaran, pemberi kerja, atau lowongan..." value="<?php echo htmlspecialchars($adminSearchQ, ENT_QUOTES, 'UTF-8'); ?>" />
+          <input type="text" name="q" placeholder="Cari lowongan, pemberi kerja, pencari kerja, ata..." value="<?php echo htmlspecialchars($adminSearchQ, ENT_QUOTES, 'UTF-8'); ?>" />
         </form>
       </div>
       <div class="navbar-right">

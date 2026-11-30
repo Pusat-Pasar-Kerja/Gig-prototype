@@ -192,25 +192,91 @@ function gig_employer_set_special_req_access(string $employerUsername, bool $has
 }
 
 /**
- * Gathers all known employers across vacancies, registrations, and permissions.
+ * Returns the filesystem path to the employers directory storage JSON.
+ */
+function gig_employers_directory_filepath(): string
+{
+    return __DIR__ . '/../data/employers_directory.json';
+}
+
+/**
+ * Loads the base employers directory.
  *
- * @return list<array{
- *   username: string,
- *   name: string,
- *   industry: string,
- *   vacancies_count: int,
- *   has_access: bool,
- *   granted_at: string,
- *   granted_by: string
- * }>
+ * @return list<array<string, mixed>>
+ */
+function gig_employers_directory_load(): array
+{
+    $file = gig_employers_directory_filepath();
+    if (file_exists($file)) {
+        $raw = file_get_contents($file);
+        $decoded = json_decode($raw ?: '', true);
+        if (is_array($decoded) && $decoded !== []) {
+            return $decoded;
+        }
+    }
+    return [];
+}
+
+/**
+ * Finds a specific employer by ID, slug, or company name.
+ *
+ * @param string $idOrNameOrSlug
+ * @return array<string, mixed>|null
+ */
+function gig_get_employer_detail(string $idOrNameOrSlug): ?array
+{
+    $all = gig_get_all_employers_with_access();
+    $lookup = strtolower(trim($idOrNameOrSlug));
+    if ($lookup === '') {
+        return null;
+    }
+
+    foreach ($all as $item) {
+        $itemId = strtolower((string)($item['id'] ?? ''));
+        $itemSlug = strtolower((string)($item['slug'] ?? ''));
+        $itemName = strtolower((string)($item['name'] ?? ''));
+
+        if ($itemId === $lookup || $itemSlug === $lookup || $itemName === $lookup || ('#' . $itemId) === $lookup) {
+            // Attach specific audit logs
+            $item['audit_logs'] = gig_feature_audit_get_logs((string)$item['name'], 20);
+
+            // Attach vacancies posted by this employer
+            $vacancies = function_exists('gig_project_vacancies') ? gig_project_vacancies() : [];
+            $matchingVacancies = [];
+            foreach ($vacancies as $v) {
+                if (strcasecmp(trim((string)($v['employer'] ?? '')), (string)$item['name']) === 0) {
+                    $matchingVacancies[] = $v;
+                }
+            }
+            $item['vacancies'] = $matchingVacancies;
+            return $item;
+        }
+    }
+
+    return null;
+}
+
+/**
+ * Returns a list of all known employers with their feature access permissions and directory data.
+ *
+ * @return list<array<string, mixed>>
  */
 function gig_get_all_employers_with_access(): array
 {
     require_once __DIR__ . '/project-vacancies.php';
     $accessMap = gig_feature_access_load();
-    $employers = [];
+    $directory = gig_employers_directory_load();
 
-    // 1. Collect from vacancies
+    // Map by lowercase name or slug
+    $employers = [];
+    foreach ($directory as $entry) {
+        $k = strtolower((string)$entry['name']);
+        $entry['username'] = $entry['name'];
+        $entry['vacancies_count'] = 0;
+        $employers[$k] = $entry;
+    }
+
+    // 1. Collect and count from vacancies
     $vacancies = function_exists('gig_project_vacancies') ? gig_project_vacancies() : [];
     foreach ($vacancies as $v) {
         $empName = trim((string)($v['employer'] ?? ''));
@@ -220,9 +286,21 @@ function gig_get_all_employers_with_access(): array
         $k = strtolower($empName);
         if (!isset($employers[$k])) {
             $employers[$k] = [
+                'id'              => substr(md5($k), 0, 8),
+                'slug'            => preg_replace('/[^a-z0-9]+/', '-', $k),
                 'username'        => $empName,
                 'name'            => $empName,
                 'industry'        => (string)($v['category'] ?? 'Umum'),
+                'email'           => strtolower(preg_replace('/[^a-z0-9]/', '', $empName)) . '@example.com',
+                'phone'           => '-',
+                'nib'             => '-',
+                'pic'             => '-',
+                'location'        => (string)($v['location'] ?? 'Jakarta Selatan'),
+                'status'          => 'terverifikasi',
+                'status_label'    => 'Terverifikasi',
+                'created_at'      => '2026-11-20 10:00',
+                'deadline_at'     => '2026-11-23 15:30',
+                'sla_label'       => 'Selesai',
                 'vacancies_count' => 0,
             ];
         }
@@ -243,38 +321,24 @@ function gig_get_all_employers_with_access(): array
             $k = strtolower($cName);
             if (!isset($employers[$k])) {
                 $employers[$k] = [
+                    'id'              => substr(md5($k), 0, 8),
+                    'slug'            => preg_replace('/[^a-z0-9]+/', '-', $k),
                     'username'        => $cName,
                     'name'            => $cName,
                     'industry'        => (string)($r['industry'] ?? 'Umum'),
+                    'email'           => (string)($r['siapkerja_email'] ?? '-'),
+                    'phone'           => (string)($r['phone_pic'] ?? '-'),
+                    'nib'             => (string)($r['nik_pic'] ?? '-'),
+                    'pic'             => (string)($r['nama_pic'] ?? '-'),
+                    'location'        => 'Indonesia',
+                    'status'          => (string)($r['status'] ?? 'terverifikasi'),
+                    'status_label'    => ucfirst((string)($r['status'] ?? 'Terverifikasi')),
+                    'created_at'      => (string)($r['created_at'] ?? '2026-11-20 10:00'),
+                    'deadline_at'     => '2026-12-01 15:30',
+                    'sla_label'       => '3 hari lagi',
                     'vacancies_count' => 0,
                 ];
             }
-        }
-    }
-
-    // 3. Collect from access map (any employers added directly)
-    foreach ($accessMap as $k => $info) {
-        if (!isset($employers[$k])) {
-            $employers[$k] = [
-                'username'        => $info['name'],
-                'name'            => $info['name'],
-                'industry'        => 'Umum',
-                'vacancies_count' => 0,
-            ];
-        }
-    }
-
-    // Always include PT Talenta Digital Indonesia and PT ABC as defaults
-    $defaults = ['PT ABC' => 'Teknologi Informasi', 'PT Talenta Digital Indonesia' => 'Teknologi Informasi'];
-    foreach ($defaults as $dName => $dInd) {
-        $k = strtolower($dName);
-        if (!isset($employers[$k])) {
-            $employers[$k] = [
-                'username'        => $dName,
-                'name'            => $dName,
-                'industry'        => $dInd,
-                'vacancies_count' => 0,
-            ];
         }
     }
 
@@ -296,17 +360,6 @@ function gig_get_all_employers_with_access(): array
         $emp['granted_by'] = $grantedBy;
         $result[] = $emp;
     }
-
-    // Sort: employers with access first, then by vacancies count DESC, then by name ASC
-    usort($result, static function ($a, $b) {
-        if ($a['has_access'] !== $b['has_access']) {
-            return $a['has_access'] ? -1 : 1;
-        }
-        if ($a['vacancies_count'] !== $b['vacancies_count']) {
-            return $b['vacancies_count'] <=> $a['vacancies_count'];
-        }
-        return strcasecmp($a['name'], $b['name']);
-    });
 
     return $result;
 }
