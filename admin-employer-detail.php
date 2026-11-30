@@ -549,10 +549,10 @@ require __DIR__ . '/includes/admin-layout-start.php';
       </div>
     </div>
     <div>
-      <button type="button" class="emp-hero-btn" onclick="alert('Rincian kelengkapan dokumen legalitas dan verifikasi perusahaan')">
+      <a href="admin-employer-verify.php?id=<?php echo urlencode((string)$employer['id']); ?>" class="emp-hero-btn" style="text-decoration:none; display:inline-flex; align-items:center; gap:8px;">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
         Lihat Rincian Verifikasi
-      </button>
+      </a>
     </div>
   </div>
 

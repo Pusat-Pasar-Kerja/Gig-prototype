@@ -252,14 +252,111 @@ function gig_employers_directory_filepath(): string
 function gig_employers_directory_load(): array
 {
     $file = gig_employers_directory_filepath();
+    $data = [];
     if (file_exists($file)) {
-        $raw = file_get_contents($file);
+        $raw = @file_get_contents($file);
         $decoded = json_decode($raw ?: '', true);
         if (is_array($decoded) && $decoded !== []) {
-            return $decoded;
+            $data = $decoded;
         }
     }
-    return [];
+
+    // Merge session overrides if any
+    gig_feature_ensure_session();
+    if (!empty($_SESSION['employers_directory_overrides']) && is_array($_SESSION['employers_directory_overrides'])) {
+        foreach ($data as &$entry) {
+            $eid = strtolower((string)($entry['id'] ?? ''));
+            $ename = strtolower((string)($entry['name'] ?? ''));
+            foreach ($_SESSION['employers_directory_overrides'] as $okey => $ovals) {
+                if ($okey === $eid || $okey === $ename || ('#' . $eid) === $okey) {
+                    if (is_array($ovals)) {
+                        foreach ($ovals as $k => $v) {
+                            $entry[$k] = $v;
+                        }
+                    }
+                }
+            }
+        }
+        unset($entry);
+    }
+
+    return $data;
+}
+
+/**
+ * Updates an employer's verification status and saves it to directory storage & session.
+ */
+function gig_employer_set_verification_status(string $idOrName, string $status, ?string $adminNote = null, string $verifierName = 'Admin KarirHub'): bool
+{
+    gig_feature_ensure_session();
+    $file = gig_employers_directory_filepath();
+    $list = gig_employers_directory_load();
+    $lookup = strtolower(trim($idOrName));
+    $empName = '';
+
+    $statusLabelMap = [
+        'terverifikasi' => 'Terverifikasi',
+        'ditolak'       => 'Ditolak',
+        'perlu_revisi'  => 'Perlu Revisi',
+        'dikirim'       => 'Dikirim',
+        'dalam_proses'  => 'Dalam Proses',
+    ];
+    $statusNorm = strtolower($status);
+    $statusLabel = $statusLabelMap[$statusNorm] ?? ucfirst($statusNorm);
+
+    foreach ($list as &$item) {
+        $itemId = strtolower((string)($item['id'] ?? ''));
+        $itemSlug = strtolower((string)($item['slug'] ?? ''));
+        $itemName = strtolower((string)($item['name'] ?? ''));
+
+        if ($itemId === $lookup || $itemSlug === $lookup || $itemName === $lookup || ('#' . $itemId) === $lookup) {
+            $item['status'] = $statusNorm;
+            $item['status_label'] = $statusLabel;
+            $item['verifier_name'] = $verifierName;
+            $item['verified_at'] = date('Y-m-d H:i:s');
+            if ($adminNote !== null && trim($adminNote) !== '') {
+                $item['admin_note'] = trim($adminNote);
+            }
+            $empName = (string)$item['name'];
+            break;
+        }
+    }
+    unset($item);
+
+    // Save to session override
+    if (!isset($_SESSION['employers_directory_overrides']) || !is_array($_SESSION['employers_directory_overrides'])) {
+        $_SESSION['employers_directory_overrides'] = [];
+    }
+    $_SESSION['employers_directory_overrides'][$lookup] = [
+        'status'        => $statusNorm,
+        'status_label'  => $statusLabel,
+        'verifier_name' => $verifierName,
+        'verified_at'   => date('Y-m-d H:i:s'),
+        'admin_note'    => $adminNote,
+    ];
+
+    // Try saving to JSON file
+    $fileSaved = false;
+    try {
+        $encoded = json_encode($list, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+        if ($encoded !== false) {
+            $written = @file_put_contents($file, $encoded, LOCK_EX);
+            if ($written !== false) {
+                $fileSaved = true;
+            }
+        }
+    } catch (Throwable $e) {}
+
+    // Record verification audit log
+    if ($empName === '') {
+        $empName = $idOrName;
+    }
+    $action = ($statusNorm === 'terverifikasi') ? 'grant' : (($statusNorm === 'ditolak') ? 'revoke' : 'verify_revision');
+    $actionLabel = ($statusNorm === 'terverifikasi') ? 'Verifikasi Disetujui' : (($statusNorm === 'ditolak') ? 'Verifikasi Ditolak' : 'Permintaan Revisi');
+    $detail = "Petugas {$verifierName} menetapkan keputusan verifikasi: \"{$statusLabel}\" untuk pemberi kerja \"{$empName}\"." . ($adminNote ? " Catatan: {$adminNote}" : "");
+    gig_feature_audit_add($empName, $action, $detail, $verifierName);
+
+    return $fileSaved || isset($_SESSION['employers_directory_overrides'][$lookup]);
 }
 
 /**
