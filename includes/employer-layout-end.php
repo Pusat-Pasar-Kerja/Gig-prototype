@@ -237,29 +237,29 @@ declare(strict_types=1);
           transition: border-color .16s ease, background-color .16s ease, box-shadow .16s ease;
         }
         .gig-inline-radio label:hover {
-          border-color: #0ea5e9;
-          background: #f0f9ff;
+          border-color: #94a3b8;
+          background: #ffffff;
         }
         .gig-inline-radio label:has(input[type="radio"]:checked) {
-          border-color: #0ea5e9;
-          background: #f0f9ff;
-          box-shadow: 0 0 0 1px #0ea5e9;
+          border-color: #94a3b8;
+          background: #ffffff;
+          box-shadow: none;
         }
         .gig-inline-radio input[type="radio"] {
           margin-top: 2px;
           width: 16px;
           height: 16px;
           flex-shrink: 0;
-          accent-color: #0ea5e9;
           cursor: pointer;
         }
         .gig-inline-radio span {
           display: block;
           text-align: left;
           flex: 1;
+          color: #0f172a;
         }
         .gig-inline-radio input[type="radio"]:checked + span {
-          color: #0369a1;
+          color: #0f172a;
         }
         .gig-inline-radio small {
           display: block;
