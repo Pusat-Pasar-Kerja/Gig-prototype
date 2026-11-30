@@ -20,7 +20,7 @@ $tab = (string)($_GET['tab'] ?? 'verification');
 if ($tab === 'overview') {
     $tab = 'verification';
 }
-$allowedTabs = ['verification', 'workers', 'projects', 'offers', 'profiling'];
+$allowedTabs = ['verification', 'workers', 'projects', 'employers', 'offers', 'profiling'];
 if (!in_array($tab, $allowedTabs, true)) {
     $tab = 'verification';
 }
@@ -254,6 +254,42 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             ? 'Batas kemunculan harian (cooldown) berhasil di-reset! Pop-up akan langsung muncul kembali saat user membuka halaman.'
             : 'Gagal me-reset status kemunculan harian.';
         $flashType = $ok ? 'success' : 'error';
+    } elseif ($action === 'toggle_employer_special_access') {
+        require_once __DIR__ . '/includes/feature-access.php';
+        $targetEmp = trim((string)($_POST['employer_name'] ?? ''));
+        $targetAccess = !empty($_POST['has_access']);
+        $redirectTab = 'employers';
+        $searchQueryParam = trim((string)($_POST['q'] ?? ''));
+        $filterStateParam = trim((string)($_POST['state'] ?? ''));
+        $ok = gig_employer_set_special_req_access($targetEmp, $targetAccess, 'Admin KarirHub');
+        if ($targetAccess) {
+            $flash = "Akses fitur Kualifikasi Khusus berhasil diberikan kepada \"{$targetEmp}\".";
+        } else {
+            $flash = "Akses fitur Kualifikasi Khusus untuk \"{$targetEmp}\" telah dicabut (kembali ke fitur standar).";
+        }
+        $flashType = $ok ? 'success' : 'error';
+
+        if (!empty($_POST['is_ajax'])) {
+            header('Content-Type: application/json; charset=utf-8');
+            echo json_encode([
+                'ok'            => $ok,
+                'has_access'    => $targetAccess,
+                'employer_name' => $targetEmp,
+                'flash'         => $flash,
+                'flash_type'    => $flashType,
+            ]);
+            exit;
+        }
+
+        $params = ['tab' => $redirectTab, 'msg' => $flash, 'type' => $flashType];
+        if ($searchQueryParam !== '') {
+            $params['q'] = $searchQueryParam;
+        }
+        if ($filterStateParam !== '') {
+            $params['state'] = $filterStateParam;
+        }
+        header('Location: dashboard-admin.php?' . http_build_query($params));
+        exit;
     }
 
     header('Location: dashboard-admin.php?tab=' . urlencode($redirectTab) . '&msg=' . urlencode($flash) . '&type=' . urlencode($flashType));
@@ -411,6 +447,10 @@ if (!function_exists('admin_state_tab_url')) {
     }
 }
 
+require_once __DIR__ . '/includes/feature-access.php';
+$allEmployersAccess = gig_get_all_employers_with_access();
+$empAccessCount = count(array_filter($allEmployersAccess, fn($e) => !empty($e['has_access'])));
+
 $adminTab = $tab;
 $pageTitle = 'Dashboard Admin';
 $breadcrumbCurrent = 'Dashboard';
@@ -418,6 +458,8 @@ if ($tab === 'workers') {
     $breadcrumbCurrent = 'Verifikasi Gig Worker';
 } elseif ($tab === 'projects') {
     $breadcrumbCurrent = 'Verifikasi Lowongan Proyek';
+} elseif ($tab === 'employers') {
+    $breadcrumbCurrent = 'Hak Akses Pemberi Kerja';
 } elseif ($tab === 'offers') {
     $breadcrumbCurrent = 'Riwayat Tawaran Proyek';
 } elseif ($tab === 'profiling') {
@@ -432,6 +474,8 @@ require __DIR__ . '/includes/admin-layout-start.php';
           $mainHeading = 'Verifikasi Gig Worker';
       } elseif ($tab === 'projects') {
           $mainHeading = 'Verifikasi Lowongan Proyek';
+      } elseif ($tab === 'employers') {
+          $mainHeading = 'Kelola Akses Fitur Pemberi Kerja';
       } elseif ($tab === 'offers') {
           $mainHeading = 'Riwayat Tawaran Proyek';
       } elseif ($tab === 'profiling') {
@@ -450,6 +494,7 @@ require __DIR__ . '/includes/admin-layout-start.php';
       <a href="?tab=verification" class="<?php echo $tab === 'verification' ? 'active' : ''; ?>">Verifikasi</a>
       <a href="?tab=workers" class="<?php echo $tab === 'workers' ? 'active' : ''; ?>">Gig Worker<?php $wQueue = (int)$metrics['workers_pending'] + (int)$metrics['worker_profile_edits_pending']; echo $wQueue > 0 ? ' (' . $wQueue . ')' : ''; ?></a>
       <a href="?tab=projects" class="<?php echo $tab === 'projects' ? 'active' : ''; ?>">Lowongan Proyek<?php echo $metrics['vacancies_review'] > 0 ? ' (' . (int)$metrics['vacancies_review'] . ')' : ''; ?></a>
+      <a href="?tab=employers" class="<?php echo $tab === 'employers' ? 'active' : ''; ?>">Pemberi Kerja <span style="font-size:0.75rem;padding:2px 7px;border-radius:999px;background:#e0f2fe;color:#0284c7;font-weight:800;"><?php echo $empAccessCount; ?> aktif</span></a>
       <a href="?tab=offers" class="<?php echo $tab === 'offers' ? 'active' : ''; ?>">Riwayat Tawaran Proyek</a>
       <a href="?tab=profiling" class="<?php echo $tab === 'profiling' ? 'active' : ''; ?>">Progressive Profiling</a>
     </nav>
@@ -1099,6 +1144,356 @@ require __DIR__ . '/includes/admin-layout-start.php';
 
         if (searchInput) {
           searchInput.addEventListener('input', filterVacancies);
+        }
+      });
+      </script>
+    <?php endif; ?>
+
+    <?php if ($tab === 'employers'): ?>
+      <?php
+        $empSearchQ = strtolower(trim((string)($_GET['q'] ?? '')));
+        $empFilterState = (string)($_GET['state'] ?? 'all');
+        $totalEmp = count($allEmployersAccess);
+        $grantedCount = $empAccessCount;
+        $standardCount = $totalEmp - $grantedCount;
+      ?>
+      <section class="admin-kpi-grid" style="grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); margin-bottom: 20px;">
+        <article class="admin-kpi-card" style="border-left: 4px solid #64748b;">
+          <div class="kpi-label">Total Pemberi Kerja</div>
+          <div class="kpi-value" id="kpiTotalEmp"><?php echo $totalEmp; ?></div>
+          <div class="kpi-sub">Terdata pada sistem KarirHub Gig</div>
+        </article>
+        <article class="admin-kpi-card" style="border-left: 4px solid #0ea5e9;">
+          <div class="kpi-label">Akses Kualifikasi Khusus Aktif</div>
+          <div class="kpi-value" style="color: #0284c7;" id="kpiGrantedEmp"><?php echo $grantedCount; ?></div>
+          <div class="kpi-sub">Diberikan izin menambah syarat khusus</div>
+        </article>
+        <article class="admin-kpi-card" style="border-left: 4px solid #94a3b8;">
+          <div class="kpi-label">Fitur Standar (Tanpa Akses)</div>
+          <div class="kpi-value" style="color: #64748b;" id="kpiStandardEmp"><?php echo $standardCount; ?></div>
+          <div class="kpi-sub">Menggunakan formulir lowongan standar</div>
+        </article>
+      </section>
+
+      <section class="verify-board">
+        <div class="verify-board-head" style="border-bottom: 1px solid #eef2f7; padding-bottom: 14px;">
+          <div>
+            <h2>Hak Akses Fitur Kualifikasi Khusus</h2>
+            <div style="font-size:0.84rem; color:#64748b; margin-top: 4px; max-width: 820px; line-height: 1.45;">
+              Pilih pemberi kerja yang diberikan akses untuk menggunakan fitur <strong>Wajibkan Kualifikasi Khusus</strong> (sertifikasi, lisensi resmi, portofolio, dan unggah dokumen) saat memasang lowongan proyek. Pemberi kerja yang belum memiliki akses hanya akan melihat formulir lowongan standar.
+            </div>
+          </div>
+        </div>
+
+        <div style="padding: 14px 18px; border-bottom: 1px solid #eef2f7; display: flex; justify-content: space-between; align-items: center; gap: 14px; flex-wrap: wrap; background: #fafafa;">
+          <!-- Filter pills -->
+          <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
+            <button type="button" class="emp-filter-btn <?php echo $empFilterState === 'all' ? 'active' : ''; ?>" data-state="all" onclick="setEmployerFilterState('all', this)" style="padding: 6px 14px; border-radius: 999px; font-size: 0.82rem; font-weight: 700; border: 1px solid #cbd5e1; background: #fff; cursor: pointer;">
+              Semua (<span id="countPillAll"><?php echo $totalEmp; ?></span>)
+            </button>
+            <button type="button" class="emp-filter-btn <?php echo $empFilterState === 'granted' ? 'active' : ''; ?>" data-state="granted" onclick="setEmployerFilterState('granted', this)" style="padding: 6px 14px; border-radius: 999px; font-size: 0.82rem; font-weight: 700; border: 1px solid #cbd5e1; background: #fff; cursor: pointer;">
+              Akses Aktif (<span id="countPillGranted"><?php echo $grantedCount; ?></span>)
+            </button>
+            <button type="button" class="emp-filter-btn <?php echo $empFilterState === 'standard' ? 'active' : ''; ?>" data-state="standard" onclick="setEmployerFilterState('standard', this)" style="padding: 6px 14px; border-radius: 999px; font-size: 0.82rem; font-weight: 700; border: 1px solid #cbd5e1; background: #fff; cursor: pointer;">
+              Fitur Standar (<span id="countPillStandard"><?php echo $standardCount; ?></span>)
+            </button>
+          </div>
+
+          <!-- Search input -->
+          <div style="position: relative; max-width: 320px; width: 100%;">
+            <input
+              type="text"
+              id="empSearchInput"
+              placeholder="Cari nama pemberi kerja / bidang..."
+              value="<?php echo htmlspecialchars($empSearchQ, ENT_QUOTES, 'UTF-8'); ?>"
+              style="width: 100%; border: 1px solid #cbd5e1; border-radius: 10px; padding: 8px 12px 8px 34px; font-size: 0.84rem; background: #fff url(&quot;data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%2394a3b8' stroke-width='2'%3E%3Ccircle cx='7' cy='7' r='5'/%3E%3Cpath d='M11 11l3 3'/%3E%3C/svg%3E&quot;) 10px center no-repeat; box-sizing: border-box;"
+            />
+          </div>
+        </div>
+
+        <div style="overflow-x: auto;">
+          <table class="verify-table" id="empAccessTable">
+            <thead>
+              <tr>
+                <th style="width: 44px; text-align: center;">#</th>
+                <th>Pemberi Kerja / Perusahaan</th>
+                <th>Bidang / Kategori</th>
+                <th style="text-align: center;">Lowongan</th>
+                <th style="text-align: center;">Status Izin Fitur</th>
+                <th>Diberikan Pada</th>
+                <th style="text-align: center; width: 150px;">Aksi</th>
+              </tr>
+            </thead>
+            <tbody>
+              <?php foreach ($allEmployersAccess as $idx => $empItem):
+                $eName = (string)$empItem['name'];
+                $eAccess = !empty($empItem['has_access']);
+                $eInitials = strtoupper(substr(preg_replace('/[^a-zA-Z]/', '', $eName) ?: 'PT', 0, 2));
+                $eStateAttr = $eAccess ? 'granted' : 'standard';
+                $eSearchHaystack = strtolower($eName . ' ' . ($empItem['industry'] ?? ''));
+              ?>
+                <tr class="emp-row" data-employer="<?php echo htmlspecialchars($eName, ENT_QUOTES, 'UTF-8'); ?>" data-state="<?php echo $eStateAttr; ?>" data-search="<?php echo htmlspecialchars($eSearchHaystack, ENT_QUOTES, 'UTF-8'); ?>">
+                  <td style="text-align: center; color: #94a3b8; font-size: 0.82rem; font-weight: 700;"><?php echo $idx + 1; ?></td>
+                  <td>
+                    <div style="display: flex; align-items: center; gap: 10px;">
+                      <div style="width: 34px; height: 34px; border-radius: 8px; background: #eff6ff; color: #2563eb; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 0.8rem; flex-shrink: 0; border: 1px solid #dbeafe;">
+                        <?php echo htmlspecialchars($eInitials, ENT_QUOTES, 'UTF-8'); ?>
+                      </div>
+                      <div>
+                        <strong style="color: #0f172a; font-size: 0.88rem; display: block;"><?php echo htmlspecialchars($eName, ENT_QUOTES, 'UTF-8'); ?></strong>
+                        <span style="font-size: 0.74rem; color: #64748b;">Perusahaan Mitra</span>
+                      </div>
+                    </div>
+                  </td>
+                  <td>
+                    <span style="font-size: 0.84rem; color: #334155;"><?php echo htmlspecialchars((string)($empItem['industry'] ?? 'Umum'), ENT_QUOTES, 'UTF-8'); ?></span>
+                  </td>
+                  <td style="text-align: center;">
+                    <span style="display: inline-block; padding: 2px 8px; border-radius: 999px; background: #f1f5f9; color: #334155; font-size: 0.78rem; font-weight: 700;">
+                      <?php echo (int)($empItem['vacancies_count'] ?? 0); ?>
+                    </span>
+                  </td>
+                  <td style="text-align: center;" class="emp-badge-cell">
+                    <?php if ($eAccess): ?>
+                      <span class="badge-status is-approved" style="display: inline-flex; align-items: center; gap: 4px; padding: 3px 10px; border-radius: 999px; background: #ecfdf5; color: #065f46; border: 1px solid #a7f3d0; font-size: 0.78rem; font-weight: 800;">
+                        <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg>
+                        Akses Aktif
+                      </span>
+                    <?php else: ?>
+                      <span class="badge-status is-neutral" style="display: inline-flex; align-items: center; gap: 4px; padding: 3px 10px; border-radius: 999px; background: #f1f5f9; color: #64748b; border: 1px solid #e2e8f0; font-size: 0.78rem; font-weight: 700;">
+                        Fitur Standar
+                      </span>
+                    <?php endif; ?>
+                  </td>
+                  <td class="emp-granted-cell" style="font-size: 0.8rem; color: #64748b;">
+                    <?php echo $eAccess && !empty($empItem['granted_at']) && $empItem['granted_at'] !== '-' ? htmlspecialchars(date('d M Y, H:i', strtotime((string)$empItem['granted_at'])), ENT_QUOTES, 'UTF-8') : '-'; ?>
+                  </td>
+                  <td style="text-align: center;" class="emp-action-cell">
+                    <form method="POST" action="dashboard-admin.php?tab=employers" class="emp-action-form" style="margin: 0; display: inline-block;">
+                      <input type="hidden" name="action" value="toggle_employer_special_access" />
+                      <input type="hidden" name="employer_name" value="<?php echo htmlspecialchars($eName, ENT_QUOTES, 'UTF-8'); ?>" />
+                      <input type="hidden" name="has_access" class="input-access-state" value="<?php echo $eAccess ? '0' : '1'; ?>" />
+                      <input type="hidden" name="q" value="<?php echo htmlspecialchars($empSearchQ, ENT_QUOTES, 'UTF-8'); ?>" />
+                      <input type="hidden" name="state" value="<?php echo htmlspecialchars($empFilterState, ENT_QUOTES, 'UTF-8'); ?>" />
+                      <?php if ($eAccess): ?>
+                        <button
+                          type="button"
+                          class="btn-emp-toggle btn-revoke-state"
+                          onclick="handleEmployerAccessToggle('<?php echo htmlspecialchars(addslashes($eName), ENT_QUOTES, 'UTF-8'); ?>', false, this)"
+                          style="background: #ffffff; color: #dc2626; border: 1px solid #fca5a5; border-radius: 8px; padding: 6px 12px; font-size: 0.78rem; font-weight: 800; cursor: pointer; transition: all 0.15s ease; display: inline-flex; align-items: center; gap: 5px;"
+                          onmouseover="this.style.background='#fef2f2'; this.style.borderColor='#ef4444';"
+                          onmouseout="this.style.background='#ffffff'; this.style.borderColor='#fca5a5';"
+                          title="Cabut izin fitur kualifikasi khusus"
+                        >
+                          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                          Cabut Akses
+                        </button>
+                      <?php else: ?>
+                        <button
+                          type="button"
+                          class="btn-emp-toggle btn-grant-state"
+                          onclick="handleEmployerAccessToggle('<?php echo htmlspecialchars(addslashes($eName), ENT_QUOTES, 'UTF-8'); ?>', true, this)"
+                          style="background: #0ea5e9; color: #ffffff; border: none; border-radius: 8px; padding: 6px 14px; font-size: 0.78rem; font-weight: 800; cursor: pointer; transition: all 0.15s ease; display: inline-flex; align-items: center; gap: 5px;"
+                          onmouseover="this.style.background='#0284c7';"
+                          onmouseout="this.style.background='#0ea5e9';"
+                          title="Beri izin untuk menggunakan fitur kualifikasi khusus"
+                        >
+                          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+                          Beri Akses
+                        </button>
+                      <?php endif; ?>
+                    </form>
+                  </td>
+                </tr>
+              <?php endforeach; ?>
+              <tr id="empNoResultsRow" style="display: none;">
+                <td colspan="7" style="text-align: center; padding: 36px 20px; color: #64748b;">
+                  <div style="font-size: 1.1rem; font-weight: 700; color: #334155; margin-bottom: 4px;">Pemberi kerja tidak ditemukan</div>
+                  <div style="font-size: 0.84rem;">Coba sesuaikan kata kunci pencarian atau filter status akses.</div>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <div id="empToastNotification" style="position: fixed; bottom: 24px; right: 24px; background: #0f172a; color: #fff; padding: 12px 18px; border-radius: 10px; font-size: 0.84rem; font-weight: 700; box-shadow: 0 10px 25px rgba(0,0,0,0.25); display: none; align-items: center; gap: 10px; z-index: 9999; animation: empToastIn 0.25s ease;">
+        <span id="empToastIcon" style="font-size: 1.1rem;">✓</span>
+        <span id="empToastMsg">Perubahan berhasil disimpan</span>
+      </div>
+
+      <style>
+      @keyframes empToastIn {
+        from { transform: translateY(16px); opacity: 0; }
+        to { transform: translateY(0); opacity: 1; }
+      }
+      .emp-filter-btn.active {
+        background: #0ea5e9 !important;
+        color: #ffffff !important;
+        border-color: #0ea5e9 !important;
+      }
+      </style>
+
+      <script>
+      let currentEmpFilter = 'all';
+
+      function setEmployerFilterState(state, btnEl) {
+        currentEmpFilter = state;
+        document.querySelectorAll('.emp-filter-btn').forEach(btn => btn.classList.remove('active'));
+        if (btnEl) btnEl.classList.add('active');
+        filterEmployerRows();
+      }
+
+      function filterEmployerRows() {
+        const searchInput = document.getElementById('empSearchInput');
+        const q = searchInput ? searchInput.value.toLowerCase().trim() : '';
+        const rows = document.querySelectorAll('.emp-row');
+        let visibleCount = 0;
+
+        rows.forEach(row => {
+          const rowState = row.getAttribute('data-state');
+          const rowSearch = row.getAttribute('data-search') || '';
+
+          const matchState = (currentEmpFilter === 'all') || (rowState === currentEmpFilter);
+          const matchSearch = (q === '') || rowSearch.includes(q);
+
+          if (matchState && matchSearch) {
+            row.style.display = '';
+            visibleCount++;
+          } else {
+            row.style.display = 'none';
+          }
+        });
+
+        const noRow = document.getElementById('empNoResultsRow');
+        if (noRow) {
+          noRow.style.display = visibleCount === 0 ? '' : 'none';
+        }
+      }
+
+      function showEmployerToast(msg, isSuccess = true) {
+        const toast = document.getElementById('empToastNotification');
+        const msgEl = document.getElementById('empToastMsg');
+        const iconEl = document.getElementById('empToastIcon');
+        if (!toast || !msgEl) return;
+        msgEl.innerText = msg;
+        iconEl.innerText = isSuccess ? '✓' : '⚠️';
+        iconEl.style.color = isSuccess ? '#4ade80' : '#f87171';
+        toast.style.display = 'flex';
+        clearTimeout(toast._timeout);
+        toast._timeout = setTimeout(() => {
+          toast.style.display = 'none';
+        }, 3200);
+      }
+
+      function handleEmployerAccessToggle(employerName, willGrant, btnEl) {
+        const row = btnEl.closest('.emp-row');
+        const form = btnEl.closest('form');
+        if (!row || !form) return;
+
+        btnEl.disabled = true;
+        btnEl.style.opacity = '0.6';
+
+        const formData = new FormData(form);
+        formData.set('is_ajax', '1');
+        formData.set('has_access', willGrant ? '1' : '0');
+
+        fetch('dashboard-admin.php?tab=employers', {
+          method: 'POST',
+          body: formData
+        })
+        .then(res => res.json())
+        .then(data => {
+          btnEl.disabled = false;
+          btnEl.style.opacity = '1';
+
+          if (data && data.ok) {
+            const hasAccess = !!data.has_access;
+            row.setAttribute('data-state', hasAccess ? 'granted' : 'standard');
+
+            const badgeCell = row.querySelector('.emp-badge-cell');
+            const grantedCell = row.querySelector('.emp-granted-cell');
+            const actionCell = row.querySelector('.emp-action-cell');
+            const stateInput = form.querySelector('.input-access-state');
+
+            if (stateInput) stateInput.value = hasAccess ? '0' : '1';
+
+            if (hasAccess) {
+              badgeCell.innerHTML = `
+                <span class="badge-status is-approved" style="display: inline-flex; align-items: center; gap: 4px; padding: 3px 10px; border-radius: 999px; background: #ecfdf5; color: #065f46; border: 1px solid #a7f3d0; font-size: 0.78rem; font-weight: 800;">
+                  <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg>
+                  Akses Aktif
+                </span>
+              `;
+              const now = new Date();
+              const dateStr = now.toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' }) + ', ' + String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
+              grantedCell.innerText = dateStr;
+
+              btnEl.className = 'btn-emp-toggle btn-revoke-state';
+              btnEl.style.background = '#ffffff';
+              btnEl.style.color = '#dc2626';
+              btnEl.style.border = '1px solid #fca5a5';
+              btnEl.innerHTML = `
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                Cabut Akses
+              `;
+              btnEl.setAttribute('onclick', `handleEmployerAccessToggle('${employerName.replace(/'/g, "\\'")}', false, this)`);
+            } else {
+              badgeCell.innerHTML = `
+                <span class="badge-status is-neutral" style="display: inline-flex; align-items: center; gap: 4px; padding: 3px 10px; border-radius: 999px; background: #f1f5f9; color: #64748b; border: 1px solid #e2e8f0; font-size: 0.78rem; font-weight: 700;">
+                  Fitur Standar
+                </span>
+              `;
+              grantedCell.innerText = '-';
+
+              btnEl.className = 'btn-emp-toggle btn-grant-state';
+              btnEl.style.background = '#0ea5e9';
+              btnEl.style.color = '#ffffff';
+              btnEl.style.border = 'none';
+              btnEl.innerHTML = `
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+                Beri Akses
+              `;
+              btnEl.setAttribute('onclick', `handleEmployerAccessToggle('${employerName.replace(/'/g, "\\'")}', true, this)`);
+            }
+
+            // Recalculate KPIs and pill counts dynamically
+            const allRows = document.querySelectorAll('.emp-row');
+            let countGranted = 0;
+            let countStandard = 0;
+            allRows.forEach(r => {
+              if (r.getAttribute('data-state') === 'granted') countGranted++;
+              else countStandard++;
+            });
+
+            const kpiGranted = document.getElementById('kpiGrantedEmp');
+            const kpiStandard = document.getElementById('kpiStandardEmp');
+            const pillGranted = document.getElementById('countPillGranted');
+            const pillStandard = document.getElementById('countPillStandard');
+
+            if (kpiGranted) kpiGranted.innerText = countGranted;
+            if (kpiStandard) kpiStandard.innerText = countStandard;
+            if (pillGranted) pillGranted.innerText = countGranted;
+            if (pillStandard) pillStandard.innerText = countStandard;
+
+            showEmployerToast(data.flash || 'Perubahan akses berhasil disimpan.', true);
+            filterEmployerRows();
+          } else {
+            form.submit();
+          }
+        })
+        .catch(() => {
+          form.submit();
+        });
+      }
+
+      document.addEventListener('DOMContentLoaded', function() {
+        const searchInput = document.getElementById('empSearchInput');
+        if (searchInput) {
+          searchInput.addEventListener('input', filterEmployerRows);
+          if (searchInput.value.trim() !== '') {
+            filterEmployerRows();
+          }
         }
       });
       </script>

@@ -206,6 +206,25 @@ require __DIR__ . '/includes/admin-layout-start.php';
         <div><div class="req-label">Wilayah</div><div class="req-value"><?php echo htmlspecialchars($projectLocation, ENT_QUOTES, 'UTF-8'); ?></div></div>
         <div><div class="req-label">Blacklist</div><div class="req-value" style="color:#065f46;"><?php echo htmlspecialchars($blacklistStatus, ENT_QUOTES, 'UTF-8'); ?></div></div>
         <div><div class="req-label">SLA Verifikasi</div><div class="req-value"><?php echo htmlspecialchars($slaLabel, ENT_QUOTES, 'UTF-8'); ?></div></div>
+        <div>
+          <div class="req-label">Akses Fitur Kualifikasi</div>
+          <div class="req-value">
+            <?php
+              require_once __DIR__ . '/includes/feature-access.php';
+              $hasEmpAccess = gig_employer_has_special_req_access($employerName);
+            ?>
+            <?php if ($hasEmpAccess): ?>
+              <span style="display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:999px;background:#ecfdf5;color:#065f46;font-size:0.75rem;font-weight:800;border:1px solid #a7f3d0;">
+                ✓ Diizinkan Admin
+              </span>
+            <?php else: ?>
+              <span style="display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:999px;background:#f1f5f9;color:#64748b;font-size:0.75rem;font-weight:700;border:1px solid #e2e8f0;">
+                Fitur Standar
+              </span>
+            <?php endif; ?>
+            <a href="dashboard-admin.php?tab=employers&q=<?php echo urlencode($employerName); ?>" style="font-size:0.72rem;color:#0ea5e9;font-weight:800;text-decoration:none;margin-left:6px;" title="Kelola hak akses pemberi kerja ini">Kelola Akses →</a>
+          </div>
+        </div>
         <?php if (!empty($allSpecialReqs)): ?>
           <?php foreach ($allSpecialReqs as $sIdx => $sItem): 
             $sItemType = (string)($sItem['type'] ?? '');

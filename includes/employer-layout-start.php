@@ -2,14 +2,20 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/user-avatars.php';
+require_once __DIR__ . '/feature-access.php';
+
+if (isset($_GET['switch_employer']) && trim((string)$_GET['switch_employer']) !== '') {
+    $_SESSION['username'] = trim((string)$_GET['switch_employer']);
+}
 
 $pageTitle = $pageTitle ?? 'Dashboard Pemberi Kerja';
 $pageKey = $pageKey ?? 'overview';
 $breadcrumbCurrent = $breadcrumbCurrent ?? 'Beranda';
-$username = $username ?? (string)($_SESSION['username'] ?? $_SESSION['siapkerja_name'] ?? 'PT ABC');
+$username = (string)($_SESSION['username'] ?? $_SESSION['siapkerja_name'] ?? 'PT ABC');
 $userInitials = strtoupper(substr($username !== '' ? $username : 'PT', 0, 2));
 $companyLabel = htmlspecialchars($username, ENT_QUOTES, 'UTF-8');
 $employerAvatarUrl = gig_resolve_user_avatar(null, 'employer');
+$hasSpecialReqAccess = gig_employer_has_special_req_access($username);
 
 $navItems = [
     'overview' => ['href' => 'dashboard-employer.php', 'title' => 'Ringkasan', 'icon' => '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>'],
@@ -116,9 +122,31 @@ $unreadNotifCount = count(array_filter($empNotifs, fn($n) => empty($n['is_read']
             </div>
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
           </div>
-          <div class="profile-dropdown" id="profileDropdown">
+          <div class="profile-dropdown" id="profileDropdown" style="min-width:240px;">
+            <div style="padding:10px 14px 8px; border-bottom:1px solid #e2e8f0;">
+              <div style="font-size:0.75rem; color:#64748b; font-weight:700; text-transform:uppercase; letter-spacing:0.04em;">Akses Fitur Khusus</div>
+              <div style="margin-top:4px; display:flex; align-items:center; gap:6px;">
+                <?php if ($hasSpecialReqAccess): ?>
+                  <span style="display:inline-flex; align-items:center; gap:4px; padding:2px 8px; border-radius:999px; background:#ecfdf5; color:#065f46; font-size:0.75rem; font-weight:800; border:1px solid #a7f3d0;">
+                    <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg>
+                    Kualifikasi Khusus Aktif
+                  </span>
+                <?php else: ?>
+                  <span style="display:inline-flex; align-items:center; gap:4px; padding:2px 8px; border-radius:999px; background:#f1f5f9; color:#64748b; font-size:0.75rem; font-weight:700; border:1px solid #e2e8f0;">
+                    Fitur Standar
+                  </span>
+                <?php endif; ?>
+              </div>
+            </div>
             <a href="employer-profile.php">Profil Perusahaan</a>
             <a href="employer-pengaturan.php">Pengaturan akun</a>
+            <div style="padding:8px 14px; border-top:1px solid #e2e8f0; border-bottom:1px solid #e2e8f0; background:#f8fafc;">
+              <div style="font-size:0.7rem; color:#64748b; font-weight:700; margin-bottom:4px;">Ganti Akun Demo (Uji Fitur):</div>
+              <div style="display:flex; flex-direction:column; gap:4px; font-size:0.75rem;">
+                <a href="?switch_employer=PT%20ABC" style="padding:3px 0; color:<?php echo $username === 'PT ABC' ? '#0ea5e9;font-weight:800;' : '#475569;'; ?>">• PT ABC (Akses Aktif)</a>
+                <a href="?switch_employer=PT%20Talenta%20Digital%20Indonesia" style="padding:3px 0; color:<?php echo $username === 'PT Talenta Digital Indonesia' ? '#0ea5e9;font-weight:800;' : '#475569;'; ?>">• PT Talenta Digital (Standar)</a>
+              </div>
+            </div>
             <a href="karirhub-logout.php">Keluar</a>
           </div>
         </div>

@@ -5,8 +5,12 @@ if (session_status() !== PHP_SESSION_ACTIVE) {
     session_start();
 }
 
+if (isset($_GET['switch_employer']) && trim((string)$_GET['switch_employer']) !== '') {
+    $_SESSION['username'] = trim((string)$_GET['switch_employer']);
+}
+
 if (empty($_SESSION['username'])) {
-    $_SESSION['username'] = !empty($_SESSION['siapkerja_name']) ? (string)$_SESSION['siapkerja_name'] : 'PT Talenta Digital Indonesia';
+    $_SESSION['username'] = !empty($_SESSION['siapkerja_name']) ? (string)$_SESSION['siapkerja_name'] : 'PT ABC';
 }
 if (empty($_SESSION['role']) || $_SESSION['role'] !== 'employer') {
     $_SESSION['role'] = 'employer';

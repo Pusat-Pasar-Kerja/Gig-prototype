@@ -10,6 +10,7 @@ if (!isset($_SESSION['role']) || $_SESSION['role'] !== 'employer') {
 }
 
 require_once __DIR__ . '/includes/vacancy-store.php';
+require_once __DIR__ . '/includes/feature-access.php';
 
 $raw = file_get_contents('php://input');
 $payload = json_decode($raw ?: '', true);
@@ -53,10 +54,13 @@ if ($locType === 'remote' && !str_contains(strtolower($location), 'remote')) {
 }
 
 $rawList = [];
-if (!empty($payload['special_requirements']) && is_array($payload['special_requirements'])) {
-    $rawList = $payload['special_requirements'];
-} elseif (!empty($payload['special_requirement']) && is_array($payload['special_requirement'])) {
-    $rawList = [$payload['special_requirement']];
+$hasSpecialReqAccess = gig_employer_has_special_req_access($employer);
+if ($hasSpecialReqAccess) {
+    if (!empty($payload['special_requirements']) && is_array($payload['special_requirements'])) {
+        $rawList = $payload['special_requirements'];
+    } elseif (!empty($payload['special_requirement']) && is_array($payload['special_requirement'])) {
+        $rawList = [$payload['special_requirement']];
+    }
 }
 
 $specialReqs = [];

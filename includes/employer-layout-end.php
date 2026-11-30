@@ -653,8 +653,12 @@ declare(strict_types=1);
 
                 <?php
                   require_once __DIR__ . '/vacancy-store.php';
+                  require_once __DIR__ . '/feature-access.php';
                   $specialReqTypes = gig_special_requirement_types();
+                  $currentEmpSession = (string)($_SESSION['username'] ?? 'PT ABC');
+                  $canUseSpecialReq = gig_employer_has_special_req_access($currentEmpSession);
                 ?>
+                <?php if ($canUseSpecialReq): ?>
                 <div class="gig-optional-card" id="projSpecialReqCard">
                   <div class="gig-optional-head" onclick="handleOptionalHeadClick(event)" style="cursor: pointer;">
                     <div class="gig-optional-info">
@@ -756,6 +760,7 @@ declare(strict_types=1);
                     </button>
                   </div>
                 </div>
+                <?php endif; ?>
 
                 <div class="gig-note" style="margin-top: 10px;">Setiap lowongan secara otomatis hanya dapat merekrut <strong>1 orang pelamar</strong>.</div>
               </section>
