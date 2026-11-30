@@ -1,5 +1,65 @@
 [
     {
+        "id": "LOG-20261130-085701-f0b6b",
+        "timestamp": "2026-11-30 08:57:01",
+        "employer_name": "Sejahtera Mitra Solusi",
+        "action": "grant",
+        "action_label": "Akses Diberikan",
+        "admin_name": "Admin KarirHub",
+        "detail": "Petugas Admin KarirHub memberikan izin akses fitur \"Wajibkan Kualifikasi Khusus\" untuk pembuatan lowongan proyek.",
+        "ip_address": "127.0.0.1"
+    },
+    {
+        "id": "LOG-20261130-085701-438bc",
+        "timestamp": "2026-11-30 08:57:01",
+        "employer_name": "Sejahtera Mitra Solusi",
+        "action": "revoke",
+        "action_label": "Akses Dicabut",
+        "admin_name": "Admin KarirHub",
+        "detail": "Petugas Admin KarirHub mencabut izin akses fitur \"Wajibkan Kualifikasi Khusus\". Lowongan dikembalikan ke formulir standar.",
+        "ip_address": "127.0.0.1"
+    },
+    {
+        "id": "LOG-20261130-085029-61b2c",
+        "timestamp": "2026-11-30 08:50:29",
+        "employer_name": "Sejahtera Mitra Solusi",
+        "action": "revoke",
+        "action_label": "Akses Dicabut",
+        "admin_name": "Admin KarirHub",
+        "detail": "Petugas Admin KarirHub mencabut izin akses fitur \"Wajibkan Kualifikasi Khusus\". Lowongan dikembalikan ke formulir standar.",
+        "ip_address": "127.0.0.1"
+    },
+    {
+        "id": "LOG-20261130-084403-8e7f0",
+        "timestamp": "2026-11-30 08:44:03",
+        "employer_name": "Sejahtera Mitra Solusi",
+        "action": "revoke",
+        "action_label": "Akses Dicabut",
+        "admin_name": "Admin KarirHub",
+        "detail": "Petugas Admin KarirHub mencabut izin akses fitur \"Wajibkan Kualifikasi Khusus\". Lowongan dikembalikan ke formulir standar.",
+        "ip_address": "127.0.0.1"
+    },
+    {
+        "id": "LOG-20261130-084403-922c2",
+        "timestamp": "2026-11-30 08:44:03",
+        "employer_name": "Sejahtera Mitra Solusi",
+        "action": "grant",
+        "action_label": "Akses Diberikan",
+        "admin_name": "Admin KarirHub",
+        "detail": "Petugas Admin KarirHub memberikan izin akses fitur \"Wajibkan Kualifikasi Khusus\" untuk pembuatan lowongan proyek.",
+        "ip_address": "127.0.0.1"
+    },
+    {
+        "id": "LOG-20261130-084241-aa04b",
+        "timestamp": "2026-11-30 08:42:41",
+        "employer_name": "Sejahtera Mitra Solusi",
+        "action": "revoke",
+        "action_label": "Akses Dicabut",
+        "admin_name": "Admin KarirHub",
+        "detail": "Petugas Admin KarirHub mencabut izin akses fitur \"Wajibkan Kualifikasi Khusus\". Lowongan dikembalikan ke formulir standar.",
+        "ip_address": "127.0.0.1"
+    },
+    {
         "id": "LOG-20261128-141500-01",
         "timestamp": "2026-11-28 14:15:00",
         "employer_name": "PT Talenta Digital Indonesia",

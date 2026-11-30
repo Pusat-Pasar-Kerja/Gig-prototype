@@ -37,6 +37,16 @@ function gig_feature_access_ensure_schema(?PDO $pdo = null): void
 }
 
 /**
+ * Helper to ensure the session is active if available.
+ */
+function gig_feature_ensure_session(): void
+{
+    if (session_status() === PHP_SESSION_NONE && !headers_sent()) {
+        @session_start();
+    }
+}
+
+/**
  * Loads the current map of employer feature access permissions.
  *
  * @return array<string, array{name: string, has_access: bool, granted_at: string, granted_by: string}>
@@ -47,7 +57,7 @@ function gig_feature_access_load(): array
     $data = [];
 
     if (file_exists($file)) {
-        $raw = file_get_contents($file);
+        $raw = @file_get_contents($file);
         $decoded = json_decode($raw ?: '', true);
         if (is_array($decoded)) {
             $data = $decoded;
@@ -64,6 +74,10 @@ function gig_feature_access_load(): array
             'granted_by' => 'admin',
         ];
         // Save initial default
+        $dir = dirname($file);
+        if (!is_dir($dir)) {
+            @mkdir($dir, 0777, true);
+        }
         @file_put_contents($file, json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
     }
 
@@ -101,6 +115,16 @@ function gig_feature_access_load(): array
                 }
             }
         } catch (Throwable $e) {
+        }
+    }
+
+    // Merge session overrides if active
+    gig_feature_ensure_session();
+    if (!empty($_SESSION['employer_feature_access']) && is_array($_SESSION['employer_feature_access'])) {
+        foreach ($_SESSION['employer_feature_access'] as $sk => $sv) {
+            if (is_array($sv)) {
+                $data[$sk] = $sv;
+            }
         }
     }
 
@@ -147,21 +171,42 @@ function gig_employer_set_special_req_access(string $employerUsername, bool $has
     $map = gig_feature_access_load();
 
     $now = date('Y-m-d H:i:s');
-    $map[$k] = [
+    $entry = [
         'name'       => $name,
         'has_access' => $hasAccess,
         'granted_at' => $now,
         'granted_by' => $grantedBy,
     ];
+    $map[$k] = $entry;
 
-    $file = gig_feature_access_filepath();
-    $dir = dirname($file);
-    if (!is_dir($dir)) {
-        @mkdir($dir, 0777, true);
+    // 1. Session store (guaranteed in-memory persistence)
+    gig_feature_ensure_session();
+    if (!isset($_SESSION['employer_feature_access']) || !is_array($_SESSION['employer_feature_access'])) {
+        $_SESSION['employer_feature_access'] = [];
     }
-    $saved = (bool)@file_put_contents($file, json_encode($map, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
+    $_SESSION['employer_feature_access'][$k] = $entry;
+    $sessionSaved = true;
 
-    // Update database if online
+    // 2. File store
+    $fileSaved = false;
+    $file = gig_feature_access_filepath();
+    try {
+        $dir = dirname($file);
+        if (!is_dir($dir)) {
+            @mkdir($dir, 0777, true);
+        }
+        $json = json_encode($map, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+        if ($json !== false) {
+            $written = @file_put_contents($file, $json, LOCK_EX);
+            if ($written !== false) {
+                $fileSaved = true;
+            }
+        }
+    } catch (Throwable $e) {
+    }
+
+    // 3. Database store if online
+    $dbSaved = false;
     $db = gig_db();
     if ($db !== null) {
         try {
@@ -171,7 +216,7 @@ function gig_employer_set_special_req_access(string $employerUsername, bool $has
                 VALUES (:emp, 'special_qualifications', :acc, :gt, :gb)
                 ON DUPLICATE KEY UPDATE `has_access` = VALUES(`has_access`), `granted_at` = VALUES(`granted_at`), `granted_by` = VALUES(`granted_by`)
             ");
-            $stmt->execute([
+            $dbSaved = (bool)$stmt->execute([
                 ':emp' => $name,
                 ':acc' => $hasAccess ? 1 : 0,
                 ':gt'  => $now,
@@ -188,7 +233,7 @@ function gig_employer_set_special_req_access(string $employerUsername, bool $has
         : "Petugas {$grantedBy} mencabut izin akses fitur \"Wajibkan Kualifikasi Khusus\". Lowongan dikembalikan ke formulir standar.";
     gig_feature_audit_add($name, $action, $detail, $grantedBy);
 
-    return $saved;
+    return $fileSaved || $dbSaved || $sessionSaved;
 }
 
 /**
@@ -421,7 +466,7 @@ function gig_feature_audit_load_all(): array
     $logs = [];
 
     if (file_exists($file)) {
-        $raw = file_get_contents($file);
+        $raw = @file_get_contents($file);
         $decoded = json_decode($raw ?: '', true);
         if (is_array($decoded)) {
             $logs = $decoded;
@@ -468,9 +513,21 @@ function gig_feature_audit_load_all(): array
                         'ip_address'    => (string)($r['ip_address'] ?? '127.0.0.1'),
                     ];
                 }
-                return $dbLogs;
+                $logs = $dbLogs;
             }
         } catch (Throwable $e) {
+        }
+    }
+
+    // Merge session logs
+    gig_feature_ensure_session();
+    if (!empty($_SESSION['employer_feature_audit_logs']) && is_array($_SESSION['employer_feature_audit_logs'])) {
+        $existingIds = array_flip(array_filter(array_column($logs, 'id')));
+        foreach ($_SESSION['employer_feature_audit_logs'] as $sLog) {
+            if (is_array($sLog) && isset($sLog['id']) && !isset($existingIds[$sLog['id']])) {
+                $logs[] = $sLog;
+                $existingIds[$sLog['id']] = true;
+            }
         }
     }
 
@@ -523,13 +580,26 @@ function gig_feature_audit_add(string $employerName, string $action, string $det
     // Prepend new entry
     array_unshift($logs, $newEntry);
 
+    // Save to session
+    gig_feature_ensure_session();
+    if (!isset($_SESSION['employer_feature_audit_logs']) || !is_array($_SESSION['employer_feature_audit_logs'])) {
+        $_SESSION['employer_feature_audit_logs'] = [];
+    }
+    array_unshift($_SESSION['employer_feature_audit_logs'], $newEntry);
+
     // Save to JSON file
     $file = gig_feature_audit_filepath();
-    $dir = dirname($file);
-    if (!is_dir($dir)) {
-        @mkdir($dir, 0777, true);
+    try {
+        $dir = dirname($file);
+        if (!is_dir($dir)) {
+            @mkdir($dir, 0777, true);
+        }
+        $json = json_encode($logs, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+        if ($json !== false) {
+            @file_put_contents($file, $json, LOCK_EX);
+        }
+    } catch (Throwable $e) {
     }
-    @file_put_contents($file, json_encode($logs, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
 
     // Save to DB if available
     $db = gig_db();

@@ -17,12 +17,17 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         $targetEmp = trim((string)($_POST['employer_name'] ?? ''));
         $targetAccess = !empty($_POST['has_access']);
         $ok = gig_employer_set_special_req_access($targetEmp, $targetAccess, 'Admin KarirHub');
-        if ($targetAccess) {
-            $flash = "Akses fitur Kualifikasi Khusus berhasil diberikan kepada \"{$targetEmp}\".";
+        if ($ok) {
+            if ($targetAccess) {
+                $flash = "Akses fitur Kualifikasi Khusus berhasil diberikan kepada \"{$targetEmp}\".";
+            } else {
+                $flash = "Akses fitur Kualifikasi Khusus untuk \"{$targetEmp}\" telah dicabut (kembali ke fitur standar).";
+            }
+            $flashType = 'success';
         } else {
-            $flash = "Akses fitur Kualifikasi Khusus untuk \"{$targetEmp}\" telah dicabut (kembali ke fitur standar).";
+            $flash = "Gagal memperbarui status hak akses fitur untuk \"{$targetEmp}\".";
+            $flashType = 'error';
         }
-        $flashType = $ok ? 'success' : 'error';
 
         if (!empty($_POST['is_ajax'])) {
             $latestLogs = gig_feature_audit_get_logs($targetEmp, 5);
@@ -900,27 +905,67 @@ function switchEmpTab(tabKey, linkEl) {
   }
 }
 
-function handleDetailAccessToggle(checkbox) {
-  const isChecked = checkbox.checked;
-  const employerName = "<?php echo addslashes((string)$employer['name']); ?>";
+function updateDetailAccessUI(active) {
   const statusBadge = document.getElementById('statusAccessBadge');
   const heroBadge = document.getElementById('heroAccessBadge');
   const statusText = document.getElementById('accessStatusText');
 
-  // Optimistic UI updates
-  if (isChecked) {
-    statusBadge.className = 'pill-badge green';
-    statusBadge.textContent = 'Akses Aktif';
-    heroBadge.className = 'pill-badge green';
-    heroBadge.innerHTML = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg> Kualifikasi Khusus: Aktif';
-    statusText.textContent = 'Perusahaan diizinkan menambah kualifikasi khusus lowongan.';
+  if (active) {
+    if (statusBadge) {
+      statusBadge.className = 'pill-badge green';
+      statusBadge.textContent = 'Akses Aktif';
+    }
+    if (heroBadge) {
+      heroBadge.className = 'pill-badge green';
+      heroBadge.innerHTML = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg> Kualifikasi Khusus: Aktif';
+    }
+    if (statusText) {
+      statusText.textContent = 'Perusahaan diizinkan menambah kualifikasi khusus lowongan.';
+    }
   } else {
-    statusBadge.className = 'pill-badge gray';
-    statusBadge.textContent = 'Standar';
-    heroBadge.className = 'pill-badge gray';
-    heroBadge.innerHTML = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg> Fitur Standar';
-    statusText.textContent = 'Perusahaan menggunakan formulir lowongan standar.';
+    if (statusBadge) {
+      statusBadge.className = 'pill-badge gray';
+      statusBadge.textContent = 'Standar';
+    }
+    if (heroBadge) {
+      heroBadge.className = 'pill-badge gray';
+      heroBadge.innerHTML = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg> Fitur Standar';
+    }
+    if (statusText) {
+      statusText.textContent = 'Perusahaan menggunakan formulir lowongan standar.';
+    }
   }
+}
+
+function showDetailToast(msg, isSuccess = true) {
+  let toast = document.getElementById('empDetailToastNotification');
+  if (!toast) {
+    toast = document.createElement('div');
+    toast.id = 'empDetailToastNotification';
+    toast.style.cssText = 'position:fixed; bottom:24px; right:24px; background:#0f172a; color:#fff; padding:12px 18px; border-radius:10px; font-size:0.84rem; font-weight:600; box-shadow:0 10px 25px rgba(0,0,0,0.25); display:none; align-items:center; gap:10px; z-index:9999; animation:fadeIn 0.2s ease;';
+    toast.innerHTML = '<span id="detailToastIcon" style="font-size:1.1rem; line-height:1;">✓</span><span id="detailToastMsg"></span>';
+    document.body.appendChild(toast);
+  }
+  const msgEl = document.getElementById('detailToastMsg');
+  const iconEl = document.getElementById('detailToastIcon');
+  if (msgEl) msgEl.innerText = msg;
+  if (iconEl) {
+    iconEl.innerText = isSuccess ? '✓' : '⚠️';
+    iconEl.style.color = isSuccess ? '#4ade80' : '#f87171';
+  }
+  toast.style.display = 'flex';
+  clearTimeout(toast._timeout);
+  toast._timeout = setTimeout(() => {
+    toast.style.display = 'none';
+  }, 3500);
+}
+
+function handleDetailAccessToggle(checkbox) {
+  const isChecked = checkbox.checked;
+  const employerName = "<?php echo addslashes((string)$employer['name']); ?>";
+
+  // Optimistic UI updates
+  updateDetailAccessUI(isChecked);
 
   // Send AJAX request
   const formData = new FormData();
@@ -941,15 +986,18 @@ function handleDetailAccessToggle(checkbox) {
       if (data.log_entry) {
         prependDetailAuditLog(data.log_entry);
       }
+      showDetailToast(data.flash || 'Status hak akses fitur berhasil diperbarui.', true);
     } else {
-      alert('Gagal memperbarui status hak akses fitur: ' + (data.flash || 'Terjadi kesalahan.'));
       checkbox.checked = !isChecked;
+      updateDetailAccessUI(!isChecked);
+      showDetailToast(data && data.flash ? data.flash : 'Gagal memperbarui status hak akses.', false);
     }
   })
   .catch(err => {
     console.error('Toggle error:', err);
     checkbox.checked = !isChecked;
-    alert('Koneksi terputus saat memperbarui status hak akses.');
+    updateDetailAccessUI(!isChecked);
+    showDetailToast('Koneksi terputus saat memperbarui status hak akses.', false);
   });
 }
 

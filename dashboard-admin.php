@@ -262,12 +262,15 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         $searchQueryParam = trim((string)($_POST['q'] ?? ''));
         $filterStateParam = trim((string)($_POST['state'] ?? ''));
         $ok = gig_employer_set_special_req_access($targetEmp, $targetAccess, 'Admin KarirHub');
-        if ($targetAccess) {
-            $flash = "Akses fitur Kualifikasi Khusus berhasil diberikan kepada \"{$targetEmp}\".";
+        if ($ok) {
+            $flash = $targetAccess
+                ? "Akses fitur Kualifikasi Khusus berhasil diberikan kepada \"{$targetEmp}\"."
+                : "Akses fitur Kualifikasi Khusus untuk \"{$targetEmp}\" telah dicabut (kembali ke fitur standar).";
+            $flashType = 'success';
         } else {
-            $flash = "Akses fitur Kualifikasi Khusus untuk \"{$targetEmp}\" telah dicabut (kembali ke fitur standar).";
+            $flash = "Gagal memperbarui status hak akses fitur untuk \"{$targetEmp}\".";
+            $flashType = 'error';
         }
-        $flashType = $ok ? 'success' : 'error';
 
         if (!empty($_POST['is_ajax'])) {
             $latestLogs = gig_feature_audit_load_all();
