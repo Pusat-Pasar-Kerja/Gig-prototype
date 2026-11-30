@@ -198,6 +198,7 @@ require __DIR__ . '/includes/admin-layout-start.php';
 <?php
   $allSpecialReqs = function_exists('gig_vacancy_get_special_requirements') ? gig_vacancy_get_special_requirements($vacancy) : ($vacancy['special_requirements'] ?? ($vacancy['special_requirement'] ? [$vacancy['special_requirement']] : []));
   $reqTypesCatalog = function_exists('gig_special_requirement_types') ? gig_special_requirement_types() : [];
+  $usesSpecialReq = !empty($allSpecialReqs);
 ?>
 <section class="req-page">
   <article class="req-hero">
@@ -222,7 +223,21 @@ require __DIR__ . '/includes/admin-layout-start.php';
         <div><div class="req-label">Tanggal Pengajuan</div><div class="req-value"><?php echo htmlspecialchars(date('d M Y, H:i', $postedStamp), ENT_QUOTES, 'UTF-8'); ?></div></div>
         <div><div class="req-label">Wilayah</div><div class="req-value"><?php echo htmlspecialchars($projectLocation, ENT_QUOTES, 'UTF-8'); ?></div></div>
         <div><div class="req-label">Blacklist</div><div class="req-value" style="color:#065f46;"><?php echo htmlspecialchars($blacklistStatus, ENT_QUOTES, 'UTF-8'); ?></div></div>
-        <div><div class="req-label">SLA Verifikasi</div><div class="req-value"><?php echo htmlspecialchars($slaLabel, ENT_QUOTES, 'UTF-8'); ?></div></div>
+        <div>
+          <div class="req-label">SLA Verifikasi</div>
+          <div class="req-value">
+            <?php if ($usesSpecialReq): ?>
+              <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                <span style="color:#d97706;font-weight:700;">Manual Verifier</span>
+                <span style="display:inline-flex;align-items:center;padding:2px 7px;border-radius:999px;background:#fef3c7;color:#92400e;font-size:0.68rem;font-weight:800;border:1px solid #fde68a;" title="Lowongan dengan kualifikasi khusus tidak diikutkan dalam proses Fiktif Positif dan wajib diverifikasi secara manual">
+                  Non-Fiktif Positif
+                </span>
+              </div>
+            <?php else: ?>
+              <?php echo htmlspecialchars($slaLabel, ENT_QUOTES, 'UTF-8'); ?>
+            <?php endif; ?>
+          </div>
+        </div>
         <div>
           <div class="req-label">Akses Fitur Kualifikasi</div>
           <div class="req-value">
@@ -296,7 +311,19 @@ require __DIR__ . '/includes/admin-layout-start.php';
     <article class="req-card">
       <h3>Informasi Keputusan dan Verifikasi</h3>
       <div class="req-summary-grid">
-        <div><div class="req-label">Deadline Verifikasi</div><div class="req-value"><?php echo in_array((string)($vacancy['status'] ?? ''), ['active', 'approved', 'rejected'], true) ? '-' : htmlspecialchars(date('d M Y, H:i', $verifyDeadlineTs), ENT_QUOTES, 'UTF-8'); ?></div></div>
+        <div>
+          <div class="req-label">Deadline Verifikasi</div>
+          <div class="req-value">
+            <?php if (in_array((string)($vacancy['status'] ?? ''), ['active', 'approved', 'rejected'], true)): ?>
+              -
+            <?php elseif ($usesSpecialReq): ?>
+              <span style="color:#d97706;font-weight:700;">Wajib Verifikasi Manual</span>
+              <div style="font-size:0.72rem;color:#64748b;margin-top:2px;">Dikecualikan dari Fiktif Positif</div>
+            <?php else: ?>
+              <?php echo htmlspecialchars(date('d M Y, H:i', $verifyDeadlineTs), ENT_QUOTES, 'UTF-8'); ?>
+            <?php endif; ?>
+          </div>
+        </div>
         <div><div class="req-label">Pemeriksaan pada</div><div class="req-value"><?php echo htmlspecialchars(date('d M Y, H:i', $postedStamp), ENT_QUOTES, 'UTF-8'); ?></div></div>
         <div><div class="req-label">Nama Petugas</div><div class="req-value"><?php echo htmlspecialchars((string)($adminName ?? 'Admin KarirHub'), ENT_QUOTES, 'UTF-8'); ?></div></div>
         <div><div class="req-label">Email Petugas</div><div class="req-value"><?php echo htmlspecialchars((string)($_SESSION['admin_email'] ?? 'admin@kemnaker.go.id'), ENT_QUOTES, 'UTF-8'); ?></div></div>
@@ -342,10 +369,15 @@ require __DIR__ . '/includes/admin-layout-start.php';
 
       <?php if (!empty($allSpecialReqs)): ?>
       <div style="margin-top:14px;margin-bottom:18px;">
-        <div style="font-size:0.82rem;font-weight:800;color:#1e293b;text-transform:uppercase;letter-spacing:0.03em;display:flex;align-items:center;gap:6px;margin-bottom:10px;">
+        <div style="font-size:0.82rem;font-weight:800;color:#1e293b;text-transform:uppercase;letter-spacing:0.03em;display:flex;align-items:center;gap:6px;margin-bottom:8px;">
           <span>📎</span>
           <span>Kualifikasi Khusus yang Diminta Pemberi Kerja</span>
-          <span style="background:#e0f2fe;color:#0369a1;font-size:0.72rem;padding:2px 8px;border-radius:9999px;font-weight:700;"><?php echo count($allSpecialReqs); ?></span>
+          <span style="background:#e0f2fe;color:#0369a1;font-size:0.72rem;padding:2px 8px;border-radius:9999px;font-weight:700;"><?php echo count($allSpecialReqs); ?> / 10</span>
+        </div>
+
+        <div style="font-size:0.75rem;color:#92400e;background:#fffbeb;border:1px solid #fde68a;border-radius:8px;padding:8px 12px;margin-bottom:12px;display:flex;align-items:center;gap:8px;">
+          <span style="font-size:0.9rem;">⚠️</span>
+          <span><strong>Dikecualikan dari Fiktif Positif:</strong> Lowongan ini menggunakan fitur kualifikasi khusus (<?php echo count($allSpecialReqs); ?> syarat kualifikasi), sehingga tidak disetujui otomatis melalui SLA Fiktif Positif dan wajib diperiksa secara manual oleh Admin.</span>
         </div>
 
         <div style="display:flex;flex-direction:column;gap:12px;">

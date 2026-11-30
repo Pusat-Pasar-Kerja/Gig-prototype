@@ -681,8 +681,20 @@ declare(strict_types=1);
                   </div>
 
                   <div class="gig-optional-body" id="projSpecialReqBody">
-                    <div style="font-size:0.78rem; color:#64748b; margin-bottom:12px;">
-                      Anda dapat menambahkan lebih dari satu kualifikasi khusus sesuai kebutuhan proyek.
+                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+                      <div style="font-size:0.78rem; color:#64748b;">
+                        Anda dapat menambahkan kualifikasi khusus sesuai kebutuhan proyek (maksimal 10 kualifikasi).
+                      </div>
+                      <div id="projSpecialReqCounter" style="font-size:0.75rem; font-weight:800; color:#2563eb; background:#eff6ff; border:1px solid #bfdbfe; padding:2px 8px; border-radius:999px; white-space:nowrap;">
+                        1/10
+                      </div>
+                    </div>
+
+                    <div style="font-size:0.74rem; color:#92400e; background:#fffbeb; border:1px solid #fef3c7; border-radius:8px; padding:8px 12px; margin-bottom:12px; display:flex; align-items:flex-start; gap:8px;">
+                      <span style="font-size:0.9rem; line-height:1;">⚠️</span>
+                      <span style="line-height:1.4;">
+                        <strong>Catatan Verifikasi:</strong> Lowongan yang menggunakan kualifikasi khusus memerlukan pemeriksaan dokumen manual oleh Admin KarirHub dan <strong>dikecualikan dari persetujuan otomatis (Fiktif Positif)</strong>.
+                      </span>
                     </div>
 
                     <!-- Container for multiple qualification items -->
@@ -893,6 +905,10 @@ declare(strict_types=1);
           showToast('Tambahkan minimal 1 kualifikasi khusus.');
           return false;
         }
+        if (items.length > 10) {
+          showToast('Maksimal 10 kualifikasi khusus yang diperbolehkan.');
+          return false;
+        }
         for (var i = 0; i < items.length; i++) {
           var item = items[i];
           var reqTypeSelect = item.querySelector('.item-req-type');
@@ -929,6 +945,49 @@ declare(strict_types=1);
 
   function updateSpecialReqNumbers() {
     var items = document.querySelectorAll('.proj-special-req-item');
+    var maxAllowed = 10;
+    var addBtn = document.getElementById('btnAddSpecialReqItem');
+    var counter = document.getElementById('projSpecialReqCounter');
+
+    if (counter) {
+      counter.textContent = items.length + '/' + maxAllowed;
+      if (items.length >= maxAllowed) {
+        counter.style.background = '#fef2f2';
+        counter.style.color = '#dc2626';
+        counter.style.borderColor = '#fecaca';
+      } else {
+        counter.style.background = '#eff6ff';
+        counter.style.color = '#2563eb';
+        counter.style.borderColor = '#bfdbfe';
+      }
+    }
+
+    if (addBtn) {
+      if (items.length >= maxAllowed) {
+        addBtn.disabled = true;
+        addBtn.style.opacity = '0.55';
+        addBtn.style.cursor = 'not-allowed';
+        addBtn.style.background = '#f8fafc';
+        addBtn.style.borderColor = '#cbd5e1';
+        addBtn.style.color = '#94a3b8';
+        addBtn.innerHTML = `
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="4.93" y1="4.93" x2="19.07" y2="19.07"/></svg>
+          Maksimal 10 Kualifikasi Tercapai
+        `;
+      } else {
+        addBtn.disabled = false;
+        addBtn.style.opacity = '1';
+        addBtn.style.cursor = 'pointer';
+        addBtn.style.background = '#eff6ff';
+        addBtn.style.borderColor = '#3b82f6';
+        addBtn.style.color = '#2563eb';
+        addBtn.innerHTML = `
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+          Tambah Kualifikasi Lainnya (${items.length}/${maxAllowed})
+        `;
+      }
+    }
+
     items.forEach(function(item, idx) {
       var badge = item.querySelector('.req-idx-badge');
       var numText = item.querySelector('.req-idx-num');
@@ -944,7 +1003,12 @@ declare(strict_types=1);
   function addSpecialReqItem(data) {
     var list = document.getElementById('projSpecialReqItemsList');
     if (!list) return;
-    var index = list.children.length;
+    var currentCount = list.querySelectorAll('.proj-special-req-item').length;
+    if (currentCount >= 10) {
+      showToast('Maksimal 10 kualifikasi khusus yang dapat ditambahkan.');
+      return;
+    }
+    var index = currentCount;
 
     var types = window.GIG_SPECIAL_REQ_TYPES || {};
     var typeOptionsHtml = '';

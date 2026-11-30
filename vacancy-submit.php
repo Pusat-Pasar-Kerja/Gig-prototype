@@ -63,6 +63,14 @@ if ($hasSpecialReqAccess) {
     }
 }
 
+// Maximum 10 special requirement fields allowed
+if (count($rawList) > 10) {
+    http_response_code(422);
+    echo json_encode(['ok' => false, 'error' => 'Maksimal 10 kualifikasi khusus yang diperbolehkan.']);
+    exit;
+}
+$rawList = array_slice($rawList, 0, 10);
+
 $specialReqs = [];
 $reqTypes = gig_special_requirement_types();
 $fileFormats = function_exists('gig_special_req_file_formats') ? gig_special_req_file_formats() : [];

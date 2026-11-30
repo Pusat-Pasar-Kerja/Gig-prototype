@@ -195,6 +195,13 @@ function gig_vacancy_apply_auto_sla(?PDO $pdo = null): void
             continue;
         }
 
+        // Vacancies that use the special requirement feature are NOT included in the Fiktif Positif process!
+        // They require manual review by Admin KarirHub and must not be automatically approved.
+        $specialList = gig_vacancy_get_special_requirements($payload);
+        if (!empty($specialList)) {
+            continue;
+        }
+
         // Do not auto-approve demo entries that are meant to showcase review/revision/rejected states!
         $demoExempt = ['GIG-2026-11-001', 'GIG-2026-11-002', 'GIG-2026-11-003', 'GIG-2026-11-004', 'GIG-2026-11-005'];
         if (in_array((string)$row['id'], $demoExempt, true)) {
@@ -582,6 +589,11 @@ function gig_vacancy_normalize(array $vacancy): array
                 $normalizedList[] = $norm;
             }
         }
+    }
+
+    // Employer can add a maximum of 10 special requirement fields
+    if (count($normalizedList) > 10) {
+        $normalizedList = array_slice($normalizedList, 0, 10);
     }
 
     if ($normalizedList !== []) {

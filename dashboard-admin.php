@@ -1016,7 +1016,15 @@ require __DIR__ . '/includes/admin-layout-start.php';
                   </td>
                   <td class="project-col-entity"><?php echo htmlspecialchars($entityLabel, ENT_QUOTES, 'UTF-8'); ?></td>
                   <td class="project-col-status"><span class="project-status-chip <?php echo htmlspecialchars($statusClass, ENT_QUOTES, 'UTF-8'); ?>"><?php echo htmlspecialchars($statusText, ENT_QUOTES, 'UTF-8'); ?></span></td>
-                  <td class="project-col-deadline"><?php echo $deadlineLabel === '-' ? '-' : '<span class="project-deadline-chip">' . htmlspecialchars($deadlineLabel, ENT_QUOTES, 'UTF-8') . '</span>'; ?></td>
+                  <td class="project-col-deadline">
+                    <?php if ($deadlineLabel === '-'): ?>
+                      -
+                    <?php elseif ($sReq !== null && !empty($sReq['label'])): ?>
+                      <span class="project-deadline-chip" style="background:#fef3c7;color:#92400e;border:1px solid #fde68a;font-size:0.72rem;font-weight:700;" title="Lowongan dengan kualifikasi khusus dikecualikan dari Fiktif Positif dan wajib verifikasi manual">Non-Fiktif Positif</span>
+                    <?php else: ?>
+                      <span class="project-deadline-chip"><?php echo htmlspecialchars($deadlineLabel, ENT_QUOTES, 'UTF-8'); ?></span>
+                    <?php endif; ?>
+                  </td>
                   <td class="project-col-blacklist"><span class="project-safe-chip">Aman</span></td>
                   <td class="project-col-date"><?php echo htmlspecialchars(date('d M Y, H:i', $submittedTs), ENT_QUOTES, 'UTF-8'); ?></td>
                   <td class="project-col-action verify-sticky-action">
