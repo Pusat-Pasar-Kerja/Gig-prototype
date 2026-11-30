@@ -2,13 +2,19 @@
     "pt abc": {
         "name": "PT ABC",
         "has_access": true,
-        "granted_at": "2026-11-30 03:55:16",
-        "granted_by": "admin"
+        "granted_at": "2026-11-20 10:00:00",
+        "granted_by": "Admin KarirHub"
+    },
+    "pt solusi infrastruktur digital": {
+        "name": "PT Solusi Infrastruktur Digital",
+        "has_access": true,
+        "granted_at": "2026-11-26 10:00:00",
+        "granted_by": "Admin KarirHub"
     },
     "pt talenta digital indonesia": {
         "name": "PT Talenta Digital Indonesia",
         "has_access": false,
-        "granted_at": "2026-11-30 04:02:21",
-        "granted_by": "Admin Tester"
+        "granted_at": "2026-11-28 14:15:00",
+        "granted_by": "Admin KarirHub"
     }
 }

@@ -97,11 +97,17 @@ $daysLeft = (int)ceil(($verifyDeadlineTs - time()) / 86400);
 $slaLabel = $daysLeft > 0 ? $daysLeft . ' hari lagi' : ($daysLeft === 0 ? 'Hari ini' : 'Lewat tenggat');
 $blacklistStatus = 'Tidak terdeteksi';
 
+$employerName = (string)($vacancy['employer'] ?? 'Perusahaan');
+
+require_once __DIR__ . '/includes/feature-access.php';
+$featureAuditLogs = gig_feature_audit_get_logs($employerName, 5);
+
 $auditLogs = [];
 $auditLogs[] = [
     'time' => date('d M Y, H:i', $postedStamp),
     'title' => 'Pengajuan lowongan dibuat',
     'detail' => 'Auto-booked ke verifier.',
+    'ts' => $postedStamp,
 ];
 if ($reviewedAt !== '') {
     $reviewStatus = $status === 'active' ? 'disetujui' : ($status === 'rejected' ? 'ditolak' : 'dikembalikan untuk revisi');
@@ -109,10 +115,21 @@ if ($reviewedAt !== '') {
         'time' => date('d M Y, H:i', strtotime($reviewedAt)),
         'title' => 'Lowongan ' . $reviewStatus,
         'detail' => trim((string)($vacancy['adminNote'] ?? '')) !== '' ? (string)$vacancy['adminNote'] : 'Keputusan admin tercatat.',
+        'ts' => strtotime($reviewedAt),
     ];
 }
-
-$employerName = (string)($vacancy['employer'] ?? 'Perusahaan');
+foreach ($featureAuditLogs as $fLog) {
+    $logTs = !empty($fLog['timestamp']) ? strtotime((string)$fLog['timestamp']) : 0;
+    $auditLogs[] = [
+        'time' => $logTs > 0 ? date('d M Y, H:i', $logTs) : '-',
+        'title' => 'Hak Akses Fitur: ' . (string)($fLog['action_label'] ?? 'Pembaruan Izin'),
+        'detail' => (string)($fLog['detail'] ?? ''),
+        'ts' => $logTs,
+    ];
+}
+usort($auditLogs, static function($a, $b) {
+    return ($a['ts'] ?? 0) <=> ($b['ts'] ?? 0);
+});
 $skills = is_array($vacancy['skills'] ?? null) ? $vacancy['skills'] : [];
 $workType = trim((string)($vacancy['work_type'] ?? ''));
 $projectLocation = trim((string)($vacancy['location'] ?? ''));

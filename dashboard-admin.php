@@ -270,6 +270,8 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         $flashType = $ok ? 'success' : 'error';
 
         if (!empty($_POST['is_ajax'])) {
+            $latestLogs = gig_feature_audit_load_all();
+            $newestLog = $latestLogs[0] ?? null;
             header('Content-Type: application/json; charset=utf-8');
             echo json_encode([
                 'ok'            => $ok,
@@ -277,6 +279,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
                 'employer_name' => $targetEmp,
                 'flash'         => $flash,
                 'flash_type'    => $flashType,
+                'log_entry'     => $newestLog,
             ]);
             exit;
         }
@@ -1302,6 +1305,17 @@ require __DIR__ . '/includes/admin-layout-start.php';
                           Beri Akses
                         </button>
                       <?php endif; ?>
+                      <button
+                        type="button"
+                        onclick="filterLogsByEmployer('<?php echo htmlspecialchars(addslashes($eName), ENT_QUOTES, 'UTF-8'); ?>')"
+                        style="background: #f8fafc; color: #475569; border: 1px solid #cbd5e1; border-radius: 8px; padding: 6px 10px; font-size: 0.78rem; font-weight: 700; cursor: pointer; transition: all 0.15s ease; display: inline-flex; align-items: center; gap: 4px; margin-left: 4px;"
+                        onmouseover="this.style.background='#f1f5f9';"
+                        onmouseout="this.style.background='#f8fafc';"
+                        title="Lihat riwayat log audit untuk <?php echo htmlspecialchars($eName, ENT_QUOTES, 'UTF-8'); ?>"
+                      >
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+                        Log
+                      </button>
                     </form>
                   </td>
                 </tr>
@@ -1311,6 +1325,100 @@ require __DIR__ . '/includes/admin-layout-start.php';
                   <div style="font-size: 1.1rem; font-weight: 700; color: #334155; margin-bottom: 4px;">Pemberi kerja tidak ditemukan</div>
                   <div style="font-size: 0.84rem;">Coba sesuaikan kata kunci pencarian atau filter status akses.</div>
                 </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- AUDIT LOG SECTION -->
+      <?php
+        $auditLogsList = gig_feature_audit_load_all();
+      ?>
+      <section class="verify-board" id="secFeatureAuditLogs" style="margin-top: 24px;">
+        <div class="verify-board-head" style="border-bottom: 1px solid #eef2f7; padding-bottom: 14px; display: flex; justify-content: space-between; align-items: flex-start; gap: 14px; flex-wrap: wrap;">
+          <div>
+            <div style="display: flex; align-items: center; gap: 8px;">
+              <span style="display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 8px; background: #e0f2fe; color: #0284c7;">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+              </span>
+              <h2 style="margin: 0;">Log Audit Hak Akses Fitur</h2>
+              <span style="font-size: 0.75rem; padding: 2px 8px; border-radius: 999px; background: #f1f5f9; color: #475569; font-weight: 800;" id="auditLogCountBadge"><?php echo count($auditLogsList); ?> entri</span>
+            </div>
+            <div style="font-size: 0.84rem; color: #64748b; margin-top: 4px;">
+              Pencatatan riwayat setiap tindakan admin saat memberikan atau mencabut akses fitur Kualifikasi Khusus pada pemberi kerja.
+            </div>
+          </div>
+
+          <!-- Audit Log Filter / Search -->
+          <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
+            <div style="display: flex; gap: 6px;">
+              <button type="button" class="audit-filter-btn active" data-act="all" onclick="filterAuditLogs('all', this)" style="padding: 5px 12px; border-radius: 999px; font-size: 0.78rem; font-weight: 700; border: 1px solid #cbd5e1; background: #fff; cursor: pointer;">Semua</button>
+              <button type="button" class="audit-filter-btn" data-act="grant" onclick="filterAuditLogs('grant', this)" style="padding: 5px 12px; border-radius: 999px; font-size: 0.78rem; font-weight: 700; border: 1px solid #cbd5e1; background: #fff; cursor: pointer;">Pemberian Akses</button>
+              <button type="button" class="audit-filter-btn" data-act="revoke" onclick="filterAuditLogs('revoke', this)" style="padding: 5px 12px; border-radius: 999px; font-size: 0.78rem; font-weight: 700; border: 1px solid #cbd5e1; background: #fff; cursor: pointer;">Pencabutan Akses</button>
+            </div>
+            <input
+              type="text"
+              id="auditLogSearchInput"
+              placeholder="Cari log audit..."
+              style="border: 1px solid #cbd5e1; border-radius: 8px; padding: 5px 10px 5px 28px; font-size: 0.8rem; background: #fff url(&quot;data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' fill='none' stroke='%2394a3b8' stroke-width='2'%3E%3Ccircle cx='6' cy='6' r='4'/%3E%3Cpath d='M9.5 9.5l3 3'/%3E%3C/svg%3E&quot;) 8px center no-repeat; width: 200px;"
+            />
+          </div>
+        </div>
+
+        <div style="overflow-x: auto;">
+          <table class="verify-table" id="auditLogsTable">
+            <thead>
+              <tr>
+                <th style="width: 140px;">Waktu & Tanggal</th>
+                <th style="width: 180px;">Pemberi Kerja</th>
+                <th style="width: 130px; text-align: center;">Tindakan</th>
+                <th style="width: 130px;">Petugas Admin</th>
+                <th>Keterangan / Rincian Audit</th>
+              </tr>
+            </thead>
+            <tbody id="auditLogsTbody">
+              <?php if (empty($auditLogsList)): ?>
+                <tr id="emptyAuditLogsRow">
+                  <td colspan="5" style="text-align: center; color: #64748b; padding: 24px;">Belum ada catatan log audit.</td>
+                </tr>
+              <?php else: ?>
+                <?php foreach ($auditLogsList as $logItem):
+                  $isGrant = ($logItem['action'] ?? '') === 'grant';
+                  $logTime = !empty($logItem['timestamp']) ? date('d M Y, H:i:s', strtotime((string)$logItem['timestamp'])) : '-';
+                  $logSearch = strtolower(($logItem['employer_name'] ?? '') . ' ' . ($logItem['detail'] ?? '') . ' ' . ($logItem['admin_name'] ?? ''));
+                ?>
+                  <tr class="audit-log-row" data-action="<?php echo htmlspecialchars((string)($logItem['action'] ?? 'grant'), ENT_QUOTES, 'UTF-8'); ?>" data-employer="<?php echo htmlspecialchars(strtolower((string)($logItem['employer_name'] ?? '')), ENT_QUOTES, 'UTF-8'); ?>" data-search="<?php echo htmlspecialchars($logSearch, ENT_QUOTES, 'UTF-8'); ?>">
+                    <td style="font-size: 0.78rem; font-weight: 700; color: #64748b; white-space: nowrap;">
+                      <?php echo htmlspecialchars($logTime, ENT_QUOTES, 'UTF-8'); ?>
+                    </td>
+                    <td>
+                      <strong style="color: #0f172a; font-size: 0.86rem;"><?php echo htmlspecialchars((string)($logItem['employer_name'] ?? ''), ENT_QUOTES, 'UTF-8'); ?></strong>
+                    </td>
+                    <td style="text-align: center;">
+                      <?php if ($isGrant): ?>
+                        <span class="badge-status is-approved" style="display: inline-flex; align-items: center; gap: 4px; padding: 2px 9px; border-radius: 999px; background: #ecfdf5; color: #065f46; border: 1px solid #a7f3d0; font-size: 0.74rem; font-weight: 800;">
+                          <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg>
+                          Akses Diberikan
+                        </span>
+                      <?php else: ?>
+                        <span class="badge-status is-rejected" style="display: inline-flex; align-items: center; gap: 4px; padding: 2px 9px; border-radius: 999px; background: #fef2f2; color: #991b1b; border: 1px solid #fecaca; font-size: 0.74rem; font-weight: 800;">
+                          <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                          Akses Dicabut
+                        </span>
+                      <?php endif; ?>
+                    </td>
+                    <td style="font-size: 0.8rem; color: #334155; font-weight: 600;">
+                      <?php echo htmlspecialchars((string)($logItem['admin_name'] ?? 'Admin KarirHub'), ENT_QUOTES, 'UTF-8'); ?>
+                    </td>
+                    <td style="font-size: 0.8rem; color: #475569; line-height: 1.45;">
+                      <?php echo htmlspecialchars((string)($logItem['detail'] ?? ''), ENT_QUOTES, 'UTF-8'); ?>
+                    </td>
+                  </tr>
+                <?php endforeach; ?>
+              <?php endif; ?>
+              <tr id="noAuditLogsMatchRow" style="display: none;">
+                <td colspan="5" style="text-align: center; color: #64748b; padding: 20px;">Tidak ada log audit yang sesuai dengan filter pencarian.</td>
               </tr>
             </tbody>
           </table>
@@ -1476,6 +1584,10 @@ require __DIR__ . '/includes/admin-layout-start.php';
             if (pillGranted) pillGranted.innerText = countGranted;
             if (pillStandard) pillStandard.innerText = countStandard;
 
+            if (data.log_entry) {
+              prependAuditLogRow(data.log_entry);
+            }
+
             showEmployerToast(data.flash || 'Perubahan akses berhasil disimpan.', true);
             filterEmployerRows();
           } else {
@@ -1487,6 +1599,118 @@ require __DIR__ . '/includes/admin-layout-start.php';
         });
       }
 
+      let currentAuditActionFilter = 'all';
+
+      function filterAuditLogs(actionState, btnEl) {
+        currentAuditActionFilter = actionState;
+        document.querySelectorAll('.audit-filter-btn').forEach(btn => btn.classList.remove('active'));
+        if (btnEl) btnEl.classList.add('active');
+        applyAuditLogsFilter();
+      }
+
+      function filterLogsByEmployer(employerName) {
+        const searchInput = document.getElementById('auditLogSearchInput');
+        if (searchInput) {
+          searchInput.value = employerName;
+        }
+        currentAuditActionFilter = 'all';
+        document.querySelectorAll('.audit-filter-btn').forEach(btn => {
+          btn.classList.toggle('active', btn.getAttribute('data-act') === 'all');
+        });
+        applyAuditLogsFilter();
+        const auditSec = document.getElementById('secFeatureAuditLogs');
+        if (auditSec) {
+          auditSec.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+      }
+
+      function applyAuditLogsFilter() {
+        const searchInput = document.getElementById('auditLogSearchInput');
+        const q = searchInput ? searchInput.value.toLowerCase().trim() : '';
+        const rows = document.querySelectorAll('.audit-log-row');
+        let visibleCount = 0;
+
+        rows.forEach(row => {
+          const rowAct = row.getAttribute('data-action') || '';
+          const rowSearch = row.getAttribute('data-search') || '';
+
+          const matchAct = (currentAuditActionFilter === 'all') || (rowAct === currentAuditActionFilter);
+          const matchSearch = (q === '') || rowSearch.includes(q);
+
+          if (matchAct && matchSearch) {
+            row.style.display = '';
+            visibleCount++;
+          } else {
+            row.style.display = 'none';
+          }
+        });
+
+        const noMatch = document.getElementById('noAuditLogsMatchRow');
+        if (noMatch) {
+          noMatch.style.display = (visibleCount === 0 && rows.length > 0) ? '' : 'none';
+        }
+      }
+
+      function prependAuditLogRow(log) {
+        const tbody = document.getElementById('auditLogsTbody');
+        const emptyRow = document.getElementById('emptyAuditLogsRow');
+        if (emptyRow) emptyRow.remove();
+
+        const tr = document.createElement('tr');
+        tr.className = 'audit-log-row';
+        tr.setAttribute('data-action', log.action || 'grant');
+        tr.setAttribute('data-employer', (log.employer_name || '').toLowerCase());
+        const haystack = ((log.employer_name || '') + ' ' + (log.detail || '') + ' ' + (log.admin_name || '')).toLowerCase();
+        tr.setAttribute('data-search', haystack);
+        tr.style.animation = 'empToastIn 0.3s ease, highlightFade 3s ease';
+
+        const isGrant = (log.action === 'grant');
+        const dateStr = log.timestamp || new Date().toISOString();
+
+        tr.innerHTML = `
+          <td style="font-size: 0.78rem; font-weight: 700; color: #64748b; white-space: nowrap;">
+            ${dateStr}
+          </td>
+          <td>
+            <strong style="color: #0f172a; font-size: 0.86rem;">${log.employer_name || '-'}</strong>
+          </td>
+          <td style="text-align: center;">
+            ${isGrant ? `
+              <span class="badge-status is-approved" style="display: inline-flex; align-items: center; gap: 4px; padding: 2px 9px; border-radius: 999px; background: #ecfdf5; color: #065f46; border: 1px solid #a7f3d0; font-size: 0.74rem; font-weight: 800;">
+                <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg>
+                Akses Diberikan
+              </span>
+            ` : `
+              <span class="badge-status is-rejected" style="display: inline-flex; align-items: center; gap: 4px; padding: 2px 9px; border-radius: 999px; background: #fef2f2; color: #991b1b; border: 1px solid #fecaca; font-size: 0.74rem; font-weight: 800;">
+                <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                Akses Dicabut
+              </span>
+            `}
+          </td>
+          <td style="font-size: 0.8rem; color: #334155; font-weight: 600;">
+            ${log.admin_name || 'Admin KarirHub'}
+          </td>
+          <td style="font-size: 0.8rem; color: #475569; line-height: 1.45;">
+            ${log.detail || '-'}
+          </td>
+        `;
+
+        if (tbody.firstChild) {
+          tbody.insertBefore(tr, tbody.firstChild);
+        } else {
+          tbody.appendChild(tr);
+        }
+
+        // Update badge count
+        const countBadge = document.getElementById('auditLogCountBadge');
+        if (countBadge) {
+          const totalRows = document.querySelectorAll('.audit-log-row').length;
+          countBadge.innerText = totalRows + ' entri';
+        }
+
+        applyAuditLogsFilter();
+      }
+
       document.addEventListener('DOMContentLoaded', function() {
         const searchInput = document.getElementById('empSearchInput');
         if (searchInput) {
@@ -1494,6 +1718,11 @@ require __DIR__ . '/includes/admin-layout-start.php';
           if (searchInput.value.trim() !== '') {
             filterEmployerRows();
           }
+        }
+
+        const auditSearch = document.getElementById('auditLogSearchInput');
+        if (auditSearch) {
+          auditSearch.addEventListener('input', applyAuditLogsFilter);
         }
       });
       </script>

@@ -1,0 +1,32 @@
+[
+    {
+        "id": "LOG-20261128-141500-01",
+        "timestamp": "2026-11-28 14:15:00",
+        "employer_name": "PT Talenta Digital Indonesia",
+        "action": "revoke",
+        "action_label": "Akses Dicabut",
+        "admin_name": "Admin KarirHub",
+        "detail": "Petugas Admin KarirHub mencabut izin akses fitur \"Wajibkan Kualifikasi Khusus\". Lowongan dikembalikan ke formulir standar.",
+        "ip_address": "127.0.0.1"
+    },
+    {
+        "id": "LOG-20261126-100000-01",
+        "timestamp": "2026-11-26 10:00:00",
+        "employer_name": "PT Solusi Infrastruktur Digital",
+        "action": "grant",
+        "action_label": "Akses Diberikan",
+        "admin_name": "Admin KarirHub",
+        "detail": "Petugas Admin KarirHub memberikan izin akses fitur \"Wajibkan Kualifikasi Khusus\" untuk pembuatan lowongan proyek.",
+        "ip_address": "127.0.0.1"
+    },
+    {
+        "id": "LOG-20261120-100000-01",
+        "timestamp": "2026-11-20 10:00:00",
+        "employer_name": "PT ABC",
+        "action": "grant",
+        "action_label": "Akses Diberikan",
+        "admin_name": "Admin KarirHub",
+        "detail": "Petugas Admin KarirHub memberikan izin akses fitur \"Wajibkan Kualifikasi Khusus\" untuk pembuatan lowongan proyek.",
+        "ip_address": "127.0.0.1"
+    }
+]
