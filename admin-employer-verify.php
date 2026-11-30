@@ -615,47 +615,60 @@ require __DIR__ . '/includes/admin-layout-start.php';
   margin-top: 2px;
 }
 
-/* DECISION MODAL STYLES */
+/* DECISION MODAL STYLES (MATCHING KARIRHUB SIDE SHEET DESIGN IN MEDIA 89affb3e) */
 .modal-backdrop-verify {
   position: fixed;
   inset: 0;
-  background: rgba(15, 23, 42, 0.6);
-  backdrop-filter: blur(4px);
+  background: rgba(15, 23, 42, 0.45);
+  backdrop-filter: blur(2px);
   display: none;
-  align-items: center;
-  justify-content: center;
+  justify-content: flex-end;
+  align-items: stretch;
   z-index: 99999;
-  padding: 16px;
+  padding: 16px 20px;
 }
 .modal-backdrop-verify.show {
   display: flex;
 }
 .modal-window-verify {
   background: #ffffff;
-  border-radius: 16px;
+  border-radius: 20px;
   width: 100%;
-  max-width: 600px;
-  max-height: 90vh;
+  max-width: 550px;
+  height: calc(100vh - 32px);
+  max-height: calc(100vh - 32px);
   display: flex;
   flex-direction: column;
-  box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
-  animation: modalPop 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+  box-shadow: -10px 20px 45px rgba(0, 0, 0, 0.25);
+  animation: modalSlideInRight 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+  overflow: hidden;
 }
-@keyframes modalPop {
-  0% { transform: scale(0.95); opacity: 0; }
-  100% { transform: scale(1); opacity: 1; }
+@keyframes modalSlideInRight {
+  0% { transform: translateX(40px); opacity: 0; }
+  100% { transform: translateX(0); opacity: 1; }
+}
+
+.modal-form-verify {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+  margin: 0;
 }
 
 .modal-head-verify {
-  padding: 20px 24px;
+  padding: 24px 28px 16px;
   border-bottom: 1px solid #f1f5f9;
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
   gap: 16px;
+  flex-shrink: 0;
 }
 .modal-title-verify {
-  font-size: 1.15rem;
+  font-size: 1.2rem;
   font-weight: 700;
   color: #0f172a;
 }
@@ -663,7 +676,7 @@ require __DIR__ . '/includes/admin-layout-start.php';
   font-size: 0.82rem;
   color: #64748b;
   margin-top: 4px;
-  line-height: 1.4;
+  line-height: 1.45;
 }
 .modal-close-verify {
   background: transparent;
@@ -679,9 +692,10 @@ require __DIR__ . '/includes/admin-layout-start.php';
 }
 
 .modal-body-verify {
-  padding: 20px 24px;
+  padding: 20px 28px;
   overflow-y: auto;
   flex: 1;
+  min-height: 0;
 }
 
 /* Non-compliance toggle list */
@@ -689,33 +703,33 @@ require __DIR__ . '/includes/admin-layout-start.php';
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 12px 14px;
-  background: #f8fafc;
+  padding: 12px 16px;
+  background: #ffffff;
   border: 1px solid #e2e8f0;
-  border-radius: 10px;
+  border-radius: 12px;
   margin-bottom: 8px;
   cursor: pointer;
   user-select: none;
   transition: all 0.15s ease;
 }
 .verify-toggle-row:hover {
-  background: #f1f5f9;
+  border-color: #cbd5e1;
 }
 .verify-toggle-row.active {
-  background: #fff;
+  background: #ffffff;
   border-color: #cbd5e1;
 }
 .verify-toggle-label {
   font-size: 0.84rem;
   font-weight: 600;
-  color: #334155;
+  color: #1e293b;
 }
 
 /* Switch toggle styling */
 .switch-box {
   width: 38px;
   height: 22px;
-  background: #cbd5e1;
+  background: #e2e8f0;
   border-radius: 9999px;
   position: relative;
   transition: background 0.2s ease;
@@ -730,61 +744,82 @@ require __DIR__ . '/includes/admin-layout-start.php';
   border-radius: 50%;
   background: #ffffff;
   transition: transform 0.2s ease;
-  box-shadow: 0 1px 3px rgba(0,0,0,0.2);
+  box-shadow: 0 1px 3px rgba(0,0,0,0.15);
 }
-.verify-toggle-row.active .switch-box {
-  background: #0284c7;
+.verify-toggle-row.active .switch-box,
+.switch-box.active {
+  background: #00a2b9;
 }
-.verify-toggle-row.active .switch-box::after {
+.verify-toggle-row.active .switch-box::after,
+.switch-box.active::after {
   transform: translateX(16px);
 }
 
-/* Decision Radio Cards */
+/* Decision Radio Cards matching Image media_1795747623342_89affb3e */
 .decision-card-option {
   display: flex;
   align-items: center;
   gap: 12px;
   padding: 12px 16px;
   border: 1px solid #e2e8f0;
-  border-radius: 10px;
+  border-radius: 12px;
   background: #ffffff;
   margin-bottom: 8px;
   cursor: pointer;
   transition: all 0.15s ease;
+  min-height: 48px;
 }
 .decision-card-option:hover {
   border-color: #cbd5e1;
 }
 .decision-card-option.selected {
-  border-color: #0284c7;
-  box-shadow: 0 0 0 1px #0284c7;
+  border-color: #00a2b9;
+  box-shadow: 0 0 0 1px #00a2b9;
 }
 .decision-circle {
   width: 18px;
   height: 18px;
   border-radius: 50%;
-  border: 2px solid #cbd5e1;
+  border: 1.5px solid #cbd5e1;
   display: flex;
   align-items: center;
   justify-content: center;
   background: #fff;
+  flex-shrink: 0;
 }
 .decision-card-option.selected .decision-circle {
-  border-color: #0284c7;
-  background: #0284c7;
+  border-color: #00a2b9;
+  background: #ffffff;
 }
 .decision-card-option.selected .decision-circle::after {
   content: "";
-  width: 6px;
-  height: 6px;
+  width: 9px;
+  height: 9px;
   border-radius: 50%;
-  background: #fff;
+  background: #00a2b9;
+}
+.decision-icon {
+  width: 20px;
+  height: 20px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  color: #64748b;
+}
+.decision-card-option.selected .decision-icon {
+  color: #0f172a;
+}
+.decision-label {
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: #0f172a;
 }
 
 /* SPECIAL FEATURE ACCESS CARD IN MODAL */
 .feature-access-modal-card {
   background: #f8fafc;
-  border: 1.5px solid #bae6fd;
+  border: 1.5px solid #e2e8f0;
   border-radius: 12px;
   padding: 14px 16px;
   margin-top: 18px;
@@ -798,33 +833,40 @@ require __DIR__ . '/includes/admin-layout-start.php';
 }
 
 .modal-foot-verify {
-  padding: 16px 24px;
+  padding: 16px 28px;
   border-top: 1px solid #f1f5f9;
+  background: #ffffff;
   display: flex;
   align-items: center;
   justify-content: flex-end;
   gap: 12px;
+  flex-shrink: 0;
 }
 .btn-verify-cancel {
-  padding: 9px 18px;
-  border: 1px solid #cbd5e1;
+  padding: 10px 20px;
+  border: 1px solid #e2e8f0;
   background: #ffffff;
-  color: #334155;
-  border-radius: 8px;
-  font-size: 0.86rem;
-  font-weight: 700;
-  cursor: pointer;
-}
-.btn-verify-confirm {
-  padding: 9px 22px;
-  border: none;
-  background: #00a2b9;
-  color: #ffffff;
-  border-radius: 8px;
-  font-size: 0.86rem;
+  color: #0f172a;
+  border-radius: 10px;
+  font-size: 0.88rem;
   font-weight: 700;
   cursor: pointer;
   transition: background 0.15s ease;
+}
+.btn-verify-cancel:hover {
+  background: #f8fafc;
+}
+.btn-verify-confirm {
+  padding: 10px 24px;
+  border: none;
+  background: #00a2b9;
+  color: #ffffff;
+  border-radius: 10px;
+  font-size: 0.88rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.15s ease;
+  box-shadow: 0 2px 6px rgba(0, 162, 185, 0.25);
 }
 .btn-verify-confirm:hover {
   background: #008fa4;
@@ -1266,7 +1308,7 @@ require __DIR__ . '/includes/admin-layout-start.php';
       <button type="button" class="modal-close-verify" onclick="closeEmployerVerificationModal()" aria-label="Tutup">&times;</button>
     </div>
 
-    <form method="POST" action="admin-employer-verify.php?id=<?php echo urlencode((string)$employer['id']); ?>">
+    <form method="POST" action="admin-employer-verify.php?id=<?php echo urlencode((string)$employer['id']); ?>" class="modal-form-verify">
       <input type="hidden" name="action" value="submit_employer_verification_decision" />
       <input type="hidden" name="employer_id" value="<?php echo htmlspecialchars((string)$employer['id'], ENT_QUOTES, 'UTF-8'); ?>" />
       <input type="hidden" name="employer_name" value="<?php echo htmlspecialchars($employerName, ENT_QUOTES, 'UTF-8'); ?>" />
@@ -1295,37 +1337,48 @@ require __DIR__ . '/includes/admin-layout-start.php';
           </div>
 
           <div class="verify-toggle-row" onclick="toggleComplianceRow(this)">
-            <span class="verify-toggle-label">NIB tidak terdaftar di WLKP / OSS</span>
+            <span class="verify-toggle-label">Tidak sesuai dengan aturan anti diskriminasi</span>
             <div class="switch-box"></div>
-            <input type="checkbox" name="compliance_reasons[]" value="NIB tidak terdaftar di WLKP / OSS" style="display:none;" />
+            <input type="checkbox" name="compliance_reasons[]" value="Tidak sesuai dengan aturan anti diskriminasi" style="display:none;" />
           </div>
         </div>
 
-        <!-- 2. KEPUTUSAN (RADIO CARDS) -->
-        <div style="margin-bottom: 18px;">
-          <div style="font-size:0.86rem;font-weight:700;color:#0f172a;margin-bottom:8px;">Keputusan</div>
+        <!-- 2. KEPUTUSAN (MATCHING KARIRHUB IMAGE media_1795747623342_89affb3e) -->
+        <div style="margin-top: 18px; margin-bottom: 18px;">
+          <div style="display:flex; align-items:center; gap:10px; margin-bottom:12px;">
+            <div style="width:36px; height:36px; border-radius:10px; background:#e0f2fe; color:#0284c7; display:flex; align-items:center; justify-content:center; flex-shrink:0;">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="m14 13 5 5m-4-2 3 3m-7-7 2.5-2.5a2.121 2.121 0 0 1 3 3L14 13Zm-5 5 1.5 1.5M3 21l3-3m0 0L3.5 15.5l5.5-5.5 2.5 2.5L6 18Z"></path>
+              </svg>
+            </div>
+            <div>
+              <div style="font-size:0.92rem; font-weight:700; color:#0f172a;">Keputusan</div>
+              <div style="font-size:0.75rem; color:#64748b;">Tentukan keputusan sebelum memverifikasi pemberi kerja ini</div>
+            </div>
+          </div>
+
           <div class="decision-card-option selected" id="optApprove" onclick="selectDecisionOpt('approve')">
             <div class="decision-circle"></div>
-            <div style="flex:1;">
-              <strong style="font-size:0.86rem;color:#0f172a;display:block;">Setujui</strong>
-              <span style="font-size:0.74rem;color:#64748b;">Verifikasi profil perusahaan dan terbitkan status terverifikasi.</span>
+            <div class="decision-icon">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><polyline points="16 10 11 15 8 12"></polyline></svg>
             </div>
+            <span class="decision-label">Setujui</span>
           </div>
 
           <div class="decision-card-option" id="optReject" onclick="selectDecisionOpt('reject')">
             <div class="decision-circle"></div>
-            <div style="flex:1;">
-              <strong style="font-size:0.86rem;color:#0f172a;display:block;">Tolak</strong>
-              <span style="font-size:0.74rem;color:#64748b;">Tolak pengajuan jika tidak memenuhi kriteria hukum atau kelengkapan.</span>
+            <div class="decision-icon">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="15" y1="9" x2="9" y2="15"></line><line x1="9" y1="9" x2="15" y2="15"></line></svg>
             </div>
+            <span class="decision-label">Tolak</span>
           </div>
 
           <div class="decision-card-option" id="optRevision" onclick="selectDecisionOpt('revision')">
             <div class="decision-circle"></div>
-            <div style="flex:1;">
-              <strong style="font-size:0.86rem;color:#0f172a;display:block;">Revisi</strong>
-              <span style="font-size:0.74rem;color:#64748b;">Minta pemberi kerja melengkapi atau merevisi dokumen legalitas.</span>
+            <div class="decision-icon">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"></path><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path></svg>
             </div>
+            <span class="decision-label">Revisi</span>
           </div>
         </div>
 
@@ -1364,7 +1417,7 @@ require __DIR__ . '/includes/admin-layout-start.php';
 
       <div class="modal-foot-verify">
         <button type="button" class="btn-verify-cancel" onclick="closeEmployerVerificationModal()">Batalkan</button>
-        <button type="submit" id="btnVerifySubmit" class="btn-verify-confirm">Konfirmasi Keputusan</button>
+        <button type="submit" id="btnVerifySubmit" class="btn-verify-confirm">Konfirmasi</button>
       </div>
     </form>
   </div>
@@ -1406,22 +1459,21 @@ function toggleComplianceRow(rowEl) {
 }
 
 function selectDecisionOpt(choice) {
-  document.getElementById('inputDecisionChoice').value = choice;
+  const hiddenInput = document.getElementById('inputDecisionChoice');
+  if (hiddenInput) hiddenInput.value = choice;
   document.querySelectorAll('.decision-card-option').forEach(el => el.classList.remove('selected'));
 
   const submitBtn = document.getElementById('btnVerifySubmit');
   if (choice === 'approve') {
-    document.getElementById('optApprove').classList.add('selected');
-    submitBtn.innerText = 'Setujui Pemberi Kerja';
-    submitBtn.style.background = '#059669';
+    document.getElementById('optApprove')?.classList.add('selected');
   } else if (choice === 'reject') {
-    document.getElementById('optReject').classList.add('selected');
-    submitBtn.innerText = 'Tolak Pengajuan';
-    submitBtn.style.background = '#dc2626';
+    document.getElementById('optReject')?.classList.add('selected');
   } else if (choice === 'revision') {
-    document.getElementById('optRevision').classList.add('selected');
-    submitBtn.innerText = 'Kembalikan untuk Revisi';
-    submitBtn.style.background = '#d97706';
+    document.getElementById('optRevision')?.classList.add('selected');
+  }
+  if (submitBtn) {
+    submitBtn.innerText = 'Konfirmasi';
+    submitBtn.style.background = '#00a2b9';
   }
 }
 
@@ -1429,27 +1481,23 @@ function updateModalAccessBadge(isChecked) {
   const badge = document.getElementById('modalAccessBadge');
   const box = document.getElementById('modalAccessSwitchBox');
   if (isChecked) {
-    badge.className = 'pill-badge green';
-    badge.textContent = 'Akses Aktif';
-    box.style.background = '#0284c7';
-    box.style.setProperty('--tx', '16px');
-    box.classList.add('active');
+    if (badge) {
+      badge.className = 'pill-badge green';
+      badge.textContent = 'Akses Aktif';
+    }
+    if (box) {
+      box.classList.add('active');
+    }
   } else {
-    badge.className = 'pill-badge gray';
-    badge.textContent = 'Fitur Standar';
-    box.style.background = '#cbd5e1';
-    box.classList.remove('active');
+    if (badge) {
+      badge.className = 'pill-badge gray';
+      badge.textContent = 'Fitur Standar';
+    }
+    if (box) {
+      box.classList.remove('active');
+    }
   }
 }
-
-// Click on switch container
-document.getElementById('modalAccessSwitchBox')?.addEventListener('click', function() {
-  const chk = document.getElementById('chkModalGrantAccess');
-  if (chk) {
-    chk.checked = !chk.checked;
-    updateModalAccessBadge(chk.checked);
-  }
-});
 </script>
 
 <?php require __DIR__ . '/includes/admin-layout-end.php'; ?>
