@@ -139,6 +139,11 @@ declare(strict_types=1);
           <span class="callout-pill reject">Peringatan</span>
           <span class="callout-msg" id="reject-msg-text">Tindakan ini akan menolak profil Gig Worker secara permanen. Gig Worker harus memperbarui data dan mengajukan ulang.</span>
         </div>
+
+        <div id="callout-banner-revision" class="decision-callout" style="display:none; background:#fffbeb; border:1px solid #fde68a; border-radius:10px; padding:10px 12px; gap:10px; align-items:flex-start; margin-top:12px;">
+          <span style="display:inline-flex; padding:2px 8px; border-radius:999px; background:#fef3c7; color:#b45309; font-size:0.72rem; font-weight:800; white-space:nowrap;">Batas 3 Hari</span>
+          <span class="callout-msg" id="revision-msg-text" style="font-size:0.78rem; color:#92400e; line-height:1.45;">Pemberi kerja memiliki waktu maksimal <strong>3 hari</strong> untuk melakukan revisi. Jika melewati batas waktu 3 hari, pengajuan lowongan akan <strong>ditolak otomatis</strong> oleh sistem.</span>
+        </div>
       </div>
 
       <div class="decision-modal-foot">
@@ -208,6 +213,7 @@ function openAdminDecisionModal(config = {}) {
   const compHeader = document.getElementById('compliance-sec-header');
   const bannerApprove = document.getElementById('callout-banner-approve');
   const bannerReject = document.getElementById('callout-banner-reject');
+  const bannerRevision = document.getElementById('callout-banner-revision');
   const noteBox = document.getElementById('decision-note-box');
   const submitBtn = document.getElementById('decision-submit-btn');
 
@@ -215,6 +221,7 @@ function openAdminDecisionModal(config = {}) {
     if (compHeader) compHeader.style.display = 'none';
     if (bannerApprove) bannerApprove.style.display = 'none';
     if (bannerReject) bannerReject.style.display = 'none';
+    if (bannerRevision) bannerRevision.style.display = 'none';
     if (noteBox) noteBox.style.display = 'none';
     submitBtn.innerText = 'Konfirmasi';
     submitBtn.className = 'btn-decision-submit primary-cyan';
@@ -332,6 +339,7 @@ function updateDecisionState(optValue) {
   const noteInput = document.getElementById('modal-note-input');
   const bannerApprove = document.getElementById('callout-banner-approve');
   const bannerReject = document.getElementById('callout-banner-reject');
+  const bannerRevision = document.getElementById('callout-banner-revision');
   const approveMsg = document.getElementById('approve-msg-text');
   const rejectMsg = document.getElementById('reject-msg-text');
 
@@ -349,6 +357,7 @@ function updateDecisionState(optValue) {
     submitBtn.className = 'btn-decision-submit primary-cyan';
     if (bannerApprove) bannerApprove.style.display = 'none';
     if (bannerReject) bannerReject.style.display = 'none';
+    if (bannerRevision) bannerRevision.style.display = 'none';
 
     if (optValue === 'approve') {
       noteBox.style.display = 'none';
@@ -361,9 +370,12 @@ function updateDecisionState(optValue) {
       noteBox.style.display = 'flex';
       noteInput.required = true;
       noteInput.placeholder = 'Masukkan catatan revisi untuk lowongan...';
+      if (bannerRevision) bannerRevision.style.display = 'flex';
     }
     return;
   }
+
+  if (bannerRevision) bannerRevision.style.display = 'none';
 
   if (optValue === 'approve') {
     submitBtn.innerText = `Setujui ${entityLabel}`;

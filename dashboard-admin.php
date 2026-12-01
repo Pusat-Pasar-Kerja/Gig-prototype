@@ -948,9 +948,12 @@ require __DIR__ . '/includes/admin-layout-start.php';
                   $statusKey = (string)($job['status'] ?? 'review');
                   $statusText = (string)($job['statusLabel'] ?? 'Menunggu Verifikasi');
                   $statusClass = 'is-blue';
+                  $revisionChipText = '';
                   if ($statusKey === 'revision') {
                       $statusClass = 'is-amber';
-                      $deadlineLabel = '-';
+                      $revInfo = function_exists('gig_vacancy_revision_remaining_info') ? gig_vacancy_revision_remaining_info($job) : ['remaining_label' => 'Maks. 3 hari revisi'];
+                      $revisionChipText = 'Revisi: ' . $revInfo['remaining_label'];
+                      $deadlineLabel = $revisionChipText;
                   } elseif ($statusKey === 'active' || $statusKey === 'approved') {
                       $statusClass = 'is-green';
                       $statusText = 'Disetujui';
@@ -1019,6 +1022,8 @@ require __DIR__ . '/includes/admin-layout-start.php';
                   <td class="project-col-deadline">
                     <?php if ($deadlineLabel === '-'): ?>
                       -
+                    <?php elseif ($statusKey === 'revision'): ?>
+                      <span class="project-deadline-chip" style="background:#fff7ed;color:#c2410c;border:1px solid #fed7aa;font-size:0.72rem;font-weight:700;" title="Maksimal 3 hari untuk revisi sebelum ditolak otomatis"><?php echo htmlspecialchars($revisionChipText, ENT_QUOTES, 'UTF-8'); ?></span>
                     <?php elseif ($sReq !== null && !empty($sReq['label'])): ?>
                       <span class="project-deadline-chip" style="background:#fef3c7;color:#92400e;border:1px solid #fde68a;font-size:0.72rem;font-weight:700;" title="Lowongan dengan kualifikasi khusus dikecualikan dari Fiktif Positif dan wajib verifikasi manual">Non-Fiktif Positif</span>
                     <?php else: ?>

@@ -4,6 +4,7 @@ require_once __DIR__ . '/includes/employer-auth.php';
 require_once __DIR__ . '/includes/worker-profiles.php';
 require_once __DIR__ . '/includes/project-vacancies.php';
 require_once __DIR__ . '/includes/project-applications.php';
+require_once __DIR__ . '/includes/vacancy-store.php';
 
 if (!function_exists('gig_relative_time')) {
     function gig_relative_time(string $datetime): string
@@ -116,6 +117,30 @@ if ($job === null) {
 
 $flash = $_SESSION['employer_lowongan_flash'] ?? null;
 unset($_SESSION['employer_lowongan_flash']);
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && (string)($_POST['action'] ?? '') === 'resubmit_vacancy_revision') {
+    $resubmitResult = gig_vacancy_resubmit_revision(
+        $jobId,
+        [
+            'title'          => (string)($_POST['rev_title'] ?? ''),
+            'desc'           => (string)($_POST['rev_desc'] ?? ''),
+            'deliverables'   => (string)($_POST['rev_deliverables'] ?? ''),
+            'qualifications' => (string)($_POST['rev_qualifications'] ?? ''),
+            'duration'       => (string)($_POST['rev_duration'] ?? ''),
+            'location'       => (string)($_POST['rev_location'] ?? ''),
+            'skills'         => (string)($_POST['rev_skills'] ?? ''),
+        ],
+        (string)($_SESSION['username'] ?? '')
+    );
+    $_SESSION['employer_lowongan_flash'] = [
+        'ok'      => !empty($resubmitResult['ok']),
+        'message' => !empty($resubmitResult['ok'])
+            ? (string)($resubmitResult['message'] ?? 'Revisi lowongan berhasil dikirim ulang untuk verifikasi Admin.')
+            : (string)($resubmitResult['error'] ?? 'Gagal mengirimkan revisi lowongan.'),
+    ];
+    header('Location: employer-detail-lowongan.php?id=' . urlencode($jobId));
+    exit;
+}
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update_application_status'], $_POST['app_id'], $_POST['new_status'])) {
     $appId = trim((string)$_POST['app_id']);
@@ -334,12 +359,21 @@ foreach ($lanes as $k => $items) {
 
 $rawJobStatus = (string)($job['status'] ?? 'draft');
 $isTayang = ($rawJobStatus === 'active');
+$revisionInfo = function_exists('gig_vacancy_revision_remaining_info')
+    ? gig_vacancy_revision_remaining_info($job)
+    : ['has_deadline' => false, 'deadline_formatted' => 'Maks. 3 hari', 'remaining_label' => 'Maks. 3 hari revisi', 'is_expired' => false, 'is_urgent' => false];
+$isAutoRejected = ($rawJobStatus === 'rejected') && (
+    ($job['auto_rejected_reason'] ?? '') === 'revision_timeout' ||
+    str_contains(strtolower((string)($job['statusLabel'] ?? '')), 'otomatis')
+);
 
 $lockedMessageMap = [
     'draft' => 'Proses seleksi belum dapat dilakukan karena lowongan belum berstatus Tayang. Lowongan masih dalam tahap penyusunan dan belum diajukan untuk diverifikasi.',
     'review' => 'Proses seleksi belum dapat dilakukan karena lowongan belum berstatus Tayang. Lowongan saat ini sedang dalam proses verifikasi oleh Admin KarirHub.',
-    'revision' => 'Proses seleksi belum dapat dilakukan karena lowongan belum berstatus Tayang. Lowongan memerlukan perbaikan sesuai catatan revisi dari Admin.',
-    'rejected' => 'Proses seleksi tidak dapat dilakukan karena lowongan ditolak oleh Admin KarirHub.',
+    'revision' => 'Proses seleksi belum dapat dilakukan karena lowongan belum berstatus Tayang. Lowongan memerlukan perbaikan sesuai catatan revisi dari Admin dalam waktu maksimal 3 hari.',
+    'rejected' => $isAutoRejected
+        ? 'Lowongan ini ditolak secara otomatis oleh sistem karena batas waktu revisi maksimal 3 hari telah terlewati.'
+        : 'Proses seleksi tidak dapat dilakukan karena lowongan ditolak oleh Admin KarirHub.',
 ];
 $lockedMessage = $lockedMessageMap[$rawJobStatus] ?? 'Proses seleksi belum dapat dilakukan karena lowongan belum berstatus Tayang. Lowongan masih dalam tahap penyusunan dan belum diajukan untuk diverifikasi.';
 
@@ -665,6 +699,44 @@ require __DIR__ . '/includes/employer-layout-start.php';
     </div>
   </div>
 
+  <?php if ($rawJobStatus === 'revision'): ?>
+    <div style="background:#fffbeb; border:1.5px solid #fcd34d; border-radius:14px; padding:16px 20px; display:flex; align-items:flex-start; justify-content:space-between; gap:16px; flex-wrap:wrap; box-shadow:0 2px 8px rgba(245, 158, 11, 0.08);">
+      <div style="flex:1; min-width:260px;">
+        <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:6px;">
+          <span style="display:inline-flex; align-items:center; gap:5px; background:#fef3c7; color:#b45309; border:1px solid #fde68a; border-radius:999px; padding:3px 10px; font-size:0.74rem; font-weight:800;">
+            ⚠️ Perlu Revisi Admin
+          </span>
+          <span style="display:inline-flex; align-items:center; gap:5px; background:#fff; color:#c2410c; border:1px solid #fed7aa; border-radius:999px; padding:3px 10px; font-size:0.74rem; font-weight:800;">
+            ⏱ Batas Revisi: <?php echo htmlspecialchars($revisionInfo['remaining_label'], ENT_QUOTES, 'UTF-8'); ?> (Maks. 3 Hari)
+          </span>
+        </div>
+        <div style="font-size:0.86rem; color:#78350f; font-weight:700; line-height:1.45;">
+          Catatan Admin: <?php echo htmlspecialchars(trim((string)($job['adminNote'] ?? '')) !== '' ? (string)$job['adminNote'] : 'Harap perbaiki detail lowongan sesuai ketentuan KarirHub.', ENT_QUOTES, 'UTF-8'); ?>
+        </div>
+        <div style="font-size:0.78rem; color:#92400e; margin-top:4px; line-height:1.4;">
+          Tenggat waktu revisi: <strong><?php echo htmlspecialchars($revisionInfo['deadline_formatted'], ENT_QUOTES, 'UTF-8'); ?></strong>. Apabila revisi tidak dikirimkan maksimal 3 hari, pengajuan lowongan ini akan <strong>ditolak secara otomatis</strong> oleh sistem.
+        </div>
+      </div>
+      <div style="display:flex; align-items:center;">
+        <button type="button" onclick="openEmployerRevisionModal()" style="background:#d97706; color:#ffffff; border:none; border-radius:10px; padding:10px 18px; font-size:0.86rem; font-weight:800; cursor:pointer; box-shadow:0 2px 6px rgba(217, 119, 6, 0.3); white-space:nowrap;">
+          ✏️ Perbaiki &amp; Kirim Revisi
+        </button>
+      </div>
+    </div>
+  <?php elseif ($rawJobStatus === 'rejected'): ?>
+    <div style="background:#fef2f2; border:1.5px solid #fca5a5; border-radius:14px; padding:16px 20px; display:flex; align-items:flex-start; gap:14px;">
+      <div style="font-size:1.3rem; line-height:1.2;">⛔</div>
+      <div>
+        <div style="font-size:0.88rem; font-weight:800; color:#991b1b; margin-bottom:4px;">
+          <?php echo $isAutoRejected ? 'Lowongan Ditolak Otomatis (Batas Waktu Revisi 3 Hari Habis)' : 'Pengajuan Lowongan Ditolak'; ?>
+        </div>
+        <div style="font-size:0.82rem; color:#7f1d1d; line-height:1.45;">
+          <?php echo htmlspecialchars(trim((string)($job['adminNote'] ?? '')) !== '' ? (string)$job['adminNote'] : 'Pengajuan lowongan tidak disetujui.', ENT_QUOTES, 'UTF-8'); ?>
+        </div>
+      </div>
+    </div>
+  <?php endif; ?>
+
   <div class="jobd-tabs">
     <button class="jobd-tab active" type="button" data-tab="lamaran">
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
@@ -697,6 +769,13 @@ require __DIR__ . '/includes/employer-layout-start.php';
             <p style="font-size:0.86rem; color:#64748b; line-height:1.55; margin:0;">
               <?php echo htmlspecialchars($lockedMessage, ENT_QUOTES, 'UTF-8'); ?>
             </p>
+            <?php if ($rawJobStatus === 'revision'): ?>
+              <div style="margin-top:16px;">
+                <button type="button" onclick="openEmployerRevisionModal()" style="background:#d97706; color:#ffffff; border:none; border-radius:10px; padding:10px 18px; font-size:0.86rem; font-weight:800; cursor:pointer;">
+                  ✏️ Perbaiki &amp; Kirim Revisi
+                </button>
+              </div>
+            <?php endif; ?>
           </div>
         </div>
       <?php endif; ?>
@@ -1913,6 +1992,83 @@ require __DIR__ . '/includes/employer-layout-start.php';
       }
     } catch (e) {}
   })();
+</script>
+
+<?php if ($rawJobStatus === 'revision'): ?>
+<div id="modalEmployerRevision" style="position:fixed; inset:0; background:rgba(15,23,42,0.55); backdrop-filter:blur(3px); z-index:9999; display:none; align-items:center; justify-content:center; padding:16px;" onclick="if(event.target===this) closeEmployerRevisionModal();">
+  <div style="background:#ffffff; border-radius:16px; width:100%; max-width:600px; max-height:90vh; display:flex; flex-direction:column; overflow:hidden; box-shadow:0 24px 48px rgba(15,23,42,0.28);" onclick="event.stopPropagation();">
+    <div style="padding:18px 24px; border-bottom:1px solid #e2e8f0; display:flex; align-items:center; justify-content:space-between; gap:12px;">
+      <div>
+        <h3 style="margin:0; font-size:1.08rem; font-weight:800; color:#0f172a;">Perbaiki &amp; Kirim Revisi Lowongan</h3>
+        <div style="font-size:0.78rem; color:#c2410c; font-weight:700; margin-top:2px;">
+          ⏱ Sisa waktu revisi: <?php echo htmlspecialchars($revisionInfo['remaining_label'], ENT_QUOTES, 'UTF-8'); ?> (Maks. 3 hari)
+        </div>
+      </div>
+      <button type="button" onclick="closeEmployerRevisionModal()" style="background:none; border:none; font-size:1.3rem; color:#64748b; cursor:pointer; line-height:1;">&times;</button>
+    </div>
+
+    <form method="POST" action="employer-detail-lowongan.php?id=<?php echo urlencode($jobId); ?>" style="display:flex; flex-direction:column; flex:1; overflow:hidden;">
+      <input type="hidden" name="action" value="resubmit_vacancy_revision" />
+      <div style="padding:18px 24px; overflow-y:auto; flex:1; display:flex; flex-direction:column; gap:14px;">
+        <div style="background:#fffbeb; border:1px solid #fde68a; border-radius:10px; padding:10px 14px; font-size:0.8rem; color:#92400e; line-height:1.45;">
+          <strong>Catatan Admin:</strong> <?php echo htmlspecialchars(trim((string)($job['adminNote'] ?? '')) !== '' ? (string)$job['adminNote'] : 'Harap sesuaikan rincian lowongan.', ENT_QUOTES, 'UTF-8'); ?>
+        </div>
+
+        <div>
+          <label style="display:block; font-size:0.8rem; font-weight:700; color:#1e293b; margin-bottom:4px;">Judul Lowongan *</label>
+          <input type="text" name="rev_title" required value="<?php echo htmlspecialchars((string)($job['title'] ?? ''), ENT_QUOTES, 'UTF-8'); ?>" style="width:100%; padding:9px 12px; border:1px solid #cbd5e1; border-radius:9px; font-size:0.86rem;" />
+        </div>
+
+        <div>
+          <label style="display:block; font-size:0.8rem; font-weight:700; color:#1e293b; margin-bottom:4px;">Deskripsi Proyek / Pekerjaan *</label>
+          <textarea name="rev_desc" rows="3" required style="width:100%; padding:9px 12px; border:1px solid #cbd5e1; border-radius:9px; font-size:0.86rem; font-family:inherit;"><?php echo htmlspecialchars((string)($job['desc'] ?? ''), ENT_QUOTES, 'UTF-8'); ?></textarea>
+        </div>
+
+        <div>
+          <label style="display:block; font-size:0.8rem; font-weight:700; color:#1e293b; margin-bottom:4px;">Target / Deliverables</label>
+          <textarea name="rev_deliverables" rows="2" style="width:100%; padding:9px 12px; border:1px solid #cbd5e1; border-radius:9px; font-size:0.86rem; font-family:inherit;"><?php echo htmlspecialchars((string)($job['deliverables'] ?? ''), ENT_QUOTES, 'UTF-8'); ?></textarea>
+        </div>
+
+        <div>
+          <label style="display:block; font-size:0.8rem; font-weight:700; color:#1e293b; margin-bottom:4px;">Kualifikasi &amp; Persyaratan</label>
+          <textarea name="rev_qualifications" rows="2" style="width:100%; padding:9px 12px; border:1px solid #cbd5e1; border-radius:9px; font-size:0.86rem; font-family:inherit;"><?php echo htmlspecialchars((string)($job['qualifications'] ?? ''), ENT_QUOTES, 'UTF-8'); ?></textarea>
+        </div>
+
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
+          <div>
+            <label style="display:block; font-size:0.8rem; font-weight:700; color:#1e293b; margin-bottom:4px;">Durasi Target</label>
+            <input type="text" name="rev_duration" value="<?php echo htmlspecialchars((string)($job['duration'] ?? ''), ENT_QUOTES, 'UTF-8'); ?>" style="width:100%; padding:9px 12px; border:1px solid #cbd5e1; border-radius:9px; font-size:0.86rem;" />
+          </div>
+          <div>
+            <label style="display:block; font-size:0.8rem; font-weight:700; color:#1e293b; margin-bottom:4px;">Lokasi</label>
+            <input type="text" name="rev_location" value="<?php echo htmlspecialchars((string)($job['location'] ?? ''), ENT_QUOTES, 'UTF-8'); ?>" style="width:100%; padding:9px 12px; border:1px solid #cbd5e1; border-radius:9px; font-size:0.86rem;" />
+          </div>
+        </div>
+
+        <div>
+          <label style="display:block; font-size:0.8rem; font-weight:700; color:#1e293b; margin-bottom:4px;">Keahlian (pisahkan dengan koma)</label>
+          <input type="text" name="rev_skills" value="<?php echo htmlspecialchars(implode(', ', (array)($job['skills'] ?? [])), ENT_QUOTES, 'UTF-8'); ?>" style="width:100%; padding:9px 12px; border:1px solid #cbd5e1; border-radius:9px; font-size:0.86rem;" />
+        </div>
+      </div>
+
+      <div style="padding:14px 24px; background:#f8fafc; border-top:1px solid #e2e8f0; display:flex; align-items:center; justify-content:flex-end; gap:10px;">
+        <button type="button" onclick="closeEmployerRevisionModal()" style="padding:9px 18px; border:1px solid #cbd5e1; background:#ffffff; color:#334155; border-radius:10px; font-size:0.84rem; font-weight:700; cursor:pointer;">Batalkan</button>
+        <button type="submit" style="padding:9px 20px; border:none; background:#0284c7; color:#ffffff; border-radius:10px; font-size:0.84rem; font-weight:800; cursor:pointer;">Kirim Revisi untuk Verifikasi</button>
+      </div>
+    </form>
+  </div>
+</div>
+<?php endif; ?>
+
+<script>
+function openEmployerRevisionModal() {
+  const modal = document.getElementById('modalEmployerRevision');
+  if (modal) modal.style.display = 'flex';
+}
+function closeEmployerRevisionModal() {
+  const modal = document.getElementById('modalEmployerRevision');
+  if (modal) modal.style.display = 'none';
+}
 </script>
 
 <?php require __DIR__ . '/includes/employer-layout-end.php'; ?>

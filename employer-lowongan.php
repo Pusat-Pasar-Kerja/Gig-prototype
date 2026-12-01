@@ -150,9 +150,22 @@ $colors = ['#2563eb', '#0891b2', '#7c3aed', '#059669', '#ea580c', '#db2777'];
               <?php elseif ($job['status'] === 'review'): ?>
                 <span style="display:inline-flex;align-items:center;white-space:nowrap;padding:4px 12px;border-radius:9999px;font-size:0.75rem;font-weight:700;background:#eff6ff;color:#2563eb;border:1px solid #bfdbfe;">Menunggu Verifikasi</span>
               <?php elseif ($job['status'] === 'revision'): ?>
-                <span style="display:inline-flex;align-items:center;white-space:nowrap;padding:4px 12px;border-radius:9999px;font-size:0.75rem;font-weight:700;background:#fff7ed;color:#c2410c;border:1px solid #fed7aa;">Perlu Revisi</span>
+                <?php
+                  $revInfo = function_exists('gig_vacancy_revision_remaining_info')
+                      ? gig_vacancy_revision_remaining_info($job)
+                      : ['remaining_label' => 'Maks. 3 hari revisi', 'deadline_formatted' => 'Maks. 3 hari'];
+                ?>
+                <div style="display:flex;flex-direction:column;align-items:flex-start;gap:3px;">
+                  <span style="display:inline-flex;align-items:center;white-space:nowrap;padding:4px 12px;border-radius:9999px;font-size:0.75rem;font-weight:700;background:#fff7ed;color:#c2410c;border:1px solid #fed7aa;">Perlu Revisi</span>
+                  <span style="font-size:0.7rem;color:#b45309;font-weight:700;" title="Batas waktu revisi maksimal 3 hari sebelum ditolak otomatis">⏱ <?php echo htmlspecialchars($revInfo['remaining_label'], ENT_QUOTES, 'UTF-8'); ?></span>
+                </div>
               <?php elseif ($job['status'] === 'rejected'): ?>
-                <span style="display:inline-flex;align-items:center;white-space:nowrap;padding:4px 12px;border-radius:9999px;font-size:0.75rem;font-weight:700;background:#fef2f2;color:#dc2626;border:1px solid #fca5a5;">Ditolak</span>
+                <?php
+                  $rejText = !empty($job['auto_rejected_reason']) || str_contains(strtolower((string)($job['statusLabel'] ?? '')), 'otomatis')
+                      ? 'Ditolak Otomatis'
+                      : 'Ditolak';
+                ?>
+                <span style="display:inline-flex;align-items:center;white-space:nowrap;padding:4px 12px;border-radius:9999px;font-size:0.75rem;font-weight:700;background:#fef2f2;color:#dc2626;border:1px solid #fca5a5;"><?php echo htmlspecialchars($rejText, ENT_QUOTES, 'UTF-8'); ?></span>
               <?php else: ?>
                 <span style="display:inline-flex;align-items:center;white-space:nowrap;padding:4px 12px;border-radius:9999px;font-size:0.75rem;font-weight:700;background:#f1f5f9;color:#64748b;border:1px solid #cbd5e1;">Draft</span>
               <?php endif; ?>

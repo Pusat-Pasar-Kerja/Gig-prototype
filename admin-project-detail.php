@@ -76,17 +76,27 @@ if ($vacancy === null) {
 
 $status = (string)($vacancy['status'] ?? 'review');
 $statusLabel = (string)($vacancy['statusLabel'] ?? 'Menunggu Verifikasi');
+$isAutoRejected = ($status === 'rejected') && (
+    ($vacancy['auto_rejected_reason'] ?? '') === 'revision_timeout' ||
+    str_contains(strtolower($statusLabel), 'otomatis')
+);
 $statusBadgeClass = 'is-blue';
 if ($status === 'active') {
     $statusLabel = 'Disetujui';
     $statusBadgeClass = 'is-green';
 } elseif ($status === 'revision') {
-    $statusLabel = 'Revisi';
+    $statusLabel = 'Perlu Revisi';
     $statusBadgeClass = 'is-amber';
 } elseif ($status === 'rejected') {
-    $statusLabel = 'Ditolak';
+    $statusLabel = $isAutoRejected ? 'Ditolak Otomatis' : 'Ditolak';
     $statusBadgeClass = 'is-red';
 }
+
+$revisionInfo = function_exists('gig_vacancy_revision_remaining_info')
+    ? gig_vacancy_revision_remaining_info($vacancy)
+    : ['has_deadline' => false, 'deadline_formatted' => 'Maks. 3 hari', 'remaining_label' => 'Maks. 3 hari revisi', 'is_expired' => false, 'is_urgent' => false];
+
+$effectiveReviewedAt = $reviewedAt !== '' ? $reviewedAt : (string)($vacancy['reviewed_at'] ?? ($vacancy['revision_requested_at'] ?? ($vacancy['auto_rejected_at'] ?? '')));
 
 $postedStamp = $submittedAt !== '' ? strtotime($submittedAt) : strtotime((string)($vacancy['posted'] ?? ''));
 if (!$postedStamp) {
@@ -109,13 +119,17 @@ $auditLogs[] = [
     'detail' => 'Auto-booked ke verifier.',
     'ts' => $postedStamp,
 ];
-if ($reviewedAt !== '') {
-    $reviewStatus = $status === 'active' ? 'disetujui' : ($status === 'rejected' ? 'ditolak' : 'dikembalikan untuk revisi');
+if ($effectiveReviewedAt !== '') {
+    $reviewStatus = $status === 'active'
+        ? 'disetujui'
+        : ($isAutoRejected
+            ? 'ditolak otomatis (batas revisi 3 hari terlewati)'
+            : ($status === 'rejected' ? 'ditolak' : 'dikembalikan untuk revisi (maks. 3 hari)'));
     $auditLogs[] = [
-        'time' => date('d M Y, H:i', strtotime($reviewedAt)),
+        'time' => date('d M Y, H:i', strtotime($effectiveReviewedAt)),
         'title' => 'Lowongan ' . $reviewStatus,
         'detail' => trim((string)($vacancy['adminNote'] ?? '')) !== '' ? (string)$vacancy['adminNote'] : 'Keputusan admin tercatat.',
-        'ts' => strtotime($reviewedAt),
+        'ts' => strtotime($effectiveReviewedAt),
     ];
 }
 foreach ($featureAuditLogs as $fLog) {
@@ -224,9 +238,19 @@ require __DIR__ . '/includes/admin-layout-start.php';
         <div><div class="req-label">Wilayah</div><div class="req-value"><?php echo htmlspecialchars($projectLocation, ENT_QUOTES, 'UTF-8'); ?></div></div>
         <div><div class="req-label">Blacklist</div><div class="req-value" style="color:#065f46;"><?php echo htmlspecialchars($blacklistStatus, ENT_QUOTES, 'UTF-8'); ?></div></div>
         <div>
-          <div class="req-label">SLA Verifikasi</div>
+          <div class="req-label"><?php echo $status === 'revision' ? 'Batas Waktu Revisi' : 'SLA Verifikasi'; ?></div>
           <div class="req-value">
-            <?php if ($usesSpecialReq): ?>
+            <?php if ($status === 'revision'): ?>
+              <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                <span style="color:#c2410c;font-weight:700;"><?php echo htmlspecialchars($revisionInfo['remaining_label'], ENT_QUOTES, 'UTF-8'); ?></span>
+                <span style="display:inline-flex;align-items:center;padding:2px 7px;border-radius:999px;background:#fff7ed;color:#c2410c;font-size:0.68rem;font-weight:800;border:1px solid #fed7aa;" title="Maksimal 3 hari untuk revisi sebelum ditolak otomatis">
+                  Maks. 3 Hari
+                </span>
+              </div>
+              <div style="font-size:0.7rem;color:#64748b;margin-top:2px;">Tenggat: <?php echo htmlspecialchars($revisionInfo['deadline_formatted'], ENT_QUOTES, 'UTF-8'); ?> (Ditolak otomatis jika terlewat)</div>
+            <?php elseif ($isAutoRejected): ?>
+              <span style="color:#dc2626;font-weight:700;">Ditolak Otomatis (Batas Revisi 3 Hari Habis)</span>
+            <?php elseif ($usesSpecialReq): ?>
               <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
                 <span style="color:#d97706;font-weight:700;">Manual Verifier</span>
                 <span style="display:inline-flex;align-items:center;padding:2px 7px;border-radius:999px;background:#fef3c7;color:#92400e;font-size:0.68rem;font-weight:800;border:1px solid #fde68a;" title="Lowongan dengan kualifikasi khusus tidak diikutkan dalam proses Fiktif Positif dan wajib diverifikasi secara manual">
@@ -312,10 +336,13 @@ require __DIR__ . '/includes/admin-layout-start.php';
       <h3>Informasi Keputusan dan Verifikasi</h3>
       <div class="req-summary-grid">
         <div>
-          <div class="req-label">Deadline Verifikasi</div>
+          <div class="req-label"><?php echo $status === 'revision' ? 'Deadline Revisi (Maks. 3 Hari)' : 'Deadline Verifikasi'; ?></div>
           <div class="req-value">
             <?php if (in_array((string)($vacancy['status'] ?? ''), ['active', 'approved', 'rejected'], true)): ?>
               -
+            <?php elseif ($status === 'revision'): ?>
+              <span style="color:#c2410c;font-weight:700;"><?php echo htmlspecialchars($revisionInfo['deadline_formatted'], ENT_QUOTES, 'UTF-8'); ?></span>
+              <div style="font-size:0.72rem;color:#64748b;margin-top:2px;"><?php echo htmlspecialchars($revisionInfo['remaining_label'], ENT_QUOTES, 'UTF-8'); ?> &bull; Otomatis ditolak jika melewati 3 hari</div>
             <?php elseif ($usesSpecialReq): ?>
               <span style="color:#d97706;font-weight:700;">Wajib Verifikasi Manual</span>
               <div style="font-size:0.72rem;color:#64748b;margin-top:2px;">Dikecualikan dari Fiktif Positif</div>

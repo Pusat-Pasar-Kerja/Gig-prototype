@@ -165,12 +165,225 @@ function gig_vacancy_add_business_days(DateTimeImmutable $start, int $days): Dat
     return $cursor;
 }
 
+const GIG_VACANCY_REVISION_MAX_DAYS = 3;
+
+/**
+ * Resolve the revision deadline timestamp (maximal 3 days from revision request).
+ *
+ * @param array<string, mixed> $vacancy
+ */
+function gig_vacancy_revision_deadline_ts(array $vacancy, ?string $reviewedAt = null): ?int
+{
+    $explicit = trim((string)($vacancy['revision_deadline'] ?? ''));
+    if ($explicit !== '') {
+        $ts = strtotime($explicit);
+        if ($ts !== false) {
+            return $ts;
+        }
+    }
+
+    $requestedAt = trim((string)($vacancy['revision_requested_at'] ?? ''));
+    if ($requestedAt !== '') {
+        $ts = strtotime($requestedAt);
+        if ($ts !== false) {
+            return strtotime('+' . GIG_VACANCY_REVISION_MAX_DAYS . ' days', $ts);
+        }
+    }
+
+    $rev = trim((string)($reviewedAt ?? ($vacancy['reviewed_at'] ?? '')));
+    if ($rev !== '') {
+        $ts = strtotime($rev);
+        if ($ts !== false) {
+            return strtotime('+' . GIG_VACANCY_REVISION_MAX_DAYS . ' days', $ts);
+        }
+    }
+
+    return null;
+}
+
+/**
+ * Human-readable remaining revision window summary for UI views.
+ *
+ * @param array<string, mixed> $vacancy
+ * @return array{has_deadline: bool, deadline_ts: ?int, deadline_formatted: string, remaining_label: string, is_expired: bool, is_urgent: bool}
+ */
+function gig_vacancy_revision_remaining_info(array $vacancy): array
+{
+    $deadlineTs = gig_vacancy_revision_deadline_ts($vacancy);
+    if ($deadlineTs === null) {
+        return [
+            'has_deadline'       => false,
+            'deadline_ts'        => null,
+            'deadline_formatted' => 'Maks. ' . GIG_VACANCY_REVISION_MAX_DAYS . ' hari sejak diminta revisi',
+            'remaining_label'    => 'Maks. 3 hari revisi',
+            'is_expired'         => false,
+            'is_urgent'          => false,
+        ];
+    }
+
+    $diff = $deadlineTs - time();
+    if ($diff <= 0) {
+        return [
+            'has_deadline'       => true,
+            'deadline_ts'        => $deadlineTs,
+            'deadline_formatted' => date('d M Y, H:i', $deadlineTs),
+            'remaining_label'    => 'Lewat batas 3 hari',
+            'is_expired'         => true,
+            'is_urgent'          => true,
+        ];
+    }
+
+    $days = (int)floor($diff / 86400);
+    $hours = (int)floor(($diff % 86400) / 3600);
+    $mins = (int)floor(($diff % 3600) / 60);
+
+    if ($days >= 1) {
+        $label = 'Sisa ' . $days . ' hari' . ($hours > 0 ? ' ' . $hours . ' jam' : '');
+    } elseif ($hours >= 1) {
+        $label = 'Sisa ' . $hours . ' jam' . ($mins > 0 ? ' ' . $mins . ' mnt' : '');
+    } else {
+        $label = 'Sisa ' . max(1, $mins) . ' menit';
+    }
+
+    return [
+        'has_deadline'       => true,
+        'deadline_ts'        => $deadlineTs,
+        'deadline_formatted' => date('d M Y, H:i', $deadlineTs),
+        'remaining_label'    => $label,
+        'is_expired'         => false,
+        'is_urgent'          => ($diff < 86400),
+    ];
+}
+
+/**
+ * Evaluate a single vacancy in 'revision' status and return the auto-denied payload if past 3 days, or null.
+ *
+ * @param array<string, mixed> $vacancy
+ * @return array<string, mixed>|null
+ */
+function gig_vacancy_evaluate_revision_expiry(array $vacancy, ?string $reviewedAt = null, ?string $createdAt = null): ?array
+{
+    if (($vacancy['status'] ?? '') !== 'revision') {
+        return null;
+    }
+
+    $id = (string)($vacancy['id'] ?? '');
+    $demoExempt = ['GIG-2026-11-001', 'GIG-2026-11-002', 'GIG-2026-11-003', 'GIG-2026-11-004', 'GIG-2026-11-005', 'JOB-2026-09-003'];
+    $hasExplicitTimer = !empty($vacancy['revision_requested_at']) || !empty($vacancy['revision_deadline']);
+    if (in_array($id, $demoExempt, true) && !$hasExplicitTimer) {
+        return null;
+    }
+
+    $deadlineTs = gig_vacancy_revision_deadline_ts($vacancy, $reviewedAt);
+    if ($deadlineTs === null && $createdAt !== null && trim($createdAt) !== '' && !in_array($id, $demoExempt, true)) {
+        $cTs = strtotime($createdAt);
+        if ($cTs !== false) {
+            $deadlineTs = strtotime('+' . GIG_VACANCY_REVISION_MAX_DAYS . ' days', $cTs);
+        }
+    }
+
+    if ($deadlineTs === null || time() <= $deadlineTs) {
+        return null;
+    }
+
+    $prevNote = trim((string)($vacancy['adminNote'] ?? ''));
+    $autoNote = 'Ditolak otomatis oleh sistem karena batas waktu revisi maksimal 3 hari telah terlewati.';
+    if ($prevNote !== '' && !str_contains($prevNote, 'Ditolak otomatis')) {
+        $autoNote .= ' Catatan revisi sebelumnya: ' . $prevNote;
+    }
+
+    $vacancy['status'] = 'rejected';
+    $vacancy['statusLabel'] = 'Ditolak Otomatis';
+    $vacancy['adminNote'] = $autoNote;
+    $vacancy['auto_rejected_reason'] = 'revision_timeout';
+    $vacancy['auto_rejected_at'] = date('Y-m-d H:i:s');
+    $vacancy = gig_vacancy_normalize($vacancy);
+    $vacancy['statusLabel'] = 'Ditolak Otomatis';
+    $vacancy['adminNote'] = $autoNote;
+
+    return $vacancy;
+}
+
+/**
+ * Auto-reject DB vacancies whose 3-day revision window has expired.
+ */
+function gig_vacancy_apply_revision_expiry(?PDO $pdo = null): void
+{
+    $pdo = $pdo ?? gig_db();
+    if ($pdo === null) {
+        return;
+    }
+
+    try {
+        $rows = $pdo->query("SELECT `id`, `status`, `status_label`, `admin_note`, `vacancy_json`, `created_at`, `reviewed_at` FROM `project_vacancies` WHERE `status` = 'revision'")->fetchAll(PDO::FETCH_ASSOC) ?: [];
+    } catch (Throwable $e) {
+        return;
+    }
+
+    foreach ($rows as $row) {
+        $payload = json_decode((string)($row['vacancy_json'] ?? ''), true);
+        if (!is_array($payload)) {
+            $payload = [];
+        }
+        $payload['id'] = (string)$row['id'];
+        $payload['status'] = (string)$row['status'];
+        $payload['adminNote'] = (string)($row['admin_note'] ?? '');
+
+        $expiredPayload = gig_vacancy_evaluate_revision_expiry(
+            $payload,
+            (string)($row['reviewed_at'] ?? ''),
+            (string)($row['created_at'] ?? '')
+        );
+        if ($expiredPayload === null) {
+            continue;
+        }
+
+        try {
+            $upd = $pdo->prepare(
+                "UPDATE `project_vacancies`
+                 SET `status` = 'rejected',
+                     `status_label` = 'Ditolak Otomatis',
+                     `admin_note` = :note,
+                     `vacancy_json` = :json,
+                     `reviewed_at` = NOW()
+                 WHERE `id` = :id"
+            );
+            $upd->execute([
+                ':note' => (string)$expiredPayload['adminNote'],
+                ':json' => json_encode($expiredPayload, JSON_UNESCAPED_UNICODE),
+                ':id'   => (string)$row['id'],
+            ]);
+        } catch (Throwable $e) {
+            continue;
+        }
+
+        try {
+            $sub = $pdo->prepare(
+                "UPDATE `project_vacancy_submissions`
+                 SET `status` = 'rejected',
+                     `status_label` = 'Ditolak Otomatis',
+                     `admin_note` = :note,
+                     `reviewed_at` = NOW()
+                 WHERE `id` = :id"
+            );
+            $sub->execute([
+                ':note' => (string)$expiredPayload['adminNote'],
+                ':id'   => (string)$row['id'],
+            ]);
+        } catch (Throwable $e) {
+        }
+    }
+}
+
 function gig_vacancy_apply_auto_sla(?PDO $pdo = null): void
 {
     $pdo = $pdo ?? gig_db();
     if ($pdo === null) {
         return;
     }
+
+    // 1. Auto-deny any revision requests that exceeded the 3-day revision deadline
+    gig_vacancy_apply_revision_expiry($pdo);
 
     try {
         $rows = $pdo->query("SELECT `id`, `status`, `status_label`, `admin_note`, `vacancy_json`, `created_at` FROM `project_vacancies` WHERE `status` = 'review'")->fetchAll(PDO::FETCH_ASSOC) ?: [];
@@ -741,6 +954,18 @@ function gig_vacancy_load_all(?string $statusFilter = null): array
         $sessionItems = $_SESSION['project_vacancies'] ?? [];
         $all = [];
         foreach ($sessionItems as $id => $item) {
+            if (($item['status'] ?? '') === 'revision') {
+                $expiredItem = gig_vacancy_evaluate_revision_expiry(
+                    $item,
+                    isset($item['reviewed_at']) ? (string)$item['reviewed_at'] : null,
+                    isset($item['created_at']) ? (string)$item['created_at'] : null
+                );
+                if ($expiredItem !== null) {
+                    $expiredItem['is_user_modified'] = true;
+                    $_SESSION['project_vacancies'][$id] = $expiredItem;
+                    $item = $expiredItem;
+                }
+            }
             $all[$id] = gig_vacancy_normalize($item);
         }
         $demoIds = ['GIG-2026-11-001', 'GIG-2026-11-002', 'GIG-2026-11-003', 'GIG-2026-11-004', 'GIG-2026-11-005'];
@@ -759,7 +984,7 @@ function gig_vacancy_load_all(?string $statusFilter = null): array
         }
         return $out;
     }
-    // Enforce SLA: project vacancies pending over 3 business days auto-approved.
+    // Enforce SLA: expire >3-day revisions to rejected, and auto-approve >3 business day standard reviews.
     gig_vacancy_apply_auto_sla($db);
     $sql = "SELECT * FROM `project_vacancies`";
     $params = [];
@@ -784,6 +1009,8 @@ function gig_vacancy_load_all(?string $statusFilter = null): array
             $vacancy['adminNote'] = (string)$row['admin_note'];
             $vacancy['employer'] = (string)$row['employer_username'];
             $vacancy['db_source'] = (string)$row['source'];
+            $vacancy['created_at'] = (string)($row['created_at'] ?? ($vacancy['created_at'] ?? ''));
+            $vacancy['reviewed_at'] = (string)($row['reviewed_at'] ?? ($vacancy['reviewed_at'] ?? ''));
             $out[] = gig_vacancy_normalize($vacancy);
         }
         return $out;
@@ -868,6 +1095,38 @@ function gig_vacancy_save_submission(string $employerUsername, array $vacancy): 
     return $id;
 }
 
+/**
+ * Apply status transition metadata consistently for DB and session storage.
+ *
+ * @param array<string, mixed> $vacancy
+ * @return array<string, mixed>
+ */
+function gig_vacancy_apply_status_fields(array $vacancy, string $status, string $label, string $adminNote): array
+{
+    $vacancy['status'] = $status;
+    $vacancy['statusLabel'] = $label;
+    $vacancy['adminNote'] = $adminNote;
+    $vacancy['is_user_modified'] = true;
+
+    if ($status === 'revision') {
+        $nowStr = date('Y-m-d H:i:s');
+        $deadlineStr = date('Y-m-d H:i:s', strtotime('+' . GIG_VACANCY_REVISION_MAX_DAYS . ' days'));
+        $vacancy['revision_requested_at'] = $nowStr;
+        $vacancy['revision_deadline'] = $deadlineStr;
+        $vacancy['reviewed_at'] = $nowStr;
+        unset($vacancy['auto_rejected_reason'], $vacancy['auto_rejected_at']);
+    } elseif (in_array($status, ['active', 'review'], true)) {
+        unset($vacancy['revision_requested_at'], $vacancy['revision_deadline'], $vacancy['auto_rejected_reason'], $vacancy['auto_rejected_at']);
+        if ($status === 'active') {
+            $vacancy['reviewed_at'] = date('Y-m-d H:i:s');
+        }
+    } elseif ($status === 'rejected') {
+        $vacancy['reviewed_at'] = date('Y-m-d H:i:s');
+    }
+
+    return gig_vacancy_normalize($vacancy);
+}
+
 function gig_vacancy_set_status(string $vacancyId, string $status, string $adminNote = '', bool $touchReviewed = true): bool
 {
     gig_vacancy_ensure_schema();
@@ -883,10 +1142,25 @@ function gig_vacancy_set_status(string $vacancyId, string $status, string $admin
         if (session_status() !== PHP_SESSION_ACTIVE && !headers_sent()) {
             session_start();
         }
+        if (!isset($_SESSION['project_vacancies']) || !is_array($_SESSION['project_vacancies'])) {
+            $_SESSION['project_vacancies'] = [];
+        }
+        if (!isset($_SESSION['project_vacancies'][$vacancyId])) {
+            require_once __DIR__ . '/project-vacancies.php';
+            foreach (gig_project_vacancies_base() as $baseItem) {
+                if ((string)($baseItem['id'] ?? '') === $vacancyId) {
+                    $_SESSION['project_vacancies'][$vacancyId] = $baseItem;
+                    break;
+                }
+            }
+        }
         if (isset($_SESSION['project_vacancies'][$vacancyId])) {
-            $_SESSION['project_vacancies'][$vacancyId]['status'] = $status;
-            $_SESSION['project_vacancies'][$vacancyId]['statusLabel'] = $label;
-            $_SESSION['project_vacancies'][$vacancyId]['adminNote'] = $adminNote;
+            $_SESSION['project_vacancies'][$vacancyId] = gig_vacancy_apply_status_fields(
+                $_SESSION['project_vacancies'][$vacancyId],
+                $status,
+                $label,
+                $adminNote
+            );
             return true;
         }
         return false;
@@ -904,10 +1178,7 @@ function gig_vacancy_set_status(string $vacancyId, string $status, string $admin
             $vacancy = [];
         }
         $vacancy['id'] = $vacancyId;
-        $vacancy['status'] = $status;
-        $vacancy['statusLabel'] = $label;
-        $vacancy['adminNote'] = $adminNote;
-        $vacancy = gig_vacancy_normalize($vacancy);
+        $vacancy = gig_vacancy_apply_status_fields($vacancy, $status, $label, $adminNote);
 
         if ($touchReviewed) {
             $upd = $db->prepare(
@@ -945,6 +1216,120 @@ function gig_vacancy_set_status(string $vacancyId, string $status, string $admin
         return $upd->rowCount() > 0;
     } catch (Throwable $e) {
         return false;
+    }
+}
+
+/**
+ * Resubmit an employer-revised vacancy back into the 'review' queue,
+ * enforcing the maximal 3-day revision deadline.
+ *
+ * @param array<string, mixed> $updates
+ * @return array{ok: bool, error?: string, message?: string}
+ */
+function gig_vacancy_resubmit_revision(string $vacancyId, array $updates, string $employerUsername = ''): array
+{
+    gig_vacancy_ensure_schema();
+    require_once __DIR__ . '/project-vacancies.php';
+
+    // Running gig_find_vacancy automatically evaluates 3-day revision expiry first.
+    $vacancy = gig_find_vacancy($vacancyId);
+    if ($vacancy === null) {
+        return ['ok' => false, 'error' => 'Data lowongan tidak ditemukan.'];
+    }
+
+    if ($employerUsername !== '' && !empty($vacancy['employer'])) {
+        // Allow demo / matching employer username check safely (case-insensitive)
+        $empA = strtolower(trim((string)$vacancy['employer']));
+        $empB = strtolower(trim($employerUsername));
+        // If session is default 'Employer' in demo, permit editing seeded items only when matched or prototype demo
+        if ($empA !== $empB && $empB !== 'employer' && !str_contains($empA, $empB)) {
+            return ['ok' => false, 'error' => 'Anda tidak memiliki izin untuk merevisi lowongan ini.'];
+        }
+    }
+
+    if (($vacancy['status'] ?? '') === 'rejected') {
+        return ['ok' => false, 'error' => 'Batas waktu revisi maksimal 3 hari telah terlewati. Lowongan telah ditolak secara otomatis oleh sistem.'];
+    }
+
+    if (($vacancy['status'] ?? '') !== 'revision') {
+        return ['ok' => false, 'error' => 'Hanya lowongan berstatus Perlu Revisi yang dapat dikirim ulang untuk verifikasi.'];
+    }
+
+    // Double-check exact deadline even for demo items if an explicit deadline was set
+    $deadlineTs = gig_vacancy_revision_deadline_ts($vacancy);
+    if ($deadlineTs !== null && time() > $deadlineTs) {
+        gig_vacancy_set_status(
+            $vacancyId,
+            'rejected',
+            'Ditolak otomatis oleh sistem karena batas waktu revisi maksimal 3 hari telah terlewati.'
+        );
+        return ['ok' => false, 'error' => 'Batas waktu revisi maksimal 3 hari telah terlewati. Lowongan telah ditolak secara otomatis oleh sistem.'];
+    }
+
+    foreach (['title', 'desc', 'deliverables', 'qualifications', 'duration', 'location', 'budget'] as $field) {
+        if (isset($updates[$field])) {
+            $val = trim((string)$updates[$field]);
+            if ($val !== '') {
+                $vacancy[$field] = $val;
+            }
+        }
+    }
+    if (isset($updates['skills'])) {
+        if (is_array($updates['skills'])) {
+            $vacancy['skills'] = array_values(array_filter(array_map('trim', $updates['skills'])));
+        } else {
+            $vacancy['skills'] = array_values(array_filter(array_map('trim', explode(',', (string)$updates['skills']))));
+        }
+    }
+
+    $note = 'Revisi telah dikirimkan ulang oleh pemberi kerja pada ' . date('d M Y, H:i') . '. Menunggu verifikasi ulang Admin.';
+    $vacancy['revision_submitted_at'] = date('Y-m-d H:i:s');
+    $vacancy = gig_vacancy_apply_status_fields($vacancy, 'review', 'Menunggu Verifikasi', $note);
+
+    $db = gig_db();
+    if ($db === null) {
+        if (session_status() !== PHP_SESSION_ACTIVE && !headers_sent()) {
+            session_start();
+        }
+        $_SESSION['project_vacancies'][$vacancyId] = $vacancy;
+        return ['ok' => true, 'message' => 'Revisi lowongan berhasil dikirim ulang untuk verifikasi Admin.'];
+    }
+
+    try {
+        $upd = $db->prepare(
+            "UPDATE `project_vacancies`
+             SET `title` = :title,
+                 `status` = 'review',
+                 `status_label` = 'Menunggu Verifikasi',
+                 `admin_note` = :note,
+                 `vacancy_json` = :json,
+                 `reviewed_at` = NULL
+             WHERE `id` = :id"
+        );
+        $upd->execute([
+            ':title' => (string)$vacancy['title'],
+            ':note'  => $note,
+            ':json'  => json_encode($vacancy, JSON_UNESCAPED_UNICODE),
+            ':id'    => $vacancyId,
+        ]);
+
+        try {
+            $sub = $db->prepare(
+                "UPDATE `project_vacancy_submissions`
+                 SET `title` = :title, `status` = 'review', `status_label` = 'Menunggu Verifikasi', `admin_note` = :note, `reviewed_at` = NULL
+                 WHERE `id` = :id"
+            );
+            $sub->execute([
+                ':title' => (string)$vacancy['title'],
+                ':note'  => $note,
+                ':id'    => $vacancyId,
+            ]);
+        } catch (Throwable $e) {
+        }
+
+        return ['ok' => true, 'message' => 'Revisi lowongan berhasil dikirim ulang untuk verifikasi Admin.'];
+    } catch (Throwable $e) {
+        return ['ok' => false, 'error' => 'Gagal menyimpan pembaruan revisi lowongan.'];
     }
 }
 
