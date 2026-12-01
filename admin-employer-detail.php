@@ -505,6 +505,129 @@ require __DIR__ . '/includes/admin-layout-start.php';
       grid-template-columns: 1fr;
     }
   }
+
+  /* CONFIRMATION MODAL FOR FEATURE ACCESS TOGGLE */
+  .confirm-access-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.5);
+    backdrop-filter: blur(2px);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    z-index: 99999;
+    padding: 16px;
+  }
+  .confirm-access-backdrop.show {
+    display: flex;
+  }
+  .confirm-access-dialog {
+    background: #ffffff;
+    border-radius: 16px;
+    width: 100%;
+    max-width: 440px;
+    box-shadow: 0 20px 45px rgba(15, 23, 42, 0.22);
+    border: 1px solid #e2e8f0;
+    overflow: hidden;
+    animation: confirmPopIn 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  @keyframes confirmPopIn {
+    0% { transform: scale(0.95); opacity: 0; }
+    100% { transform: scale(1); opacity: 1; }
+  }
+  .confirm-access-body {
+    padding: 24px 24px 18px;
+  }
+  .confirm-access-icon {
+    width: 46px;
+    height: 46px;
+    border-radius: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 14px;
+  }
+  .confirm-access-icon.is-grant {
+    background: #ecfdf5;
+    color: #059669;
+    border: 1px solid #a7f3d0;
+  }
+  .confirm-access-icon.is-revoke {
+    background: #fef2f2;
+    color: #dc2626;
+    border: 1px solid #fecaca;
+  }
+  .confirm-access-title {
+    margin: 0 0 8px 0;
+    font-size: 1.08rem;
+    font-weight: 800;
+    color: #0f172a;
+    line-height: 1.3;
+  }
+  .confirm-access-desc {
+    margin: 0 0 12px 0;
+    font-size: 0.84rem;
+    color: #475569;
+    line-height: 1.5;
+  }
+  .confirm-access-note {
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    padding: 10px 12px;
+    font-size: 0.76rem;
+    color: #64748b;
+    line-height: 1.45;
+  }
+  .confirm-access-footer {
+    padding: 14px 24px;
+    background: #f8fafc;
+    border-top: 1px solid #e2e8f0;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 10px;
+  }
+  .btn-confirm-cancel {
+    padding: 9px 16px;
+    border: 1px solid #cbd5e1;
+    background: #ffffff;
+    color: #334155;
+    border-radius: 10px;
+    font-size: 0.84rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: background 0.15s ease;
+  }
+  .btn-confirm-cancel:hover {
+    background: #f1f5f9;
+  }
+  .btn-confirm-submit {
+    padding: 9px 18px;
+    border: none;
+    color: #ffffff;
+    border-radius: 10px;
+    font-size: 0.84rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: opacity 0.15s ease, background 0.15s ease;
+  }
+  .btn-confirm-submit.is-grant {
+    background: #00a2b9;
+  }
+  .btn-confirm-submit.is-grant:hover {
+    background: #0284c7;
+  }
+  .btn-confirm-submit.is-revoke {
+    background: #dc2626;
+  }
+  .btn-confirm-submit.is-revoke:hover {
+    background: #b91c1c;
+  }
+  .btn-confirm-submit:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+  }
 </style>
 
 <a href="dashboard-admin.php?tab=employers" class="emp-back-link">
@@ -893,6 +1016,28 @@ require __DIR__ . '/includes/admin-layout-start.php';
   </article>
 </div>
 
+<!-- MODAL KONFIRMASI HAK AKSES FITUR KHUSUS -->
+<div class="confirm-access-backdrop" id="modalConfirmFeatureAccess" onclick="if (event.target === this) closeAccessConfirmModal();">
+  <div class="confirm-access-dialog" role="dialog" aria-modal="true" aria-labelledby="confirmAccessTitle">
+    <div class="confirm-access-body">
+      <div class="confirm-access-icon is-grant" id="confirmAccessIcon">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/>
+        </svg>
+      </div>
+      <h3 class="confirm-access-title" id="confirmAccessTitle">Konfirmasi Perubahan Hak Akses</h3>
+      <p class="confirm-access-desc" id="confirmAccessDesc"></p>
+      <div class="confirm-access-note" id="confirmAccessNote">
+        Perubahan status hak akses akan langsung berlaku dan dicatat ke dalam <strong>Audit Log</strong> beserta identitas admin dan stempel waktu.
+      </div>
+    </div>
+    <div class="confirm-access-footer">
+      <button type="button" class="btn-confirm-cancel" id="btnConfirmAccessCancel" onclick="closeAccessConfirmModal()">Batalkan</button>
+      <button type="button" class="btn-confirm-submit is-grant" id="btnConfirmAccessSubmit" onclick="confirmAccessModalSubmit()">Konfirmasi</button>
+    </div>
+  </div>
+</div>
+
 <script>
 function switchEmpTab(tabKey, linkEl) {
   document.querySelectorAll('.emp-subtab').forEach(t => t.classList.remove('active'));
@@ -960,18 +1105,103 @@ function showDetailToast(msg, isSuccess = true) {
   }, 3500);
 }
 
-function handleDetailAccessToggle(checkbox) {
-  const isChecked = checkbox.checked;
-  const employerName = "<?php echo addslashes((string)$employer['name']); ?>";
+let pendingAccessToggle = null;
 
-  // Optimistic UI updates
-  updateDetailAccessUI(isChecked);
+function openAccessConfirmModal(targetAccess, checkbox) {
+  const modal = document.getElementById('modalConfirmFeatureAccess');
+  const iconEl = document.getElementById('confirmAccessIcon');
+  const titleEl = document.getElementById('confirmAccessTitle');
+  const descEl = document.getElementById('confirmAccessDesc');
+  const submitBtn = document.getElementById('btnConfirmAccessSubmit');
+  const employerName = <?php echo json_encode((string)$employer['name'], JSON_UNESCAPED_UNICODE); ?>;
+
+  if (!modal || !descEl || !submitBtn) return;
+
+  pendingAccessToggle = { targetAccess: !!targetAccess, checkbox: checkbox };
+
+  descEl.textContent = '';
+  const prefix = document.createTextNode(
+    targetAccess
+      ? 'Apakah Anda yakin ingin memberikan hak akses fitur "Wajibkan Kualifikasi Khusus" kepada '
+      : 'Apakah Anda yakin ingin mencabut hak akses fitur "Wajibkan Kualifikasi Khusus" dari '
+  );
+  const strongName = document.createElement('strong');
+  strongName.textContent = employerName;
+  const suffix = document.createTextNode(
+    targetAccess
+      ? '? Perusahaan akan dapat menambahkan maksimal 10 kualifikasi khusus pada lowongan proyek (dikecualikan dari proses Fiktif Positif).'
+      : '? Perusahaan akan dikembalikan ke formulir lowongan standar dan tidak lagi dapat menambahkan kualifikasi khusus baru.'
+  );
+  descEl.appendChild(prefix);
+  descEl.appendChild(strongName);
+  descEl.appendChild(suffix);
+
+  if (targetAccess) {
+    if (iconEl) {
+      iconEl.className = 'confirm-access-icon is-grant';
+      iconEl.innerHTML = '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>';
+    }
+    if (titleEl) titleEl.textContent = 'Aktifkan Hak Akses Fitur Khusus?';
+    submitBtn.className = 'btn-confirm-submit is-grant';
+    submitBtn.textContent = 'Ya, Aktifkan Akses';
+  } else {
+    if (iconEl) {
+      iconEl.className = 'confirm-access-icon is-revoke';
+      iconEl.innerHTML = '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>';
+    }
+    if (titleEl) titleEl.textContent = 'Cabut Hak Akses Fitur Khusus?';
+    submitBtn.className = 'btn-confirm-submit is-revoke';
+    submitBtn.textContent = 'Ya, Cabut Akses';
+  }
+
+  submitBtn.disabled = false;
+  modal.classList.add('show');
+}
+
+function closeAccessConfirmModal() {
+  const modal = document.getElementById('modalConfirmFeatureAccess');
+  if (modal) modal.classList.remove('show');
+  pendingAccessToggle = null;
+}
+
+document.addEventListener('keydown', function(e) {
+  if (e.key === 'Escape') {
+    const modal = document.getElementById('modalConfirmFeatureAccess');
+    if (modal && modal.classList.contains('show')) {
+      closeAccessConfirmModal();
+    }
+  }
+});
+
+function handleDetailAccessToggle(checkbox) {
+  const targetAccess = checkbox.checked;
+  // Revert toggle visually until admin confirms
+  checkbox.checked = !targetAccess;
+  openAccessConfirmModal(targetAccess, checkbox);
+}
+
+function confirmAccessModalSubmit() {
+  if (!pendingAccessToggle) return;
+  const { targetAccess, checkbox } = pendingAccessToggle;
+  const employerName = <?php echo json_encode((string)$employer['name'], JSON_UNESCAPED_UNICODE); ?>;
+  const submitBtn = document.getElementById('btnConfirmAccessSubmit');
+  const cancelBtn = document.getElementById('btnConfirmAccessCancel');
+
+  if (submitBtn) {
+    submitBtn.disabled = true;
+    submitBtn.textContent = 'Menyimpan...';
+  }
+  if (cancelBtn) cancelBtn.disabled = true;
+
+  // Apply confirmed visual state immediately
+  checkbox.checked = targetAccess;
+  updateDetailAccessUI(targetAccess);
 
   // Send AJAX request
   const formData = new FormData();
   formData.append('action', 'toggle_employer_special_access');
   formData.append('employer_name', employerName);
-  if (isChecked) {
+  if (targetAccess) {
     formData.append('has_access', '1');
   }
   formData.append('is_ajax', '1');
@@ -982,21 +1212,25 @@ function handleDetailAccessToggle(checkbox) {
   })
   .then(res => res.json())
   .then(data => {
+    if (cancelBtn) cancelBtn.disabled = false;
+    closeAccessConfirmModal();
     if (data && data.ok) {
       if (data.log_entry) {
         prependDetailAuditLog(data.log_entry);
       }
       showDetailToast(data.flash || 'Status hak akses fitur berhasil diperbarui.', true);
     } else {
-      checkbox.checked = !isChecked;
-      updateDetailAccessUI(!isChecked);
+      checkbox.checked = !targetAccess;
+      updateDetailAccessUI(!targetAccess);
       showDetailToast(data && data.flash ? data.flash : 'Gagal memperbarui status hak akses.', false);
     }
   })
   .catch(err => {
     console.error('Toggle error:', err);
-    checkbox.checked = !isChecked;
-    updateDetailAccessUI(!isChecked);
+    if (cancelBtn) cancelBtn.disabled = false;
+    closeAccessConfirmModal();
+    checkbox.checked = !targetAccess;
+    updateDetailAccessUI(!targetAccess);
     showDetailToast('Koneksi terputus saat memperbarui status hak akses.', false);
   });
 }
