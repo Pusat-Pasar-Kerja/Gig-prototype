@@ -70,14 +70,43 @@ $ppFormatColumnLabel = static function (string $colKey, string $rawLabel): strin
     display: flex;
     justify-content: space-between;
     align-items: center;
-    gap: 14px;
+    gap: 16px;
     flex-wrap: wrap;
-    margin-bottom: 16px;
+    margin-bottom: 18px;
+  }
+  .pp-module-identity {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    min-width: 0;
+  }
+  .pp-module-icon {
+    width: 40px;
+    height: 40px;
+    border-radius: 12px;
+    background: #e8f1ff;
+    color: #2563eb;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+  .pp-module-copy {
+    min-width: 0;
+    padding-top: 1px;
+  }
+  .pp-module-copy h1 {
+    margin: 0;
+    font-size: 1.35rem;
+    font-weight: 800;
+    color: #0f172a;
+    letter-spacing: -0.02em;
+    line-height: 1.2;
   }
   .pp-module-sub {
-    font-size: 0.87rem;
+    font-size: 0.875rem;
     color: #64748b;
-    margin: 0;
+    margin: 4px 0 0;
     line-height: 1.45;
   }
   .pp-top-actions {
@@ -730,11 +759,16 @@ $ppFormatColumnLabel = static function (string $colKey, string $rawLabel): strin
   }
 </style>
 
-<!-- Header Bar Aksi Cepat -->
-<div class="pp-module-top">
-  <p class="pp-module-sub">
-    Pengelolaan pertanyaan untuk mendorong kelengkapan data profil pengguna SIAPKerja di Karirhub.
-  </p>
+<header class="pp-module-top">
+  <div class="pp-module-identity">
+    <span class="pp-module-icon" aria-hidden="true">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+    </span>
+    <div class="pp-module-copy">
+      <h1>Progressive Profiling SIAPKerja</h1>
+      <p class="pp-module-sub">Pengelolaan pertanyaan untuk mendorong kelengkapan data profil pengguna SIAPKerja di Karirhub.</p>
+    </div>
+  </div>
   <div class="pp-top-actions">
     <a href="get_nudge.php" target="_blank" class="pp-btn-outline">
       <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
@@ -745,7 +779,7 @@ $ppFormatColumnLabel = static function (string $colKey, string $rawLabel): strin
       Lihat Pop-up di Profil SIAPKerja
     </a>
   </div>
-</div>
+</header>
 
 <!-- Sub-tabs Modul Progressive Profiling -->
 <nav class="pp-subtabs" aria-label="Sub-tab Progressive Profiling">

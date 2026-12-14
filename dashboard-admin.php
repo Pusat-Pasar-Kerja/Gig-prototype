@@ -515,9 +515,11 @@ require __DIR__ . '/includes/admin-layout-start.php';
           $mainHeading = 'Progressive Profiling SIAPKerja';
       }
     ?>
+    <?php if ($tab !== 'profiling'): ?>
     <div class="admin-page-head">
       <h1><?php echo htmlspecialchars($mainHeading, ENT_QUOTES, 'UTF-8'); ?></h1>
     </div>
+    <?php endif; ?>
 
     <?php if ($flash !== ''): ?>
       <div class="flash <?php echo htmlspecialchars($flashType, ENT_QUOTES, 'UTF-8'); ?>"><?php echo htmlspecialchars($flash, ENT_QUOTES, 'UTF-8'); ?></div>
