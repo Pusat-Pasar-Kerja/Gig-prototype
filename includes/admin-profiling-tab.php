@@ -268,33 +268,37 @@ $ppFormatColumnLabel = static function (string $colKey, string $rawLabel): strin
     line-height: 1.25;
     letter-spacing: -0.01em;
   }
+  .pp-settings-card {
+    width: 100%;
+    max-width: 1100px;
+    padding: 16px 18px 14px;
+  }
+  .pp-settings-card .pp-card-head {
+    margin-bottom: 10px;
+  }
   .pp-settings-layout {
-    display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: 16px 28px;
-    flex-wrap: wrap;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 252px;
+    align-items: center;
+    gap: 14px 18px;
   }
   .pp-settings-metrics {
     display: flex;
     flex-wrap: wrap;
-    gap: 12px;
-    flex: 1 1 440px;
+    gap: 10px;
     min-width: 0;
   }
   .pp-settings-metrics .pp-setting-box {
-    flex: 1 1 210px;
+    flex: 1 1 180px;
     min-width: 0;
-    padding: 12px 14px;
+    padding: 8px 12px;
   }
   .pp-settings-actions {
     display: flex;
     flex-direction: column;
     align-items: stretch;
-    gap: 12px;
-    flex: 0 0 auto;
-    width: min(100%, 280px);
-    margin-left: auto;
+    gap: 8px;
+    min-width: 0;
   }
   .pp-settings-actions .pp-checks-stack {
     padding: 2px 0;
@@ -787,14 +791,14 @@ $ppFormatColumnLabel = static function (string $colKey, string $rawLabel): strin
   }
   @media (max-width: 860px) {
     .pp-settings-layout {
+      grid-template-columns: 1fr;
       align-items: stretch;
-    }
-    .pp-settings-actions {
-      margin-left: 0;
-      width: 100%;
     }
   }
   @media (max-width: 680px) {
+    .pp-settings-metrics {
+      flex-direction: column;
+    }
     .pp-form-row {
       grid-template-columns: 1fr;
     }
@@ -910,7 +914,7 @@ $ppFormatColumnLabel = static function (string $colKey, string $rawLabel): strin
   ?>
 
   <!-- 1. PENGATURAN KEMUNCULAN POP-UP PERTANYAAN -->
-  <section class="pp-card">
+  <section class="pp-card pp-settings-card">
     <div class="pp-card-head">
       <div class="pp-card-title-wrap">
         <span class="pp-icon-badge" aria-hidden="true">
