@@ -272,10 +272,20 @@ $ppFormatColumnLabel = static function (string $colKey, string $rawLabel): strin
     width: 100%;
     max-width: none;
     box-sizing: border-box;
-    padding: 16px 18px 14px;
+    padding: 14px 16px;
   }
   .pp-appearance-card .pp-card-head {
     margin-bottom: 10px;
+  }
+  .pp-appearance-card .pp-card-title-wrap {
+    align-items: center;
+  }
+  .pp-appearance-card .pp-card-title {
+    margin: 0;
+  }
+  .pp-appearance-card .pp-icon-badge {
+    width: 32px;
+    height: 32px;
   }
   .pp-appearance-card form {
     margin: 0;
@@ -283,41 +293,52 @@ $ppFormatColumnLabel = static function (string $colKey, string $rawLabel): strin
   .pp-appearance-card .pp-settings-layout {
     display: flex;
     align-items: center;
-    justify-content: space-between;
-    gap: 12px 20px;
-    flex-wrap: wrap;
+    gap: 12px;
     width: 100%;
+    min-height: 0;
   }
   .pp-appearance-card .pp-settings-metrics {
     display: flex;
-    flex-wrap: wrap;
+    align-items: center;
     gap: 12px;
-    flex: 0 1 auto;
+    flex: 1 1 auto;
     min-width: 0;
-    max-width: 100%;
   }
   .pp-appearance-card .pp-settings-metrics .pp-setting-box {
-    flex: 0 0 260px;
-    width: 260px;
-    max-width: 100%;
+    flex: 1 1 180px;
+    width: auto;
+    max-width: 280px;
+    min-width: 0;
+    min-height: 0;
     padding: 8px 12px;
   }
-  .pp-appearance-card .pp-settings-actions {
+  .pp-appearance-card .pp-settings-controls {
     display: flex;
-    flex-direction: column;
-    align-items: stretch;
-    gap: 10px;
+    align-items: center;
+    gap: 14px;
     flex: 0 0 auto;
-    width: 268px;
-    max-width: 100%;
     margin-left: auto;
+    min-height: 0;
   }
-  .pp-appearance-card .pp-settings-actions .pp-checks-stack {
+  .pp-appearance-card .pp-settings-controls .pp-checks-stack {
     padding: 0;
     gap: 6px;
   }
-  .pp-appearance-card .pp-settings-actions .pp-btn-primary {
-    width: 100%;
+  .pp-appearance-card .pp-settings-divider {
+    width: 1px;
+    align-self: stretch;
+    background: #e2e8f0;
+    flex: 0 0 1px;
+  }
+  .pp-appearance-card .pp-appearance-save {
+    width: auto;
+    max-width: 196px;
+    min-height: 0;
+    align-self: stretch;
+    padding: 8px 14px;
+    line-height: 1.25;
+    white-space: normal;
+    text-align: left;
   }
   .pp-setting-select,
   .pp-setting-input {
@@ -802,19 +823,27 @@ $ppFormatColumnLabel = static function (string $colKey, string $rawLabel): strin
       text-align: left;
     }
   }
-  @media (max-width: 980px) {
-    .pp-appearance-card .pp-settings-layout {
+  @media (max-width: 1080px) {
+    .pp-appearance-card .pp-settings-layout,
+    .pp-appearance-card .pp-settings-controls {
       flex-direction: column;
       align-items: stretch;
     }
     .pp-appearance-card .pp-settings-metrics,
-    .pp-appearance-card .pp-settings-actions {
+    .pp-appearance-card .pp-settings-controls {
       width: 100%;
       margin-left: 0;
     }
-    .pp-appearance-card .pp-settings-metrics .pp-setting-box {
-      flex: 1 1 240px;
-      width: auto;
+    .pp-appearance-card .pp-settings-metrics .pp-setting-box,
+    .pp-appearance-card .pp-appearance-save {
+      max-width: none;
+      width: 100%;
+    }
+    .pp-appearance-card .pp-settings-divider {
+      width: 100%;
+      height: 1px;
+      flex-basis: auto;
+      align-self: auto;
     }
   }
   @media (max-width: 680px) {
@@ -946,7 +975,6 @@ $ppFormatColumnLabel = static function (string $colKey, string $rawLabel): strin
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
             </span>
           </h2>
-          <p class="pp-card-desc">Atur frekuensi dan batas jumlah pertanyaan pop-up Progressive Profiling yang tampil untuk pencari kerja.</p>
         </div>
       </div>
     </div>
@@ -977,7 +1005,7 @@ $ppFormatColumnLabel = static function (string $colKey, string $rawLabel): strin
 
           <div class="pp-setting-box">
             <span class="pp-setting-box-icon" aria-hidden="true">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
             </span>
             <div class="pp-setting-box-body">
               <span class="pp-setting-box-label">Jumlah Pertanyaan</span>
@@ -986,7 +1014,7 @@ $ppFormatColumnLabel = static function (string $colKey, string $rawLabel): strin
           </div>
         </div>
 
-        <div class="pp-settings-actions">
+        <div class="pp-settings-controls">
           <div class="pp-checks-stack">
             <label class="pp-check-item">
               <input type="checkbox" name="is_enabled" value="1" <?php echo !empty($ppSettings['is_enabled']) ? 'checked' : ''; ?> />
@@ -997,7 +1025,8 @@ $ppFormatColumnLabel = static function (string $colKey, string $rawLabel): strin
               <span>Tampilkan Tombol Floating "Lengkapi Profil"</span>
             </label>
           </div>
-          <button type="submit" class="pp-btn-primary">
+          <span class="pp-settings-divider" aria-hidden="true"></span>
+          <button type="submit" class="pp-btn-primary pp-appearance-save">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
             Simpan Pengaturan Kemunculan
           </button>
