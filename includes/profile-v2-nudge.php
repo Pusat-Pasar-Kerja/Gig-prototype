@@ -451,68 +451,125 @@ function gig_profile_v2_question_payload(string $target, string $mode, ?array $r
     ];
 }
 
-function gig_profile_v2_pick_question(array $validRows, array $snoozed, array $verifiedMap, ?array $pin): ?array
+function gig_profile_v2_pin_today(?array $pin): ?array
 {
-    $skillNames = array_map(static fn(array $row): string => (string)$row['skill_name'], $validRows['skills'] ?? []);
-    if ($pin !== null) {
-        $target = (string)($pin['target'] ?? '');
-        $mode = (string)($pin['mode'] ?? '');
-        if (in_array($target, gig_profile_v2_targets(), true) && ($mode === 'new' || $mode === 'verify')) {
-            $rows = $validRows[$target] ?? [];
-            if ($mode === 'new' && $rows === [] && empty($snoozed[$target])) {
-                return gig_profile_v2_question_payload($target, 'new', null);
+    if ($pin === null) {
+        return null;
+    }
+    $day = trim((string)($pin['day'] ?? ''));
+    if ($day !== '' && $day !== date('Y-m-d')) {
+        return null;
+    }
+    return $pin;
+}
+
+function gig_profile_v2_store_pin(array $question): void
+{
+    $_SESSION['pp_v2_pin'] = [
+        'target' => (string)($question['target_key'] ?? ''),
+        'mode' => (string)($question['mode'] ?? ''),
+        'source_ref' => $question['source_ref'] ?? null,
+        'day' => date('Y-m-d'),
+    ];
+}
+
+function gig_profile_v2_question_choices(array $validRows, array $snoozed, string $mode): array
+{
+    $choices = [];
+    if ($mode === 'new') {
+        foreach (gig_profile_v2_targets() as $target) {
+            if (($validRows[$target] ?? []) !== [] || !empty($snoozed[$target])) {
+                continue;
             }
-            if ($mode === 'verify') {
-                $parsed = gig_profile_v2_parse_source_ref((string)($pin['source_ref'] ?? ''));
-                if ($parsed !== null && $parsed['target'] === $target) {
-                    foreach ($rows as $row) {
-                        if ((int)$row['id'] === $parsed['id']) {
-                            return gig_profile_v2_question_payload($target, 'verify', $row, $skillNames);
-                        }
-                    }
-                }
-            }
+            $choices[] = gig_profile_v2_question_payload($target, 'new', null);
+        }
+        return $choices;
+    }
+    if ($mode !== 'verify') {
+        return [];
+    }
+    $skillNames = array_map(static fn(array $row): string => (string)($row['skill_name'] ?? ''), $validRows['skills'] ?? []);
+    $skillRow = null;
+    foreach ($validRows['skills'] ?? [] as $row) {
+        if ((int)($row['id'] ?? 0) > 0) {
+            $skillRow = $row;
+            break;
         }
     }
-
     foreach (gig_profile_v2_targets() as $target) {
-        if (($validRows[$target] ?? []) === [] && empty($snoozed[$target])) {
-            return gig_profile_v2_question_payload($target, 'new', null);
+        if ($target === 'skills') {
+            if ($skillRow !== null) {
+                $choices[] = gig_profile_v2_question_payload('skills', 'verify', $skillRow, $skillNames);
+            }
+            continue;
         }
-    }
-
-    $candidates = [];
-    foreach (gig_profile_v2_targets() as $target) {
         foreach ($validRows[$target] ?? [] as $row) {
             if ((int)($row['id'] ?? 0) <= 0) {
                 continue;
             }
-            $ref = gig_profile_v2_source_ref($target, (int)$row['id']);
-            $candidates[] = [
-                'target' => $target,
-                'row' => $row,
-                'verified' => $verifiedMap[$ref] ?? '',
-                'id' => (int)$row['id'],
-            ];
+            $choices[] = gig_profile_v2_question_payload($target, 'verify', $row, $skillNames);
         }
     }
-    if ($candidates === []) {
+    return $choices;
+}
+
+function gig_profile_v2_same_question(array $question, string $mode, string $target, string $sourceRef): bool
+{
+    if (($question['mode'] ?? '') !== $mode || ($question['target_key'] ?? '') !== $target) {
+        return false;
+    }
+    if ($mode === 'new' || $target === 'skills' || $sourceRef === '') {
+        return true;
+    }
+    return (string)($question['source_ref'] ?? '') === $sourceRef;
+}
+
+function gig_profile_v2_pick_question(array $validRows, array $snoozed, array $verifiedMap, ?array $pin): ?array
+{
+    $newChoices = gig_profile_v2_question_choices($validRows, $snoozed, 'new');
+    $pinTarget = is_array($pin) ? (string)($pin['target'] ?? '') : '';
+    $pinMode = is_array($pin) ? (string)($pin['mode'] ?? '') : '';
+    if ($newChoices !== []) {
+        if ($pinMode === 'new') {
+            foreach ($newChoices as $choice) {
+                if (($choice['target_key'] ?? '') === $pinTarget) {
+                    return $choice;
+                }
+            }
+        }
+        return $newChoices[0];
+    }
+
+    $verifyChoices = gig_profile_v2_question_choices($validRows, $snoozed, 'verify');
+    if ($verifyChoices === []) {
         return null;
     }
-    usort($candidates, static function (array $a, array $b): int {
-        if ($a['verified'] === $b['verified']) {
-            return $a['id'] <=> $b['id'];
+    if ($pinMode === 'verify') {
+        $pinRef = (string)($pin['source_ref'] ?? '');
+        foreach ($verifyChoices as $choice) {
+            if (($choice['target_key'] ?? '') !== $pinTarget) {
+                continue;
+            }
+            if ($pinTarget === 'skills' || $pinRef === '' || $pinRef === (string)($choice['source_ref'] ?? '')) {
+                return $choice;
+            }
         }
-        if ($a['verified'] === '') {
+    }
+    usort($verifyChoices, static function (array $a, array $b) use ($verifiedMap): int {
+        $aVerified = $verifiedMap[(string)($a['source_ref'] ?? '')] ?? '';
+        $bVerified = $verifiedMap[(string)($b['source_ref'] ?? '')] ?? '';
+        if ($aVerified === $bVerified) {
+            return ((int)($a['entry_id'] ?? 0)) <=> ((int)($b['entry_id'] ?? 0));
+        }
+        if ($aVerified === '') {
             return -1;
         }
-        if ($b['verified'] === '') {
+        if ($bVerified === '') {
             return 1;
         }
-        return strcmp($a['verified'], $b['verified']);
+        return strcmp($aVerified, $bVerified);
     });
-    $chosen = $candidates[0];
-    return gig_profile_v2_question_payload($chosen['target'], 'verify', $chosen['row'], $skillNames);
+    return $verifyChoices[0];
 }
 
 function gig_profile_v2_touch_answer(PDO $pdo, int $userId): void
@@ -734,14 +791,10 @@ function gig_profile_v2_nudge_get(PDO $pdo): void
     $trigger = strtolower(trim((string)($_GET['trigger'] ?? '')));
     $question = null;
     if (!$schedule['quota_reached']) {
-        $pin = is_array($_SESSION['pp_v2_pin'] ?? null) ? $_SESSION['pp_v2_pin'] : null;
+        $pin = gig_profile_v2_pin_today(is_array($_SESSION['pp_v2_pin'] ?? null) ? $_SESSION['pp_v2_pin'] : null);
         $question = gig_profile_v2_pick_question($state['valid'], $state['snoozed'], $state['verified'], $pin);
         if ($question !== null) {
-            $_SESSION['pp_v2_pin'] = [
-                'target' => $question['target_key'],
-                'mode' => $question['mode'],
-                'source_ref' => $question['source_ref'],
-            ];
+            gig_profile_v2_store_pin($question);
             if ($state['ready'] && $trigger === 'auto' && $schedule['should_auto_show']) {
                 $mark = $pdo->prepare("
                     UPDATE `users`
@@ -813,6 +866,41 @@ function gig_profile_v2_nudge_save(PDO $pdo, array $input, array $files): void
             'status' => 'completed_today',
             'message' => 'Anda sudah mengisi pertanyaan hari ini. Pertanyaan baru akan muncul esok hari.',
             'quota_reached' => true,
+        ]);
+    }
+
+    if ($action === 'switch_question') {
+        $mode = strtolower(trim((string)($input['mode'] ?? 'new')));
+        if ($mode !== 'new' && $mode !== 'verify') {
+            gig_profile_v2_nudge_respond(400, ['status' => 'error', 'message' => 'Mode pertanyaan tidak dikenal.']);
+        }
+        $currentRef = trim((string)($input['source_ref'] ?? ''));
+        $state = gig_profile_v2_state($pdo, $userId);
+        $alternatives = array_values(array_filter(
+            gig_profile_v2_question_choices($state['valid'], $state['snoozed'], $mode),
+            static fn(array $question): bool => !gig_profile_v2_same_question($question, $mode, $target, $currentRef)
+        ));
+        if ($alternatives === []) {
+            gig_profile_v2_nudge_respond(200, [
+                'status' => 'no_alternative',
+                'action_type' => 'switch_question',
+                'quota_reached' => false,
+                'counted_as_answer' => false,
+                'message' => $mode === 'verify'
+                    ? 'Tidak ada riwayat lain yang dapat diverifikasi. Pertanyaan ini tetap ditampilkan.'
+                    : 'Tidak ada pertanyaan lain. Target yang tersisa sudah terisi atau masih dalam penundaan Belum Memiliki.',
+                'data' => null,
+            ]);
+        }
+        $picked = $alternatives[random_int(0, count($alternatives) - 1)];
+        gig_profile_v2_store_pin($picked);
+        gig_profile_v2_nudge_respond(200, [
+            'status' => 'success',
+            'action_type' => 'switch_question',
+            'quota_reached' => false,
+            'counted_as_answer' => false,
+            'message' => '',
+            'data' => $picked,
         ]);
     }
 

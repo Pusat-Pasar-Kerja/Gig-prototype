@@ -742,6 +742,19 @@ declare(strict_types=1);
     font-size: 0.78rem;
     font-weight: 700;
   }
+  .pp2-alert-info {
+    margin-top: 10px;
+    padding: 8px 11px;
+    border-radius: 9px;
+    background: #eff6ff;
+    color: #1e3a8a;
+    border: 1px solid #bfdbfe;
+    font-size: 0.78rem;
+    font-weight: 700;
+  }
+  .pp2-footer .pp2-btn-random {
+    flex: 1 1 100%;
+  }
 
   /* Thank You Screen */
   .pp2-thanks {
@@ -1479,6 +1492,8 @@ declare(strict_types=1);
     editingEntryIndex: 0,
     step: 1,
     formError: '',
+    switchNotice: '',
+    switchPending: false,
     drafts: {}, // draftKey -> formData
     logs: []
   };
@@ -1555,16 +1570,142 @@ declare(strict_types=1);
     return cfg.questionVerify.replace('{value}', formatEntrySummaryText(key, entry));
   }
 
-  function getCandidatesForMode(mode) {
-    if (liveMode && state.serverQuestion && state.serverQuestion.target_key) {
-      return state.serverQuestion.mode === mode ? [state.serverQuestion.target_key] : [];
+  function liveRecordRef(key) {
+    if (key === 'marital_status') {
+      var maritalId = Number(state.profile.marital_id || 0);
+      return maritalId > 0 ? ('marital_status:' + maritalId) : '';
     }
-    return TARGET_KEYS.filter(function (k) {
-      if (mode === 'new') {
-        return !isTargetFilled(k) && !state.snoozed[k];
+    if (key === 'skills') {
+      var refs = Array.isArray(state.profile.skill_refs) ? state.profile.skill_refs : [];
+      var found = null;
+      refs.forEach(function (item) {
+        if (!found && Number(item && item.id) > 0) found = item;
+      });
+      return found ? ('skills:' + found.id) : '';
+    }
+    var list = state.profile[key];
+    if (!Array.isArray(list) || list.length === 0) return '';
+    var entry = list[getSelectedVerifyEntryIndex(key)] || list[0];
+    var entryId = Number(entry && entry.id || 0);
+    return entryId > 0 ? (key + ':' + entryId) : '';
+  }
+
+  function currentQuestionIdentity() {
+    if (state.activeMode === 'verify') {
+      if (state.activeTarget === 'skills') return 'verify:skills';
+      if (liveMode) {
+        var ref = (state.serverQuestion && state.serverQuestion.source_ref) || liveRecordRef(state.activeTarget);
+        return 'verify:' + (ref || state.activeTarget);
       }
-      return isTargetFilled(k);
+      return 'verify:' + state.activeTarget + ':' + getSelectedVerifyEntryIndex(state.activeTarget);
+    }
+    return 'new:' + state.activeTarget;
+  }
+
+  function profileNeedsVerification() {
+    if (!liveMode) {
+      return TARGET_KEYS.some(function (k) { return isTargetFilled(k); });
+    }
+    return TARGET_KEYS.some(function (k) { return liveRecordRef(k) !== ''; });
+  }
+
+  function questionChoices(mode) {
+    if (mode === 'new') {
+      return TARGET_KEYS.filter(function (k) {
+        return !isTargetFilled(k) && !state.snoozed[k];
+      }).map(function (k) {
+        return { key: k, sourceRef: '', identity: 'new:' + k, index: 0 };
+      });
+    }
+    if (mode !== 'verify' || !profileNeedsVerification()) return [];
+    var choices = [];
+    TARGET_KEYS.forEach(function (k) {
+      if (!isTargetFilled(k)) return;
+      if (k === 'skills') {
+        var skillRef = liveMode ? liveRecordRef(k) : '';
+        if (liveMode && skillRef === '') return;
+        choices.push({ key: k, sourceRef: skillRef, identity: 'verify:skills', index: 0 });
+        return;
+      }
+      if (k === 'marital_status') {
+        var maritalRef = liveMode ? liveRecordRef(k) : 'marital_status:preview';
+        if (liveMode && maritalRef === '') return;
+        choices.push({ key: k, sourceRef: maritalRef, identity: 'verify:' + (maritalRef || k), index: 0 });
+        return;
+      }
+      var list = state.profile[k];
+      if (!Array.isArray(list) || list.length === 0) return;
+      list.forEach(function (entry, index) {
+        var id = Number(entry && entry.id || 0);
+        if (liveMode && id <= 0) return;
+        var ref = id > 0 ? (k + ':' + id) : '';
+        choices.push({
+          key: k,
+          sourceRef: ref,
+          identity: liveMode ? ('verify:' + ref) : ('verify:' + k + ':' + index),
+          index: index
+        });
+      });
     });
+    return choices;
+  }
+
+  function alternativeChoices(mode) {
+    var current = currentQuestionIdentity();
+    return questionChoices(mode).filter(function (choice) { return choice.identity !== current; });
+  }
+
+  function noAlternativeMessage(mode) {
+    if (mode === 'verify') {
+      return 'Tidak ada riwayat lain yang dapat diverifikasi. Pertanyaan ini tetap ditampilkan.';
+    }
+    return 'Tidak ada pertanyaan lain. Target yang tersisa sudah terisi atau masih dalam penundaan Belum Memiliki.';
+  }
+
+  function renderSwitchNotice() {
+    if (!state.switchNotice) return '';
+    return '<div class="pp2-alert-info">' + esc(state.switchNotice) + '</div>';
+  }
+
+  function randomButtonHtml() {
+    return '<button type="button" class="pp2-btn pp2-btn-random" id="pp2RandomBtn">' +
+      iconSvg('shuffle', 15) + ' Pertanyaan Acak Lainnya</button>';
+  }
+
+  function sameAsCurrentQuestion(question) {
+    if (!question || !CATALOG[question.target_key]) return false;
+    var mode = question.mode === 'verify' ? 'verify' : 'new';
+    if (mode !== state.activeMode || question.target_key !== state.activeTarget) return false;
+    if (mode === 'new' || question.target_key === 'skills') return true;
+    var currentRef = (state.serverQuestion && state.serverQuestion.source_ref) || '';
+    return String(question.source_ref || '') === String(currentRef || '');
+  }
+
+  function applySwitchedQuestion(question) {
+    var nextKey = question.target_key;
+    state.activeMode = question.mode === 'verify' ? 'verify' : 'new';
+    state.activeTarget = nextKey;
+    state.isEditingExisting = false;
+    state.editingEntryIndex = 0;
+    state.step = 1;
+    state.formError = '';
+    state.switchNotice = '';
+    var entryId = Number(question.entry_id || 0);
+    if (liveMode) {
+      state.serverQuestion = {
+        mode: state.activeMode,
+        target_key: nextKey,
+        source_ref: question.source_ref || null,
+        entry_id: entryId,
+        question_text: question.question_text || (state.activeMode === 'new' ? CATALOG[nextKey].questionNew : '')
+      };
+    }
+    if (entryId > 0 && Array.isArray(state.profile[nextKey])) {
+      state.profile[nextKey].forEach(function (entry, index) {
+        if (String(entry.id) === String(entryId)) state.verifyRotation[nextKey] = index;
+      });
+    }
+    state.screen = (state.activeMode === 'new' && !CATALOG[nextKey].isHistoryChoice) ? 'form' : 'question';
   }
 
   function getDraftKey() {
@@ -2356,6 +2497,7 @@ declare(strict_types=1);
     if (state.formError) {
       html += '<div class="pp2-alert-err">' + esc(state.formError) + '</div>';
     }
+    html += renderSwitchNotice();
     return html;
   }
 
@@ -2380,12 +2522,8 @@ declare(strict_types=1);
 
     // Mode Verify Summary Screen
     if (state.screen === 'question' && state.activeMode === 'verify') {
-      bodyEl.innerHTML = renderVerificationSummary(key) + (state.formError ? '<div class="pp2-alert-err">' + esc(state.formError) + '</div>' : '');
-      var altVerify = getCandidatesForMode('verify').filter(function (k) { return k !== key; });
-      footerEl.innerHTML =
-        '<button type="button" class="pp2-btn pp2-btn-random" id="pp2RandomBtn"' + (altVerify.length === 0 ? ' disabled title="Tidak ada target terisi lain pada mode verifikasi"' : '') + '>' +
-          iconSvg('shuffle', 15) + ' Pertanyaan Acak Lainnya' +
-        '</button>';
+      bodyEl.innerHTML = renderVerificationSummary(key) + (state.formError ? '<div class="pp2-alert-err">' + esc(state.formError) + '</div>' : '') + renderSwitchNotice();
+      footerEl.innerHTML = randomButtonHtml();
       return;
     }
 
@@ -2405,13 +2543,10 @@ declare(strict_types=1);
             '<span class="pp2-choice-text">Belum memiliki</span>' +
           '</button>' +
         '</div>' +
-        (state.formError ? '<div class="pp2-alert-err">' + esc(state.formError) + '</div>' : '');
+        (state.formError ? '<div class="pp2-alert-err">' + esc(state.formError) + '</div>' : '') +
+        renderSwitchNotice();
 
-      var altNew = getCandidatesForMode('new').filter(function (k) { return k !== key; });
-      footerEl.innerHTML =
-        '<button type="button" class="pp2-btn pp2-btn-random" id="pp2RandomBtn"' + (altNew.length === 0 ? ' disabled title="Tidak ada target kosong lain pada mode melengkapi data"' : '') + '>' +
-          iconSvg('shuffle', 15) + ' Pertanyaan Acak Lainnya' +
-        '</button>';
+      footerEl.innerHTML = randomButtonHtml();
       return;
     }
 
@@ -2423,6 +2558,7 @@ declare(strict_types=1);
       var leftMeta = '<span class="pp2-footer-meta">' + state.step + ' dari ' + totalSteps + '</span>';
       var rightBtns = '';
 
+      var showRandomOnForm = state.step === 1 && !state.isEditingExisting && state.activeMode === 'new';
       if (state.step === 1) {
         if (state.isEditingExisting || key === 'education' || cfg.isHistoryChoice) {
           rightBtns += '<button type="button" class="pp2-btn pp2-btn-ghost" id="pp2CancelFormBtn">Batal</button>';
@@ -2436,7 +2572,7 @@ declare(strict_types=1);
         rightBtns += '<button type="button" class="pp2-btn pp2-btn-primary" id="pp2SaveFormBtn">' + iconSvg('save', 15) + ' ' + (state.isEditingExisting ? 'Simpan Perubahan' : 'Simpan Jawaban') + '</button>';
       }
 
-      footerEl.innerHTML = leftMeta + '<div class="pp2-footer-right">' + rightBtns + '</div>';
+      footerEl.innerHTML = (showRandomOnForm ? randomButtonHtml() : '') + leftMeta + '<div class="pp2-footer-right">' + rightBtns + '</div>';
     } else {
       // Single-step forms: marital_status, language, skills
       if (state.isEditingExisting) {
@@ -2444,12 +2580,9 @@ declare(strict_types=1);
           '<button type="button" class="pp2-btn pp2-btn-secondary" id="pp2CancelFormBtn">Batal</button>' +
           '<button type="button" class="pp2-btn pp2-btn-primary" id="pp2SaveFormBtn">' + iconSvg('save', 15) + ' Simpan Perubahan</button>';
       } else {
-        var altSingle = getCandidatesForMode('new').filter(function (k) { return k !== key; });
         footerEl.innerHTML =
-          '<button type="button" class="pp2-btn pp2-btn-random" id="pp2RandomBtn"' + (altSingle.length === 0 ? ' disabled title="Tidak ada target kosong lain pada mode melengkapi data"' : '') + '>' +
-            iconSvg('shuffle', 15) + ' Pertanyaan Acak Lainnya' +
-          '</button>' +
-          '<button type="button" class="pp2-btn pp2-btn-primary" id="pp2SaveFormBtn">' + iconSvg('save', 15) + ' Simpan Jawaban</button>';
+          randomButtonHtml() +
+          '<div class="pp2-footer-right"><button type="button" class="pp2-btn pp2-btn-primary" id="pp2SaveFormBtn">' + iconSvg('save', 15) + ' Simpan Jawaban</button></div>';
       }
     }
   }
@@ -2583,6 +2716,10 @@ declare(strict_types=1);
     state.serverQuestion = data.data || null;
     state.quotaReached = Boolean(data.schedule && data.schedule.quota_reached) || data.status === 'completed_today';
     state.showFab = !data.schedule || data.schedule.show_fab_button !== false;
+    if (!state.serverQuestion) {
+      state.isOpen = false;
+      state.showFab = false;
+    }
     if (state.serverQuestion && CATALOG[state.serverQuestion.target_key]) {
       state.activeTarget = state.serverQuestion.target_key;
       state.activeMode = state.serverQuestion.mode === 'verify' ? 'verify' : 'new';
@@ -2770,6 +2907,7 @@ declare(strict_types=1);
         state.step = 1;
         state.screen = 'form';
         state.formError = '';
+        state.switchNotice = '';
         logAction('Pilih "Ya, saya punya" untuk ' + CATALOG[key].shortLabel);
         renderAll(true);
       });
@@ -2863,16 +3001,69 @@ declare(strict_types=1);
     var randomBtn = document.getElementById('pp2RandomBtn');
     if (randomBtn) {
       randomBtn.addEventListener('click', function () {
-        var cands = getCandidatesForMode(state.activeMode).filter(function (k) { return k !== state.activeTarget; });
-        if (cands.length === 0) return;
-        var nextKey = cands[Math.floor(Math.random() * cands.length)];
-        state.activeTarget = nextKey;
-        state.isEditingExisting = false;
-        state.step = 1;
-        state.formError = '';
-        state.screen = (state.activeMode === 'new' && !CATALOG[nextKey].isHistoryChoice) ? 'form' : 'question';
-        logAction('Pertanyaan Acak Lainnya (' + state.activeMode + ') -> ' + CATALOG[nextKey].shortLabel);
-        renderAll(true);
+        if (state.switchPending) return;
+        var choices = alternativeChoices(state.activeMode);
+        if (!liveMode) {
+          if (choices.length === 0) {
+            state.switchNotice = noAlternativeMessage(state.activeMode);
+            renderAll();
+            return;
+          }
+          var nextChoice = choices[Math.floor(Math.random() * choices.length)];
+          if (typeof nextChoice.index === 'number') state.verifyRotation[nextChoice.key] = nextChoice.index;
+          applySwitchedQuestion({
+            mode: state.activeMode,
+            target_key: nextChoice.key,
+            source_ref: nextChoice.sourceRef,
+            entry_id: 0,
+            question_text: ''
+          });
+          logAction('Pertanyaan Acak Lainnya (' + state.activeMode + ') -> ' + CATALOG[nextChoice.key].shortLabel);
+          renderAll(true);
+          return;
+        }
+        if (choices.length === 0) {
+          state.switchNotice = noAlternativeMessage(state.activeMode);
+          renderAll();
+          return;
+        }
+        state.switchPending = true;
+        randomBtn.disabled = true;
+        postLive({
+          scope: 'v2',
+          action_type: 'switch_question',
+          target_key: state.activeTarget,
+          mode: state.activeMode,
+          source_ref: (state.serverQuestion && state.serverQuestion.source_ref) || ''
+        }).then(function (resp) {
+          state.switchPending = false;
+          if (!resp || resp.status === 'no_alternative' || sameAsCurrentQuestion(resp.data)) {
+            state.switchNotice = (resp && resp.message) ? resp.message : noAlternativeMessage(state.activeMode);
+            renderAll();
+            return;
+          }
+          if (resp.status !== 'success' || !resp.data || !CATALOG[resp.data.target_key]) {
+            state.switchNotice = (resp && resp.message) ? resp.message : 'Pertanyaan tidak diganti.';
+            renderAll();
+            return;
+          }
+          var nextMode = resp.data.mode === 'verify' ? 'verify' : 'new';
+          if (nextMode !== state.activeMode) {
+            state.switchNotice = noAlternativeMessage(state.activeMode);
+            renderAll();
+            return;
+          }
+          var answeredBefore = state.answeredTodayCount;
+          applySwitchedQuestion(resp.data);
+          state.answeredTodayCount = answeredBefore;
+          state.quotaReached = false;
+          logAction('Pertanyaan Acak Lainnya (' + resp.data.mode + ') -> ' + CATALOG[resp.data.target_key].shortLabel + ' (bukan jawaban, kuota tetap)');
+          renderAll(true);
+        }).catch(function () {
+          state.switchPending = false;
+          state.switchNotice = 'Pertanyaan tidak diganti karena jaringan bermasalah.';
+          renderAll();
+        });
       });
     }
 
@@ -3253,7 +3444,7 @@ declare(strict_types=1);
   // 11. FAB & CLOSE BUTTON BEHAVIOUR
   // ===========================================================================
   fabBtn.addEventListener('click', function () {
-    if (state.quotaReached) return;
+    if (state.quotaReached || (liveMode && !state.serverQuestion)) return;
     state.isOpen = !state.isOpen;
     logAction(state.isOpen ? 'Membuka kembali pertanyaan via FAB (pertanyaan & draft tetap sama)' : 'Menutup pop-up via FAB');
     renderAll();
