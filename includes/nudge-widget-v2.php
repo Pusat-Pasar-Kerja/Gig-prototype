@@ -1681,6 +1681,11 @@ declare(strict_types=1);
     return String(question.source_ref || '') === String(currentRef || '');
   }
 
+  function initialScreen(key, mode) {
+    if (mode === 'verify' || CATALOG[key].isHistoryChoice || key === 'education') return 'question';
+    return 'form';
+  }
+
   function applySwitchedQuestion(question) {
     var nextKey = question.target_key;
     state.activeMode = question.mode === 'verify' ? 'verify' : 'new';
@@ -1705,7 +1710,7 @@ declare(strict_types=1);
         if (String(entry.id) === String(entryId)) state.verifyRotation[nextKey] = index;
       });
     }
-    state.screen = (state.activeMode === 'new' && !CATALOG[nextKey].isHistoryChoice) ? 'form' : 'question';
+    state.screen = initialScreen(nextKey, state.activeMode);
   }
 
   function getDraftKey() {
@@ -2527,6 +2532,16 @@ declare(strict_types=1);
       return;
     }
 
+    if (state.screen === 'question' && state.activeMode === 'new' && key === 'education') {
+      bodyEl.innerHTML =
+        '<p class="pp2-question">' + esc(getQuestionText(key, 'new')) + '</p>' +
+        '<button type="button" class="pp2-btn pp2-btn-primary" id="pp2EducationContinue" style="width:100%;padding:12px 18px;">Lengkapi data pendidikan</button>' +
+        (state.formError ? '<div class="pp2-alert-err">' + esc(state.formError) + '</div>' : '') +
+        renderSwitchNotice();
+      footerEl.innerHTML = randomButtonHtml();
+      return;
+    }
+
     // History Choice Screen (Ya, saya punya | Belum memiliki)
     if (state.screen === 'question' && state.activeMode === 'new' && cfg.isHistoryChoice) {
       bodyEl.innerHTML =
@@ -2558,7 +2573,7 @@ declare(strict_types=1);
       var leftMeta = '<span class="pp2-footer-meta">' + state.step + ' dari ' + totalSteps + '</span>';
       var rightBtns = '';
 
-      var showRandomOnForm = state.step === 1 && !state.isEditingExisting && state.activeMode === 'new';
+      var showRandomOnForm = state.step === 1 && !state.isEditingExisting && state.activeMode === 'new' && key !== 'education';
       if (state.step === 1) {
         if (state.isEditingExisting || key === 'education' || cfg.isHistoryChoice) {
           rightBtns += '<button type="button" class="pp2-btn pp2-btn-ghost" id="pp2CancelFormBtn">Batal</button>';
@@ -2733,7 +2748,7 @@ declare(strict_types=1);
         });
       }
       if (!state.quotaReached) {
-        state.screen = (state.activeMode === 'new' && !CATALOG[state.activeTarget].isHistoryChoice) ? 'form' : 'question';
+        state.screen = initialScreen(state.activeTarget, state.activeMode);
       }
     }
   }
@@ -2900,6 +2915,19 @@ declare(strict_types=1);
     var d = state.screen === 'form' ? getActiveDraft() : null;
 
     // Choice cards (Ya, saya punya | Belum memiliki)
+    var educationContinue = document.getElementById('pp2EducationContinue');
+    if (educationContinue) {
+      educationContinue.addEventListener('click', function () {
+        state.isEditingExisting = false;
+        state.step = 1;
+        state.screen = 'form';
+        state.formError = '';
+        state.switchNotice = '';
+        logAction('Lanjutkan mengisi data Pendidikan');
+        renderAll(true);
+      });
+    }
+
     var yesBtn = document.getElementById('pp2ChoiceYes');
     if (yesBtn) {
       yesBtn.addEventListener('click', function () {
@@ -3076,7 +3104,7 @@ declare(strict_types=1);
           state.isEditingExisting = false;
           state.screen = 'question';
           logAction('Batal memperbarui ' + CATALOG[key].shortLabel + ' (kembali ke ringkasan)');
-        } else if (CATALOG[key].isHistoryChoice) {
+        } else if (CATALOG[key].isHistoryChoice || key === 'education') {
           state.screen = 'question';
           logAction('Batal mengisi formulir ' + CATALOG[key].shortLabel);
         } else {
@@ -3527,12 +3555,12 @@ declare(strict_types=1);
         else state.profile[targetKey] = [];
         delete state.snoozed[targetKey];
         state.activeMode = 'new';
-        state.screen = CATALOG[targetKey].isHistoryChoice ? 'question' : 'form';
+        state.screen = initialScreen(targetKey, 'new');
       } else {
         // auto
         var filled = isTargetFilled(targetKey);
         state.activeMode = filled ? 'verify' : 'new';
-        state.screen = (state.activeMode === 'new' && !CATALOG[targetKey].isHistoryChoice) ? 'form' : 'question';
+        state.screen = initialScreen(targetKey, state.activeMode);
       }
       logAction('Preview skenario: ' + CATALOG[targetKey].shortLabel + ' (' + state.activeMode + ')');
       state.isOpen = true;
@@ -3558,7 +3586,7 @@ declare(strict_types=1);
         state.activeMode = filled ? 'verify' : 'new';
         state.isEditingExisting = false;
         state.step = 1;
-        state.screen = (state.activeMode === 'new' && !CATALOG[targetKey].isHistoryChoice) ? 'form' : 'question';
+        state.screen = initialScreen(targetKey, state.activeMode);
       }
       logAction('Ubah data simulasi ' + CATALOG[targetKey].shortLabel + ' -> ' + countMode);
       renderAll();
@@ -3580,7 +3608,7 @@ declare(strict_types=1);
       if (completed) {
         state.isOpen = false;
       } else {
-        state.screen = (state.activeMode === 'new' && !CATALOG[state.activeTarget].isHistoryChoice) ? 'form' : 'question';
+        state.screen = initialScreen(state.activeTarget, state.activeMode);
         state.isOpen = true;
       }
       logAction(completed ? 'Simulasi kondisi setelah 1 jawaban selesai (pop-up & FAB nonaktif hari ini)' : 'Simulasi kondisi sebelum jawaban selesai');
@@ -3598,7 +3626,7 @@ declare(strict_types=1);
       var firstEmpty = TARGET_KEYS.find(function (k) { return !isTargetFilled(k); });
       state.activeTarget = firstEmpty || 'education';
       state.activeMode = firstEmpty ? 'new' : 'verify';
-      state.screen = (state.activeMode === 'new' && !CATALOG[state.activeTarget].isHistoryChoice) ? 'form' : 'question';
+      state.screen = initialScreen(state.activeTarget, state.activeMode);
       state.isOpen = true;
       logAction('Terapkan preset profil simulasi: ' + presetName);
       renderAll();
