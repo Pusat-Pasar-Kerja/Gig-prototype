@@ -575,8 +575,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && isset($_POST['profile_v2_ac
     header('Location: profil.php?pv2_msg=' . rawurlencode($pv2Result));
     exit;
 }
-$profileV2 = gig_profile_v2_align_display(gig_profile_v2_load($ppPdo, $ppV2UserId, $ppV2Legacy));
-$profileV2 = gig_profile_v2_apply_saved_entry_details($profileV2, gig_profile_v2_saved_entry_payloads($ppPdo, $ppV2UserId));
+$profileV2 = gig_profile_v2_align_display(gig_profile_v2_present($ppPdo, $ppV2UserId, $ppV2Legacy));
 $profile['marital_status'] = (string)($profileV2['marital_status'] ?? '');
 $pv2Msg = trim((string)($_GET['pv2_msg'] ?? ''));
 $editProfilHref = ($resolvedRole === 'employer')

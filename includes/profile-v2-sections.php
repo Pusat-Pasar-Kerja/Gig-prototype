@@ -43,11 +43,20 @@ $pv2Json = static function (array $row): string {
 
 $pv2Actions = static function (string $target, array $row) use ($pv2Json): string {
     $id = (int)($row['id'] ?? 0);
-    if ($id <= 0) {
+    $legacyKey = trim((string)($row['legacy_key'] ?? ''));
+    $canCompleteLegacy = $id <= 0
+        && $legacyKey !== ''
+        && in_array($target, ['education', 'training', 'work_experience'], true);
+    if ($id <= 0 && !$canCompleteLegacy) {
         return '';
     }
+    $label = !empty($row['needs_completion']) ? 'Lengkapi' : 'Ubah';
+    $edit = '<button type="button" class="btn-edit-item" data-pv2-edit="' . $pv2Json($row) . '" aria-label="' . $label . '">' . $label . '</button>';
+    if ($id <= 0) {
+        return '<div class="pv2-actions">' . $edit . '</div>';
+    }
     return '<div class="pv2-actions">'
-        . '<button type="button" class="btn-edit-item" data-pv2-edit="' . $pv2Json($row) . '" aria-label="Ubah">Ubah</button>'
+        . $edit
         . '<form method="post" class="pv2-delete-form" onsubmit="return confirm(\'Hapus data ini dari profil?\');">'
         . '<input type="hidden" name="profile_v2_action" value="delete" />'
         . '<input type="hidden" name="target_key" value="' . htmlspecialchars($target, ENT_QUOTES, 'UTF-8') . '" />'
@@ -81,6 +90,17 @@ $pv2Period = static function (array $row): string {
         return '';
     }
     return '<div class="exp-period">' . htmlspecialchars($text, ENT_QUOTES, 'UTF-8') . '</div>';
+};
+
+$pv2Gap = static function (array $row): void {
+    if (empty($row['needs_completion'])) {
+        return;
+    }
+    $note = trim((string)($row['completion_note'] ?? ''));
+    if ($note === '') {
+        return;
+    }
+    echo '<p class="pv2-legacy-note">' . htmlspecialchars($note, ENT_QUOTES, 'UTF-8') . '</p>';
 };
 
 $pv2Note = static function (string $target) use ($pv2Pending): void {
@@ -164,6 +184,7 @@ $pv2Doc = static function (array $row): string {
             <?php if (!empty($row['location_display'])): ?><div class="exp-location"><?php echo htmlspecialchars((string)$row['location_display'], ENT_QUOTES, 'UTF-8'); ?></div><?php endif; ?>
             <?php if (!empty($row['description'])): ?><div class="exp-summary"><?php echo htmlspecialchars((string)$row['description'], ENT_QUOTES, 'UTF-8'); ?></div><?php endif; ?>
             <?php echo $pv2Doc($row); ?>
+            <?php $pv2Gap($row); ?>
           </div>
         </li>
       <?php endforeach; ?>
@@ -196,6 +217,7 @@ $pv2Doc = static function (array $row): string {
             <?php if (!empty($row['location_display'])): ?><div class="exp-location"><?php echo htmlspecialchars((string)$row['location_display'], ENT_QUOTES, 'UTF-8'); ?></div><?php endif; ?>
             <?php if (!empty($row['description'])): ?><p class="training-desc"><?php echo htmlspecialchars((string)$row['description'], ENT_QUOTES, 'UTF-8'); ?></p><?php endif; ?>
             <?php echo $pv2Doc($row); ?>
+            <?php $pv2Gap($row); ?>
           </div>
         </li>
       <?php endforeach; ?>
@@ -228,6 +250,7 @@ $pv2Doc = static function (array $row): string {
             <?php if (!empty($row['description'])): ?><p class="training-desc"><?php echo htmlspecialchars((string)$row['description'], ENT_QUOTES, 'UTF-8'); ?></p><?php endif; ?>
             <?php if (!empty($row['activities'])): ?><p class="training-desc"><?php echo htmlspecialchars((string)$row['activities'], ENT_QUOTES, 'UTF-8'); ?></p><?php endif; ?>
             <?php echo $pv2Doc($row); ?>
+            <?php $pv2Gap($row); ?>
           </div>
         </li>
       <?php endforeach; ?>
@@ -342,11 +365,13 @@ $pv2Doc = static function (array $row): string {
 <div class="pv2-backdrop" id="pv2Backdrop">
   <div class="pv2-dialog" role="dialog" aria-modal="true" aria-labelledby="pv2Title">
     <h3 id="pv2Title">Data profil</h3>
-    <p id="pv2Hint">Field mengikuti formulir Progressive Profiling V2.</p>
+    <p id="pv2Hint">Field mengikuti formulir Progressive Profiling V2. Riwayat lama yang dilengkapi disimpan pada data yang sama.</p>
     <form method="post" enctype="multipart/form-data" id="pv2Form">
       <input type="hidden" name="profile_v2_action" value="save" />
       <input type="hidden" name="target_key" id="pv2Target" value="" />
       <input type="hidden" name="entry_id" id="pv2EntryId" value="0" />
+      <input type="hidden" name="legacy_key" id="pv2LegacyKey" value="" />
+      <input type="hidden" name="legacy_origin" id="pv2LegacyOrigin" value="" />
 
       <div data-pv2-panel="marital_status" hidden>
         <div class="pv2-field"><label>Status perkawinan</label>
@@ -535,7 +560,10 @@ $pv2Doc = static function (array $row): string {
   var form = document.getElementById('pv2Form');
   var targetInput = document.getElementById('pv2Target');
   var entryInput = document.getElementById('pv2EntryId');
+  var legacyInput = document.getElementById('pv2LegacyKey');
+  var originInput = document.getElementById('pv2LegacyOrigin');
   var title = document.getElementById('pv2Title');
+  var hint = document.getElementById('pv2Hint');
   var labels = {
     marital_status: 'Status Perkawinan',
     skills: 'Keahlian',
@@ -566,16 +594,35 @@ $pv2Doc = static function (array $row): string {
     form.reset();
     targetInput.value = target;
     entryInput.value = row && Number(row.id) > 0 ? String(row.id) : '0';
-    var editing = row && (Number(row.id) > 0 || (target === 'marital_status' && row.marital_value));
-    title.textContent = (editing ? 'Ubah ' : 'Tambah ') + (labels[target] || 'profil');
+    var legacyKey = row && row.legacy_key ? String(row.legacy_key) : '';
+    if (legacyInput) legacyInput.value = legacyKey;
+    if (originInput) {
+      originInput.value = row ? JSON.stringify({
+        school_name: row.school_name || '',
+        edu_level: row.edu_level || '',
+        major_name: row.major_name || '',
+        program_name: row.program_name || '',
+        issuer_name: row.issuer_name || '',
+        job_title: row.job_title || '',
+        company_name: row.company_name || ''
+      }) : '';
+    }
+    var completing = !!(row && row.needs_completion && legacyKey);
+    var editing = completing || (row && (Number(row.id) > 0 || legacyKey || (target === 'marital_status' && row.marital_value)));
+    title.textContent = (completing ? 'Lengkapi ' : (editing ? 'Ubah ' : 'Tambah ')) + (labels[target] || 'profil');
+    if (hint) {
+      hint.textContent = completing
+        ? 'Field yang sudah tersimpan tetap dipakai. Isi bagian yang masih kosong. Menyimpan memperbarui riwayat ini, bukan membuat riwayat baru.'
+        : 'Field mengikuti formulir Progressive Profiling V2. Riwayat lama yang dilengkapi disimpan pada data yang sama.';
+    }
     document.querySelectorAll('[data-pv2-panel]').forEach(function (panel) {
       panel.hidden = panelsFor(target).indexOf(panel.getAttribute('data-pv2-panel')) === -1;
     });
     document.querySelectorAll('#pv2File').forEach(function (input) {
       input.accept = target === 'achievement' ? '.pdf,application/pdf' : '.jpg,.jpeg,.png,.pdf,image/jpeg,image/png,application/pdf';
     });
-    var hint = document.getElementById('pv2DocHint');
-    if (hint) hint.textContent = target === 'achievement' ? 'Hanya PDF, maksimal 5 MB.' : 'JPG, JPEG, PNG, atau PDF, maksimal 5 MB.';
+    var docHint = document.getElementById('pv2DocHint');
+    if (docHint) docHint.textContent = target === 'achievement' ? 'Hanya PDF, maksimal 5 MB.' : 'JPG, JPEG, PNG, atau PDF, maksimal 5 MB.';
     var fileLabels = {
       education: 'Ijazah (opsional, maks. 5 MB)',
       work_experience: 'Bukti riwayat pekerjaan (opsional, maks. 5 MB)',

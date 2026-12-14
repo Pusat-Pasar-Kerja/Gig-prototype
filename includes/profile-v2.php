@@ -155,6 +155,26 @@ function gig_profile_v2_load(?PDO $pdo, int $userId, ?array $legacyUser): array
     return gig_profile_v2_merge_legacy($view, $legacyUser);
 }
 
+function gig_profile_v2_normalize_text(string $value): string
+{
+    $value = mb_strtolower(trim($value));
+    return (string)preg_replace('/\s+/u', ' ', $value);
+}
+
+function gig_profile_v2_history_identity(string $target, array $row): string
+{
+    $part = static function (string $key) use ($row): string {
+        return gig_profile_v2_normalize_text((string)($row[$key] ?? ''));
+    };
+    $identity = match ($target) {
+        'education' => $part('school_name') . '|' . $part('edu_level') . '|' . $part('major_name'),
+        'training' => $part('program_name') . '|' . $part('issuer_name'),
+        'work_experience' => $part('job_title') . '|' . $part('company_name'),
+        default => '',
+    };
+    return trim($identity, '|') === '' ? '' : $identity;
+}
+
 function gig_profile_v2_merge_legacy(array $view, ?array $user): array
 {
     $legacy = gig_profile_v2_legacy_view($user);
@@ -164,10 +184,42 @@ function gig_profile_v2_merge_legacy(array $view, ?array $user): array
             $view['marital_unmapped'] = true;
         }
     }
-    foreach (['skills', 'languages', 'educations', 'trainings', 'certifications', 'achievements', 'experiences'] as $key) {
+    foreach (['skills', 'languages', 'certifications', 'achievements'] as $key) {
         if (empty($view[$key]) && !empty($legacy[$key])) {
             $view[$key] = $legacy[$key];
         }
+    }
+    $histories = [
+        'educations' => 'education',
+        'trainings' => 'training',
+        'experiences' => 'work_experience',
+    ];
+    foreach ($histories as $key => $target) {
+        $current = is_array($view[$key] ?? null) ? $view[$key] : [];
+        $known = [];
+        foreach ($current as $row) {
+            if (!is_array($row)) {
+                continue;
+            }
+            $identity = gig_profile_v2_history_identity($target, $row);
+            if ($identity !== '') {
+                $known[$identity] = true;
+            }
+        }
+        foreach ($legacy[$key] ?? [] as $row) {
+            if (!is_array($row)) {
+                continue;
+            }
+            $identity = gig_profile_v2_history_identity($target, $row);
+            if ($identity !== '' && isset($known[$identity])) {
+                continue;
+            }
+            $current[] = $row;
+            if ($identity !== '') {
+                $known[$identity] = true;
+            }
+        }
+        $view[$key] = $current;
     }
     return $view;
 }
@@ -205,11 +257,108 @@ function gig_profile_v2_align_education_level(string $raw): ?string
         return 'D4';
     }
     foreach (gig_profile_v2_education_levels() as $level) {
+        if (strcasecmp($raw, $level) === 0) {
+            return $level;
+        }
         if (str_starts_with($raw, $level . ' ') || str_starts_with($raw, $level . '-')) {
             return $level;
         }
     }
     return null;
+}
+
+function gig_profile_v2_align_month(string $raw): string
+{
+    $raw = trim($raw);
+    if ($raw === '') {
+        return '';
+    }
+    foreach (gig_profile_v2_months() as $month) {
+        if (strcasecmp($raw, $month) === 0) {
+            return $month;
+        }
+    }
+    $aliases = [
+        'jan' => 'Januari', 'january' => 'Januari', '1' => 'Januari', '01' => 'Januari',
+        'feb' => 'Februari', 'february' => 'Februari', '2' => 'Februari', '02' => 'Februari',
+        'mar' => 'Maret', 'march' => 'Maret', '3' => 'Maret', '03' => 'Maret',
+        'apr' => 'April', '4' => 'April', '04' => 'April',
+        'mei' => 'Mei', 'may' => 'Mei', '5' => 'Mei', '05' => 'Mei',
+        'jun' => 'Juni', 'june' => 'Juni', '6' => 'Juni', '06' => 'Juni',
+        'jul' => 'Juli', 'july' => 'Juli', '7' => 'Juli', '07' => 'Juli',
+        'agu' => 'Agustus', 'ags' => 'Agustus', 'agt' => 'Agustus', 'august' => 'Agustus', '8' => 'Agustus', '08' => 'Agustus',
+        'sep' => 'September', 'sept' => 'September', '9' => 'September', '09' => 'September',
+        'okt' => 'Oktober', 'oct' => 'Oktober', 'october' => 'Oktober', '10' => 'Oktober',
+        'nov' => 'November', '11' => 'November',
+        'des' => 'Desember', 'dec' => 'Desember', 'december' => 'Desember', '12' => 'Desember',
+    ];
+    return $aliases[mb_strtolower($raw)] ?? $raw;
+}
+
+function gig_profile_v2_align_year(string $raw): string
+{
+    $raw = trim($raw);
+    if (preg_match('/^\d{4}$/', $raw)) {
+        return $raw;
+    }
+    $trimmed = trim($raw, " \t.");
+    if (preg_match('/^(\d{4})$/', $trimmed, $match)) {
+        return $match[1];
+    }
+    return $raw;
+}
+
+function gig_profile_v2_align_work_type(string $raw): string
+{
+    $raw = trim($raw);
+    if ($raw === '' || in_array($raw, gig_profile_v2_work_types(), true)) {
+        return $raw;
+    }
+    $aliases = [
+        'penuh waktu' => 'Penuh Waktu / Full-time',
+        'penuh waktu / full-time' => 'Penuh Waktu / Full-time',
+        'full-time' => 'Penuh Waktu / Full-time',
+        'full time' => 'Penuh Waktu / Full-time',
+        'fulltime' => 'Penuh Waktu / Full-time',
+        'paruh waktu' => 'Paruh Waktu / Part-time',
+        'paruh waktu / part-time' => 'Paruh Waktu / Part-time',
+        'part-time' => 'Paruh Waktu / Part-time',
+        'part time' => 'Paruh Waktu / Part-time',
+        'parttime' => 'Paruh Waktu / Part-time',
+        'kontrak' => 'Kontrak / Contract',
+        'kontrak / contract' => 'Kontrak / Contract',
+        'contract' => 'Kontrak / Contract',
+        'pekerja lepas' => 'Pekerja Lepas / Freelance',
+        'pekerja lepas / freelance' => 'Pekerja Lepas / Freelance',
+        'freelance' => 'Pekerja Lepas / Freelance',
+        'jarak jauh' => 'Jarak Jauh / Remote',
+        'jarak jauh / remote' => 'Jarak Jauh / Remote',
+        'remote' => 'Jarak Jauh / Remote',
+        'magang sekolah / internship' => 'Magang Sekolah / Internship',
+        'magang kerja' => 'Magang Kerja',
+    ];
+    return $aliases[gig_profile_v2_normalize_text($raw)] ?? $raw;
+}
+
+function gig_profile_v2_normalize_mapped_value(string $column, string $value): string
+{
+    $value = trim($value);
+    if ($value === '') {
+        return '';
+    }
+    if ($column === 'edu_level') {
+        return gig_profile_v2_align_education_level($value) ?? $value;
+    }
+    if (in_array($column, ['start_month', 'end_month', 'issue_month', 'expiry_month'], true)) {
+        return gig_profile_v2_align_month($value);
+    }
+    if (in_array($column, ['start_year', 'end_year', 'issue_year', 'expiry_year'], true)) {
+        return gig_profile_v2_align_year($value);
+    }
+    if ($column === 'work_type') {
+        return gig_profile_v2_align_work_type($value);
+    }
+    return $value;
 }
 
 function gig_profile_v2_legacy_view(?array $user): array
@@ -798,6 +947,93 @@ function gig_profile_v2_unlink(?string $relative): void
     }
 }
 
+function gig_profile_v2_history_targets(): array
+{
+    return ['education', 'training', 'work_experience'];
+}
+
+function gig_profile_v2_legacy_key_target(string $legacyKey): ?string
+{
+    return match ($legacyKey) {
+        'edu' => 'education',
+        'trn' => 'training',
+        'exp' => 'work_experience',
+        default => null,
+    };
+}
+
+function gig_profile_v2_origin_row(array $post): array
+{
+    $decoded = json_decode((string)($post['legacy_origin'] ?? ''), true);
+    if (!is_array($decoded)) {
+        return [];
+    }
+    $row = [];
+    foreach (['school_name', 'edu_level', 'major_name', 'program_name', 'issuer_name', 'job_title', 'company_name'] as $key) {
+        if (isset($decoded[$key]) && is_scalar($decoded[$key])) {
+            $row[$key] = trim((string)$decoded[$key]);
+        }
+    }
+    return $row;
+}
+
+function gig_profile_v2_find_same_history(PDO $pdo, int $userId, string $target, array $post): ?array
+{
+    if (!in_array($target, gig_profile_v2_history_targets(), true)) {
+        return null;
+    }
+    $submitted = gig_profile_v2_history_identity($target, [
+        'school_name' => gig_profile_v2_text($post, 'school_name'),
+        'edu_level' => gig_profile_v2_text($post, 'edu_level'),
+        'major_name' => gig_profile_v2_text($post, 'major_name'),
+        'program_name' => gig_profile_v2_text($post, 'program_name'),
+        'issuer_name' => gig_profile_v2_text($post, 'issuer_name'),
+        'job_title' => gig_profile_v2_text($post, 'job_title'),
+        'company_name' => gig_profile_v2_text($post, 'company_name'),
+    ]);
+    $origin = gig_profile_v2_history_identity($target, gig_profile_v2_origin_row($post));
+    if ($submitted === '' && $origin === '') {
+        return null;
+    }
+    $stmt = $pdo->prepare('SELECT * FROM `profile_v2_records` WHERE `user_id` = :uid AND `target_key` = :tk ORDER BY `id` ASC');
+    $stmt->execute([':uid' => $userId, ':tk' => $target]);
+    $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
+    foreach ([$origin, $submitted] as $wanted) {
+        if ($wanted === '') {
+            continue;
+        }
+        foreach ($rows as $row) {
+            if (gig_profile_v2_history_identity($target, $row) === $wanted) {
+                return $row;
+            }
+        }
+    }
+    return null;
+}
+
+function gig_profile_v2_link_legacy_history(PDO $pdo, int $userId, string $target, int $recordId): void
+{
+    if ($recordId <= 0 || !in_array($target, gig_profile_v2_history_targets(), true)) {
+        return;
+    }
+    if (!function_exists('gig_profile_v2_column_meta') || gig_profile_v2_column_meta($pdo, 'user_profiling_entries', 'source_ref') === null) {
+        return;
+    }
+    $ref = $target . ':' . $recordId;
+    try {
+        $stmt = $pdo->prepare('
+            UPDATE `user_profiling_entries`
+            SET `source_ref` = :ref
+            WHERE `user_id` = :uid AND `target_key` = :tk AND `source_ref` IS NULL AND `entry_json` IS NOT NULL
+            ORDER BY `id` ASC
+            LIMIT 1
+        ');
+        $stmt->execute([':ref' => $ref, ':uid' => $userId, ':tk' => $target]);
+    } catch (Throwable $e) {
+        return;
+    }
+}
+
 function gig_profile_v2_handle_post(?PDO $pdo, int $userId, array $post, array $files): string
 {
     if ($pdo === null || $userId <= 0) {
@@ -858,6 +1094,9 @@ function gig_profile_v2_handle_post(?PDO $pdo, int $userId, array $post, array $
         $stmt = $pdo->prepare('SELECT * FROM `profile_v2_records` WHERE `user_id` = :uid AND `target_key` = :tk LIMIT 1');
         $stmt->execute([':uid' => $userId, ':tk' => $target]);
         $existing = $stmt->fetch(PDO::FETCH_ASSOC) ?: null;
+        $entryId = (int)($existing['id'] ?? 0);
+    } elseif (in_array($target, gig_profile_v2_history_targets(), true)) {
+        $existing = gig_profile_v2_find_same_history($pdo, $userId, $target, $post);
         $entryId = (int)($existing['id'] ?? 0);
     }
 
@@ -923,6 +1162,11 @@ function gig_profile_v2_handle_post(?PDO $pdo, int $userId, array $post, array $
         ]);
     } elseif (!empty($post['remove_document']) && !empty($existing['document_path'])) {
         gig_profile_v2_unlink((string)$existing['document_path']);
+    }
+
+    $legacyKey = trim((string)($post['legacy_key'] ?? ''));
+    if (gig_profile_v2_legacy_key_target($legacyKey) === $target) {
+        gig_profile_v2_link_legacy_history($pdo, $userId, $target, $entryId);
     }
 
     return 'Data profil berhasil disimpan.';

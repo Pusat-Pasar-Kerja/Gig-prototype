@@ -785,14 +785,17 @@ function gig_profile_v2_apply_saved_entry_details(array $view, array $payloads):
                     continue;
                 }
                 foreach ($sources as $source) {
-                    $value = trim((string)($payload[$source] ?? ''));
+                    if (!array_key_exists($source, $payload) || is_array($payload[$source])) {
+                        continue;
+                    }
+                    $value = gig_profile_v2_normalize_mapped_value($column, trim((string)$payload[$source]));
                     if ($value !== '') {
                         $row[$column] = $value;
                         break;
                     }
                 }
             }
-            if ($target === 'work_experience' && empty($row['is_current']) && !empty($payload['isCurrent'])) {
+            if ($target === 'work_experience' && empty($row['is_current']) && gig_profile_v2_payload_flag($payload, ['isCurrent', 'is_current'])) {
                 $row['is_current'] = 1;
             }
             if ($target === 'certification' && empty($row['has_expiry']) && !empty($payload['hasExpiry'])) {
@@ -810,6 +813,92 @@ function gig_profile_v2_apply_saved_entry_details(array $view, array $payloads):
         }
     }
     return $view;
+}
+
+function gig_profile_v2_payload_flag(array $payload, array $keys): bool
+{
+    foreach ($keys as $key) {
+        if (!array_key_exists($key, $payload)) {
+            continue;
+        }
+        $value = $payload[$key];
+        if ($value === true || $value === 1 || $value === '1') {
+            return true;
+        }
+        if (is_string($value) && strcasecmp(trim($value), 'true') === 0) {
+            return true;
+        }
+    }
+    return false;
+}
+
+function gig_profile_v2_linked_history_targets(?PDO $pdo, int $userId, array $view): array
+{
+    $lists = [
+        'education' => 'educations',
+        'training' => 'trainings',
+        'work_experience' => 'experiences',
+    ];
+    if ($pdo === null || $userId <= 0 || gig_profile_v2_column_meta($pdo, 'user_profiling_entries', 'source_ref') === null) {
+        return [];
+    }
+    $present = [];
+    foreach ($lists as $target => $key) {
+        foreach ($view[$key] ?? [] as $row) {
+            if (is_array($row) && (int)($row['id'] ?? 0) > 0) {
+                $present[$target][(int)$row['id']] = true;
+            }
+        }
+    }
+    try {
+        $stmt = $pdo->prepare('
+            SELECT `target_key`, `source_ref`
+            FROM `user_profiling_entries`
+            WHERE `user_id` = :uid AND `source_ref` IS NOT NULL AND `source_ref` <> \'\'
+        ');
+        $stmt->execute([':uid' => $userId]);
+        $linked = [];
+        foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
+            $parsed = gig_profile_v2_parse_source_ref((string)($row['source_ref'] ?? ''));
+            $target = (string)($row['target_key'] ?? '');
+            if ($parsed === null || $parsed['target'] !== $target || !isset($lists[$target])) {
+                continue;
+            }
+            if (!empty($present[$target][$parsed['id']])) {
+                $linked[$target] = true;
+            }
+        }
+        return $linked;
+    } catch (Throwable $e) {
+        return [];
+    }
+}
+
+function gig_profile_v2_hide_linked_legacy(array $view, array $linkedTargets): array
+{
+    $lists = [
+        'educations' => 'education',
+        'trainings' => 'training',
+        'experiences' => 'work_experience',
+    ];
+    foreach ($lists as $key => $target) {
+        if (empty($linkedTargets[$target]) || !is_array($view[$key] ?? null)) {
+            continue;
+        }
+        $view[$key] = array_values(array_filter(
+            $view[$key],
+            static fn($row): bool => is_array($row) && (int)($row['id'] ?? 0) > 0
+        ));
+    }
+    return $view;
+}
+
+function gig_profile_v2_present(?PDO $pdo, int $userId, ?array $legacyUser): array
+{
+    $view = gig_profile_v2_load($pdo, $userId, $legacyUser);
+    $payloads = ($pdo instanceof PDO && $userId > 0) ? gig_profile_v2_saved_entry_payloads($pdo, $userId) : [];
+    $view = gig_profile_v2_apply_saved_entry_details($view, $payloads);
+    return gig_profile_v2_hide_linked_legacy($view, gig_profile_v2_linked_history_targets($pdo, $userId, $view));
 }
 
 function gig_profile_v2_match_saved_entry(string $target, array $row, array $payloads): ?array
@@ -847,7 +936,7 @@ function gig_profile_v2_state(PDO $pdo, int $userId): array
 {
     $ready = gig_profile_v2_ready($pdo);
     $legacy = gig_profile_v2_load_user($pdo, $userId);
-    $view = gig_profile_v2_load($pdo, $userId, $legacy);
+    $view = gig_profile_v2_present($pdo, $userId, $legacy);
     $view['ready'] = $ready;
     $valid = gig_profile_v2_valid_rows($view);
     return [
@@ -1163,7 +1252,7 @@ function gig_profile_v2_nudge_save(PDO $pdo, array $input, array $files): void
             $upd = $pdo->prepare("
                 UPDATE `user_profiling_entries`
                 SET `last_verified_at` = NOW()
-                WHERE `user_id` = :uid AND `source_ref` = :ref AND `entry_json` IS NULL
+                WHERE `user_id` = :uid AND `source_ref` = :ref
             ");
             $upd->execute([':uid' => $userId, ':ref' => $ref]);
             if ($upd->rowCount() < 1) {
