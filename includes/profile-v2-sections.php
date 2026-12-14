@@ -69,6 +69,20 @@ $pv2Empty = static function (string $title, string $text): void {
 };
 
 $pv2Pending = $profileV2['pending_legacy'] ?? [];
+$pv2Period = static function (array $row): string {
+    $start = trim((string)($row['start_month'] ?? '') . ' ' . (string)($row['start_year'] ?? ''));
+    if (!empty($row['is_current'])) {
+        $end = 'Sekarang';
+    } else {
+        $end = trim((string)($row['end_month'] ?? '') . ' ' . (string)($row['end_year'] ?? ''));
+    }
+    $text = trim($start . ($start !== '' && $end !== '' ? ' - ' : '') . $end);
+    if ($text === '') {
+        return '';
+    }
+    return '<div class="exp-period">' . htmlspecialchars($text, ENT_QUOTES, 'UTF-8') . '</div>';
+};
+
 $pv2Note = static function (string $target) use ($pv2Pending): void {
     $items = $pv2Pending[$target] ?? [];
     if ($items === []) {
@@ -146,13 +160,7 @@ $pv2Doc = static function (array $row): string {
             </div>
             <div class="exp-company"><?php echo htmlspecialchars((string)($row['company_name'] ?? ''), ENT_QUOTES, 'UTF-8'); ?></div>
             <?php if (!empty($row['work_type'])): ?><div class="exp-period"><?php echo htmlspecialchars((string)$row['work_type'], ENT_QUOTES, 'UTF-8'); ?></div><?php endif; ?>
-            <?php
-              $period = trim((string)($row['start_month'] ?? '') . ' ' . (string)($row['start_year'] ?? ''));
-              $end = !empty($row['is_current']) ? 'Sekarang' : trim((string)($row['end_month'] ?? '') . ' ' . (string)($row['end_year'] ?? ''));
-              if ($period !== '' || $end !== '') {
-                  echo '<div class="exp-period">' . htmlspecialchars(trim($period . ' - ' . $end, ' -'), ENT_QUOTES, 'UTF-8') . '</div>';
-              }
-            ?>
+            <?php echo $pv2Period($row); ?>
             <?php if (!empty($row['location_display'])): ?><div class="exp-location"><?php echo htmlspecialchars((string)$row['location_display'], ENT_QUOTES, 'UTF-8'); ?></div><?php endif; ?>
             <?php if (!empty($row['description'])): ?><div class="exp-summary"><?php echo htmlspecialchars((string)$row['description'], ENT_QUOTES, 'UTF-8'); ?></div><?php endif; ?>
             <?php echo $pv2Doc($row); ?>
@@ -183,6 +191,7 @@ $pv2Doc = static function (array $row): string {
               <?php echo $pv2Actions('training', $row); ?>
             </div>
             <div class="training-provider"><?php echo htmlspecialchars((string)($row['issuer_name'] ?? ''), ENT_QUOTES, 'UTF-8'); ?></div>
+            <?php echo $pv2Period($row); ?>
             <?php if (!empty($row['kejuruan'])): ?><div class="training-category"><?php echo htmlspecialchars((string)$row['kejuruan'] . (!empty($row['sub_kejuruan']) ? ' / ' . $row['sub_kejuruan'] : ''), ENT_QUOTES, 'UTF-8'); ?></div><?php endif; ?>
             <?php if (!empty($row['location_display'])): ?><div class="exp-location"><?php echo htmlspecialchars((string)$row['location_display'], ENT_QUOTES, 'UTF-8'); ?></div><?php endif; ?>
             <?php if (!empty($row['description'])): ?><p class="training-desc"><?php echo htmlspecialchars((string)$row['description'], ENT_QUOTES, 'UTF-8'); ?></p><?php endif; ?>

@@ -625,7 +625,6 @@ function gig_profile_v2_align_display(array $view): array
     $notes = [];
     foreach ($map as $key => $target) {
         $shown = [];
-        $pending = [];
         foreach ($view[$key] ?? [] as $row) {
             if (!is_array($row)) {
                 continue;
@@ -633,17 +632,21 @@ function gig_profile_v2_align_display(array $view): array
             $row['target_key'] = (string)($row['target_key'] ?? $target);
             if (gig_profile_v2_record_is_valid($row)) {
                 $shown[] = $row;
-            } else {
-                $label = gig_profile_v2_legacy_label($target, $row);
-                if ($label !== '') {
-                    $pending[] = $label;
-                }
+                continue;
             }
+            $label = gig_profile_v2_legacy_label($target, $row);
+            if ($label === '') {
+                continue;
+            }
+            $row['needs_completion'] = true;
+            $row['completion_note'] = (string)(gig_profile_v2_validate(
+                $target,
+                gig_profile_v2_input_from_row($row),
+                ['error' => UPLOAD_ERR_NO_FILE]
+            ) ?? '');
+            $shown[] = $row;
         }
         $view[$key] = $shown;
-        if ($pending !== []) {
-            $notes[$target] = $pending;
-        }
     }
     if (($view['marital_status'] ?? '') !== '') {
         $marital = [
@@ -658,6 +661,186 @@ function gig_profile_v2_align_display(array $view): array
     }
     $view['pending_legacy'] = $notes;
     return $view;
+}
+
+function gig_profile_v2_saved_entry_payloads(?PDO $pdo, int $userId): array
+{
+    if ($pdo === null || $userId <= 0 || gig_profile_v2_column_meta($pdo, 'user_profiling_entries', 'entry_json') === null) {
+        return [];
+    }
+    try {
+        $stmt = $pdo->prepare('
+            SELECT `target_key`, `entry_json`
+            FROM `user_profiling_entries`
+            WHERE `user_id` = :uid AND `entry_json` IS NOT NULL
+        ');
+        $stmt->execute([':uid' => $userId]);
+        $payloads = [];
+        foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
+            $decoded = json_decode((string)($row['entry_json'] ?? ''), true);
+            if (!is_array($decoded)) {
+                continue;
+            }
+            $payloads[] = [
+                'target_key' => (string)($row['target_key'] ?? ''),
+                'data' => $decoded,
+            ];
+        }
+        return $payloads;
+    } catch (Throwable $e) {
+        return [];
+    }
+}
+
+function gig_profile_v2_apply_saved_entry_details(array $view, array $payloads): array
+{
+    $lists = [
+        'educations' => 'education',
+        'trainings' => 'training',
+        'certifications' => 'certification',
+        'achievements' => 'achievement',
+        'experiences' => 'work_experience',
+    ];
+    $fields = [
+        'education' => [
+            'edu_level' => ['level', 'edu_level'],
+            'school_name' => ['school', 'school_name'],
+            'major_name' => ['major', 'major_name'],
+            'gpa' => ['gpa'],
+            'start_year' => ['startYear', 'start_year'],
+            'end_year' => ['endYear', 'end_year'],
+            'description' => ['description'],
+            'activities' => ['activities'],
+            'province' => ['province'],
+            'city' => ['city'],
+            'district' => ['district'],
+            'village' => ['village'],
+            'country' => ['country'],
+            'foreign_city' => ['foreignCity', 'foreign_city'],
+        ],
+        'training' => [
+            'program_name' => ['program', 'program_name'],
+            'issuer_name' => ['provider', 'issuer', 'issuer_name'],
+            'kejuruan' => ['kejuruan'],
+            'sub_kejuruan' => ['subKejuruan', 'sub_kejuruan'],
+            'start_month' => ['startMonth', 'start_month'],
+            'start_year' => ['startYear', 'start_year'],
+            'end_month' => ['endMonth', 'end_month'],
+            'end_year' => ['endYear', 'end_year'],
+            'description' => ['description'],
+            'province' => ['province'],
+            'city' => ['city'],
+            'district' => ['district'],
+            'village' => ['village'],
+            'country' => ['country'],
+            'foreign_city' => ['foreignCity', 'foreign_city'],
+        ],
+        'work_experience' => [
+            'job_title' => ['jobTitle', 'job_title'],
+            'company_name' => ['company', 'company_name'],
+            'work_type' => ['workType', 'work_type'],
+            'start_month' => ['startMonth', 'start_month'],
+            'start_year' => ['startYear', 'start_year'],
+            'end_month' => ['endMonth', 'end_month'],
+            'end_year' => ['endYear', 'end_year'],
+            'description' => ['description'],
+            'province' => ['province'],
+            'city' => ['city'],
+            'district' => ['district'],
+            'village' => ['village'],
+            'country' => ['country'],
+            'foreign_city' => ['foreignCity', 'foreign_city'],
+        ],
+        'certification' => [
+            'program_name' => ['program', 'program_name'],
+            'issuer_name' => ['issuer', 'issuer_name'],
+            'score_value' => ['score', 'score_value'],
+            'issue_month' => ['issueMonth', 'issue_month'],
+            'issue_year' => ['issueYear', 'issue_year'],
+            'expiry_month' => ['expiryMonth', 'expiry_month'],
+            'expiry_year' => ['expiryYear', 'expiry_year'],
+        ],
+        'achievement' => [
+            'title_name' => ['title', 'title_name'],
+            'issuer_name' => ['issuer', 'issuer_name'],
+            'issue_month' => ['issueMonth', 'issue_month'],
+            'issue_year' => ['issueYear', 'issue_year'],
+            'description' => ['description'],
+        ],
+    ];
+    foreach ($lists as $key => $target) {
+        if (empty($view[$key]) || !is_array($view[$key])) {
+            continue;
+        }
+        foreach ($view[$key] as $index => $row) {
+            if (!is_array($row)) {
+                continue;
+            }
+            $payload = gig_profile_v2_match_saved_entry($target, $row, $payloads);
+            if ($payload === null) {
+                continue;
+            }
+            foreach ($fields[$target] as $column => $sources) {
+                if (trim((string)($row[$column] ?? '')) !== '') {
+                    continue;
+                }
+                foreach ($sources as $source) {
+                    $value = trim((string)($payload[$source] ?? ''));
+                    if ($value !== '') {
+                        $row[$column] = $value;
+                        break;
+                    }
+                }
+            }
+            if ($target === 'work_experience' && empty($row['is_current']) && !empty($payload['isCurrent'])) {
+                $row['is_current'] = 1;
+            }
+            if ($target === 'certification' && empty($row['has_expiry']) && !empty($payload['hasExpiry'])) {
+                $row['has_expiry'] = 1;
+            }
+            $error = gig_profile_v2_validate($target, gig_profile_v2_input_from_row($row), ['error' => UPLOAD_ERR_NO_FILE]);
+            $identified = (int)($row['id'] ?? 0) > 0 || trim((string)($row['legacy_key'] ?? '')) !== '';
+            if ($error === null && $identified) {
+                unset($row['needs_completion'], $row['completion_note']);
+            } else {
+                $row['needs_completion'] = true;
+                $row['completion_note'] = (string)($error ?? '');
+            }
+            $view[$key][$index] = $row;
+        }
+    }
+    return $view;
+}
+
+function gig_profile_v2_match_saved_entry(string $target, array $row, array $payloads): ?array
+{
+    $same = static function (string $left, string $right): bool {
+        $normalize = static function (string $value): string {
+            $value = strtolower(trim($value));
+            return (string)preg_replace('/\s+/', ' ', $value);
+        };
+        $left = $normalize($left);
+        $right = $normalize($right);
+        return $left !== '' && $left === $right;
+    };
+    foreach ($payloads as $payload) {
+        if (!is_array($payload) || (string)($payload['target_key'] ?? '') !== $target || !is_array($payload['data'] ?? null)) {
+            continue;
+        }
+        $data = $payload['data'];
+        $matched = match ($target) {
+            'education' => $same((string)($row['school_name'] ?? ''), (string)($data['school'] ?? $data['school_name'] ?? '')),
+            'training' => $same((string)($row['program_name'] ?? ''), (string)($data['program'] ?? $data['program_name'] ?? '')),
+            'work_experience' => $same((string)($row['job_title'] ?? ''), (string)($data['jobTitle'] ?? $data['job_title'] ?? '')),
+            'certification' => $same((string)($row['program_name'] ?? ''), (string)($data['program'] ?? $data['program_name'] ?? '')),
+            'achievement' => $same((string)($row['title_name'] ?? ''), (string)($data['title'] ?? $data['title_name'] ?? '')),
+            default => false,
+        };
+        if ($matched) {
+            return $data;
+        }
+    }
+    return null;
 }
 
 function gig_profile_v2_state(PDO $pdo, int $userId): array
