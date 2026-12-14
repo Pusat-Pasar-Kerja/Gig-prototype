@@ -268,42 +268,55 @@ $ppFormatColumnLabel = static function (string $colKey, string $rawLabel): strin
     line-height: 1.25;
     letter-spacing: -0.01em;
   }
-  .pp-settings-card {
+  .pp-appearance-card {
     width: 100%;
-    max-width: 1100px;
+    max-width: none;
+    box-sizing: border-box;
     padding: 16px 18px 14px;
   }
-  .pp-settings-card .pp-card-head {
+  .pp-appearance-card .pp-card-head {
     margin-bottom: 10px;
   }
-  .pp-settings-layout {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) 252px;
-    align-items: center;
-    gap: 14px 18px;
+  .pp-appearance-card form {
+    margin: 0;
   }
-  .pp-settings-metrics {
+  .pp-appearance-card .pp-settings-layout {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px 20px;
+    flex-wrap: wrap;
+    width: 100%;
+  }
+  .pp-appearance-card .pp-settings-metrics {
     display: flex;
     flex-wrap: wrap;
-    gap: 10px;
+    gap: 12px;
+    flex: 0 1 auto;
     min-width: 0;
+    max-width: 100%;
   }
-  .pp-settings-metrics .pp-setting-box {
-    flex: 1 1 180px;
-    min-width: 0;
+  .pp-appearance-card .pp-settings-metrics .pp-setting-box {
+    flex: 0 0 260px;
+    width: 260px;
+    max-width: 100%;
     padding: 8px 12px;
   }
-  .pp-settings-actions {
+  .pp-appearance-card .pp-settings-actions {
     display: flex;
     flex-direction: column;
     align-items: stretch;
-    gap: 8px;
-    min-width: 0;
+    gap: 10px;
+    flex: 0 0 auto;
+    width: 268px;
+    max-width: 100%;
+    margin-left: auto;
   }
-  .pp-settings-actions .pp-checks-stack {
-    padding: 2px 0;
+  .pp-appearance-card .pp-settings-actions .pp-checks-stack {
+    padding: 0;
+    gap: 6px;
   }
-  .pp-settings-actions .pp-btn-primary {
+  .pp-appearance-card .pp-settings-actions .pp-btn-primary {
     width: 100%;
   }
   .pp-setting-select,
@@ -789,16 +802,22 @@ $ppFormatColumnLabel = static function (string $colKey, string $rawLabel): strin
       text-align: left;
     }
   }
-  @media (max-width: 860px) {
-    .pp-settings-layout {
-      grid-template-columns: 1fr;
+  @media (max-width: 980px) {
+    .pp-appearance-card .pp-settings-layout {
+      flex-direction: column;
       align-items: stretch;
+    }
+    .pp-appearance-card .pp-settings-metrics,
+    .pp-appearance-card .pp-settings-actions {
+      width: 100%;
+      margin-left: 0;
+    }
+    .pp-appearance-card .pp-settings-metrics .pp-setting-box {
+      flex: 1 1 240px;
+      width: auto;
     }
   }
   @media (max-width: 680px) {
-    .pp-settings-metrics {
-      flex-direction: column;
-    }
     .pp-form-row {
       grid-template-columns: 1fr;
     }
@@ -914,7 +933,7 @@ $ppFormatColumnLabel = static function (string $colKey, string $rawLabel): strin
   ?>
 
   <!-- 1. PENGATURAN KEMUNCULAN POP-UP PERTANYAAN -->
-  <section class="pp-card pp-settings-card">
+  <section class="pp-card pp-appearance-card">
     <div class="pp-card-head">
       <div class="pp-card-title-wrap">
         <span class="pp-icon-badge" aria-hidden="true">
