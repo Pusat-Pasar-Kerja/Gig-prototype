@@ -68,6 +68,16 @@ $pv2Empty = static function (string $title, string $text): void {
         . '<p class="empty-state-sub">' . htmlspecialchars($text, ENT_QUOTES, 'UTF-8') . '</p></div>';
 };
 
+$pv2Pending = $profileV2['pending_legacy'] ?? [];
+$pv2Note = static function (string $target) use ($pv2Pending): void {
+    $items = $pv2Pending[$target] ?? [];
+    if ($items === []) {
+        return;
+    }
+    echo '<p class="pv2-legacy-note">Data tersimpan belum memenuhi field wajib formulir V2, jadi target ini belum dihitung lengkap: '
+        . htmlspecialchars(implode('; ', $items), ENT_QUOTES, 'UTF-8') . '.</p>';
+};
+
 $pv2Doc = static function (array $row): string {
     $name = trim((string)($row['document_name'] ?? ''));
     if ($name === '') {
@@ -106,6 +116,7 @@ $pv2Doc = static function (array $row): string {
   .pv2-ghost { border: 1px solid #cbd5e1; background: #fff; }
   .pv2-check { display: flex; align-items: center; gap: 8px; font-size: 0.84rem; font-weight: 700; margin-bottom: 12px; }
   .pv2-inline-edit { width: auto; height: auto; margin: 0 0 0 8px; padding: 2px 8px; font-size: 0.75rem; font-weight: 700; color: #1657c1; }
+  .pv2-legacy-note { margin: 0 0 12px; padding: 10px 12px; border-radius: 10px; background: #fff7ed; color: #9a3412; font-size: 0.82rem; }
   @media (max-width: 720px) { .pv2-grid { grid-template-columns: 1fr; } }
 </style>
 
@@ -121,8 +132,9 @@ $pv2Doc = static function (array $row): string {
     <h3 class="experience-title">Pengalaman Kerja</h3>
     <?php echo $pv2Add('work_experience', 'Tambah Pengalaman Kerja'); ?>
   </div>
+  <?php $pv2Note('work_experience'); ?>
   <?php if (empty($profileV2['experiences'])): ?>
-    <?php $pv2Empty('Tidak ada pengalaman kerja', 'Tambahkan pengalaman kerja dari halaman profil ini.'); ?>
+    <?php if (empty($pv2Pending['work_experience'])) { $pv2Empty('Tidak ada pengalaman kerja', 'Tambahkan pengalaman kerja dari halaman profil ini.'); } ?>
   <?php else: ?>
     <ul class="experience-list">
       <?php foreach ($profileV2['experiences'] as $row): ?>
@@ -158,8 +170,9 @@ $pv2Doc = static function (array $row): string {
     <h3 class="experience-title">Pelatihan</h3>
     <?php echo $pv2Add('training', 'Tambah Pelatihan'); ?>
   </div>
+  <?php $pv2Note('training'); ?>
   <?php if (empty($profileV2['trainings'])): ?>
-    <?php $pv2Empty('Tidak ada data pelatihan', 'Tambahkan pelatihan dari halaman profil ini.'); ?>
+    <?php if (empty($pv2Pending['training'])) { $pv2Empty('Tidak ada data pelatihan', 'Tambahkan pelatihan dari halaman profil ini.'); } ?>
   <?php else: ?>
     <ul class="experience-list">
       <?php foreach ($profileV2['trainings'] as $row): ?>
@@ -188,8 +201,9 @@ $pv2Doc = static function (array $row): string {
     <h3 class="experience-title">Pendidikan</h3>
     <?php echo $pv2Add('education', 'Tambah Pendidikan'); ?>
   </div>
+  <?php $pv2Note('education'); ?>
   <?php if (empty($profileV2['educations'])): ?>
-    <?php $pv2Empty('Tidak ada data pendidikan', 'Tambahkan riwayat pendidikan dari halaman profil ini.'); ?>
+    <?php if (empty($pv2Pending['education'])) { $pv2Empty('Tidak ada data pendidikan', 'Tambahkan riwayat pendidikan dari halaman profil ini.'); } ?>
   <?php else: ?>
     <ul class="experience-list">
       <?php foreach ($profileV2['educations'] as $row): ?>
@@ -219,8 +233,9 @@ $pv2Doc = static function (array $row): string {
     <h3 class="experience-title">Sertifikasi</h3>
     <?php echo $pv2Add('certification', 'Tambah Sertifikasi'); ?>
   </div>
+  <?php $pv2Note('certification'); ?>
   <?php if (empty($profileV2['certifications'])): ?>
-    <?php $pv2Empty('Tidak ada sertifikasi', 'Tambahkan sertifikasi dari halaman profil ini.'); ?>
+    <?php if (empty($pv2Pending['certification'])) { $pv2Empty('Tidak ada sertifikasi', 'Tambahkan sertifikasi dari halaman profil ini.'); } ?>
   <?php else: ?>
     <ul class="experience-list">
       <?php foreach ($profileV2['certifications'] as $row): ?>
@@ -248,8 +263,9 @@ $pv2Doc = static function (array $row): string {
     <h3 class="experience-title">Pencapaian</h3>
     <?php echo $pv2Add('achievement', 'Tambah Pencapaian'); ?>
   </div>
+  <?php $pv2Note('achievement'); ?>
   <?php if (empty($profileV2['achievements'])): ?>
-    <?php $pv2Empty('Tidak ada pencapaian', 'Tambahkan pencapaian dari halaman profil ini.'); ?>
+    <?php if (empty($pv2Pending['achievement'])) { $pv2Empty('Tidak ada pencapaian', 'Tambahkan pencapaian dari halaman profil ini.'); } ?>
   <?php else: ?>
     <ul class="experience-list">
       <?php foreach ($profileV2['achievements'] as $row): ?>
@@ -277,8 +293,9 @@ $pv2Doc = static function (array $row): string {
     <h3 class="experience-title">Keahlian</h3>
     <?php echo $pv2Add('skills', 'Tambah Keahlian'); ?>
   </div>
+  <?php $pv2Note('skills'); ?>
   <?php if (empty($profileV2['skills'])): ?>
-    <?php $pv2Empty('Tidak ada data keahlian', 'Tambahkan keahlian dari halaman profil ini.'); ?>
+    <?php if (empty($pv2Pending['skills'])) { $pv2Empty('Tidak ada data keahlian', 'Tambahkan keahlian dari halaman profil ini.'); } ?>
   <?php else: ?>
     <div class="skills-list">
       <?php foreach ($profileV2['skills'] as $row): ?>
@@ -295,8 +312,9 @@ $pv2Doc = static function (array $row): string {
     <h3 class="experience-title">Bahasa</h3>
     <?php echo $pv2Add('language', 'Tambah Bahasa'); ?>
   </div>
+  <?php $pv2Note('language'); ?>
   <?php if (empty($profileV2['languages'])): ?>
-    <?php $pv2Empty('Tidak ada data bahasa', 'Tambahkan bahasa dan tingkat kemahiran dari halaman profil ini.'); ?>
+    <?php if (empty($pv2Pending['language'])) { $pv2Empty('Tidak ada data bahasa', 'Tambahkan bahasa dan tingkat kemahiran dari halaman profil ini.'); } ?>
   <?php else: ?>
     <ul class="language-list">
       <?php foreach ($profileV2['languages'] as $row): ?>

@@ -3,8 +3,9 @@
  * PREVIEW COMPONENT ONLY: Pop-up Progressive Profiling SIAPKerja V2
  *
  * Komponen preview interaktif terpisah dari `includes/nudge-widget.php` (V1).
- * Menggunakan data simulasi 8 target di sisi klien (tanpa menulis ke database,
- * tanpa memanggil get_nudge.php / save_nudge.php, dan tanpa mengubah profil asli).
+ * Mode preview memakai data simulasi di sisi klien.
+ * Mode live ($pp2LiveMode) membaca dan menyimpan profile_v2_records
+ * lewat get_nudge.php?scope=v2 dan save_nudge.php.
  */
 declare(strict_types=1);
 ?>
@@ -892,10 +893,10 @@ declare(strict_types=1);
   }
 </style>
 
-<!-- FAB Lengkapi Profil (V2 Preview) -->
-<button type="button" class="pp2-fab" id="pp2FabBtn" title="Buka Pop-up Progressive Profiling V2">
+<!-- FAB Lengkapi Profil (V2). Mode live tidak menampilkan preset 7/8. -->
+<button type="button" class="pp2-fab" id="pp2FabBtn" title="Buka Pop-up Progressive Profiling">
   <span>✨ Lengkapi Profil</span>
-  <span class="pp2-fab-pct" id="pp2FabPct">88%</span>
+  <span class="pp2-fab-pct" id="pp2FabPct"><?php echo !empty($pp2LiveMode) ? '0%' : '88%'; ?></span>
 </button>
 
 <!-- Floating Pop-up Container V2 (~480px pojok kanan bawah) -->
@@ -913,11 +914,11 @@ declare(strict_types=1);
 
   <div class="pp2-top-pinned" id="pp2TopPinned">
     <div class="pp2-progress-card">
-      <span class="pp2-progress-text" id="pp2ProgressText">Profil: 7/8 terisi</span>
+      <span class="pp2-progress-text" id="pp2ProgressText">Profil: <?php echo !empty($pp2LiveMode) ? '0/8' : '7/8'; ?> terisi</span>
       <div class="pp2-progress-track">
-        <div class="pp2-progress-fill" id="pp2ProgressFill" style="width: 88%;"></div>
+        <div class="pp2-progress-fill" id="pp2ProgressFill" style="width: <?php echo !empty($pp2LiveMode) ? '0%' : '88%'; ?>;"></div>
       </div>
-      <span class="pp2-progress-pct" id="pp2ProgressPct">88%</span>
+      <span class="pp2-progress-pct" id="pp2ProgressPct"><?php echo !empty($pp2LiveMode) ? '0%' : '88%'; ?></span>
     </div>
     <div id="pp2IdentityOrStepper"></div>
   </div>
@@ -927,9 +928,14 @@ declare(strict_types=1);
   <div class="pp2-footer" id="pp2Footer"></div>
 </aside>
 
+<?php if (!empty($pp2LiveMode)): ?>
+<script>window.PP2_LIVE = { enabled: true };</script>
+<?php endif; ?>
 <script>
 (function () {
   'use strict';
+
+  var liveMode = Boolean(window.PP2_LIVE && window.PP2_LIVE.enabled);
 
   // ===========================================================================
   // 1. KATALOG 8 TARGET FINAL (TEKS PERSIS SESUAI SPESIFIKASI BAGIAN E)
@@ -1450,9 +1456,9 @@ declare(strict_types=1);
 
   // State simulasi global untuk preview V2
   var state = {
-    isOpen: true,
+    isOpen: !liveMode,
     showFab: true,
-    profile: buildInitialSimProfile('7_of_8'),
+    profile: buildInitialSimProfile(liveMode ? '0_of_8' : '7_of_8'),
     snoozed: {}, // targetKey -> "Ditunda 1 bulan (Belum memiliki)"
     verifyRotation: {
       certification: 0,
@@ -1465,7 +1471,9 @@ declare(strict_types=1);
     quotaReached: false,
     answeredTodayCount: 0,
     screen: 'question', // 'question' | 'form' | 'thanks'
-    activeTarget: 'work_experience',
+    activeTarget: liveMode ? 'marital_status' : 'work_experience',
+    serverQuestion: null,
+    thanksMessage: '',
     activeMode: 'new', // 'new' | 'verify'
     isEditingExisting: false,
     editingEntryIndex: 0,
@@ -1520,6 +1528,9 @@ declare(strict_types=1);
   }
 
   function getQuestionText(key, mode) {
+    if (liveMode && state.serverQuestion && state.serverQuestion.target_key === key && state.serverQuestion.mode === mode && state.serverQuestion.question_text) {
+      return state.serverQuestion.question_text;
+    }
     var cfg = CATALOG[key];
     if (mode === 'new') {
       return cfg.questionNew;
@@ -1545,6 +1556,9 @@ declare(strict_types=1);
   }
 
   function getCandidatesForMode(mode) {
+    if (liveMode && state.serverQuestion && state.serverQuestion.target_key) {
+      return state.serverQuestion.mode === mode ? [state.serverQuestion.target_key] : [];
+    }
     return TARGET_KEYS.filter(function (k) {
       if (mode === 'new') {
         return !isTargetFilled(k) && !state.snoozed[k];
@@ -2177,7 +2191,7 @@ declare(strict_types=1);
             '<label class="pp2-label" for="pp2EduAct">Aktivitas dan kegiatan sosial <span class="pp2-opt">(opsional)</span></label>' +
             '<textarea class="pp2-textarea" id="pp2EduAct" style="min-height:58px;" placeholder="Tulis aktivitas dan kegiatan sosial Anda...">' + esc(d.activities || '') + '</textarea>' +
           '</div>' +
-          renderFileUploadHtml('Ijazah', 'pp2EduFile', d.documentName, d.documentSize, 'Simulasi lokal — berkas tidak diunggah ke server.', true) +
+          renderFileUploadHtml('Ijazah', 'pp2EduFile', d.documentName, d.documentSize, liveMode ? 'Berkas diunggah ke profil. JPG, JPEG, PNG, atau PDF, maksimal 5 MB.' : 'Simulasi lokal — berkas tidak diunggah ke server.', true) +
         '</div>';
       }
     } else if (key === 'work_experience') {
@@ -2223,7 +2237,7 @@ declare(strict_types=1);
             '<label class="pp2-label" for="pp2WorkDesc">Deskripsi <span class="pp2-opt">(opsional)</span></label>' +
             '<textarea class="pp2-textarea" id="pp2WorkDesc" placeholder="Masukkan deskripsi tanggung jawab, pencapaian, atau hal penting lainnya...">' + esc(d.description || '') + '</textarea>' +
           '</div>' +
-          renderFileUploadHtml('Bukti Riwayat Pekerjaan', 'pp2WorkFile', d.documentName, d.documentSize, 'Simulasi unggah dokumen lokal — berkas tidak dikirim ke server.', true) +
+          renderFileUploadHtml('Bukti Riwayat Pekerjaan', 'pp2WorkFile', d.documentName, d.documentSize, liveMode ? 'Berkas diunggah ke profil. JPG, JPEG, PNG, atau PDF, maksimal 5 MB.' : 'Simulasi unggah dokumen lokal — berkas tidak dikirim ke server.', true) +
         '</div>';
       }
     } else if (key === 'training') {
@@ -2277,7 +2291,7 @@ declare(strict_types=1);
             '<label class="pp2-label" for="pp2TrnDesc">Deskripsi <span class="pp2-opt">(opsional)</span></label>' +
             '<textarea class="pp2-textarea" id="pp2TrnDesc" placeholder="Tuliskan materi atau kompetensi yang dipelajari...">' + esc(d.description || '') + '</textarea>' +
           '</div>' +
-          renderFileUploadHtml('Sertifikat Pelatihan', 'pp2TrnFile', d.documentName, d.documentSize, 'Simulasi unggah lokal sesuai ketentuan SIAPKerja.', true) +
+          renderFileUploadHtml('Sertifikat Pelatihan', 'pp2TrnFile', d.documentName, d.documentSize, liveMode ? 'Berkas diunggah ke profil. JPG, JPEG, PNG, atau PDF, maksimal 5 MB.' : 'Simulasi unggah lokal sesuai ketentuan SIAPKerja.', true) +
         '</div>';
       }
     } else if (key === 'certification') {
@@ -2308,7 +2322,7 @@ declare(strict_types=1);
             '<span>Sertifikasi memiliki masa berlaku</span>' +
           '</label>' +
           buildMonthYearHtml('Tanggal Berakhir (jika memiliki masa berlaku)', 'pp2CertExpM', 'pp2CertExpY', d.expiryMonth, d.expiryYear, false, !d.hasExpiry, false) +
-          renderFileUploadHtml('Dokumen Sertifikasi', 'pp2CertFile', d.documentName, d.documentSize, 'Format: JPG/JPEG/PNG/PDF, maksimal 5 MB (Simulasi lokal, tidak diunggah ke server).', true) +
+          renderFileUploadHtml('Dokumen Sertifikasi', 'pp2CertFile', d.documentName, d.documentSize, liveMode ? 'Berkas diunggah ke profil. JPG, JPEG, PNG, atau PDF, maksimal 5 MB.' : 'Format: JPG/JPEG/PNG/PDF, maksimal 5 MB (Simulasi lokal, tidak diunggah ke server).', true) +
         '</div>';
       }
     } else if (key === 'achievement') {
@@ -2334,7 +2348,7 @@ declare(strict_types=1);
             '<label class="pp2-label" for="pp2AchDesc">Deskripsi <span class="pp2-opt">(opsional)</span></label>' +
             '<textarea class="pp2-textarea" id="pp2AchDesc" placeholder="Tuliskan detail pencapaian atau kontribusi Anda...">' + esc(d.description || '') + '</textarea>' +
           '</div>' +
-          renderFileUploadHtml('Dokumen', 'pp2AchFile', d.documentName, d.documentSize, 'Format: Hanya PDF, maksimal 5 MB (Simulasi lokal, opsional).', true) +
+          renderFileUploadHtml('Dokumen', 'pp2AchFile', d.documentName, d.documentSize, liveMode ? 'Berkas diunggah ke profil. Hanya PDF, maksimal 5 MB.' : 'Format: Hanya PDF, maksimal 5 MB (Simulasi lokal, opsional).', true) +
         '</div>';
       }
     }
@@ -2355,7 +2369,7 @@ declare(strict_types=1);
         '<div class="pp2-thanks">' +
           '<div class="pp2-thanks-icon">' + iconSvg('check', 30) + '</div>' +
           '<h3 class="pp2-thanks-title">Terima kasih!</h3>' +
-          '<p class="pp2-thanks-msg">Jawaban Anda telah disimpan. Sampai jumpa di pertanyaan berikutnya.</p>' +
+          '<p class="pp2-thanks-msg">' + esc(state.thanksMessage || 'Jawaban Anda telah disimpan. Sampai jumpa di pertanyaan berikutnya.') + '</p>' +
           '<button type="button" class="pp2-btn pp2-btn-primary" id="pp2ThanksCloseBtn" style="width:100%;padding:12px 18px;font-size:0.9rem;">Tutup</button>' +
         '</div>';
       footerEl.style.display = 'none';
@@ -2366,7 +2380,7 @@ declare(strict_types=1);
 
     // Mode Verify Summary Screen
     if (state.screen === 'question' && state.activeMode === 'verify') {
-      bodyEl.innerHTML = renderVerificationSummary(key);
+      bodyEl.innerHTML = renderVerificationSummary(key) + (state.formError ? '<div class="pp2-alert-err">' + esc(state.formError) + '</div>' : '');
       var altVerify = getCandidatesForMode('verify').filter(function (k) { return k !== key; });
       footerEl.innerHTML =
         '<button type="button" class="pp2-btn pp2-btn-random" id="pp2RandomBtn"' + (altVerify.length === 0 ? ' disabled title="Tidak ada target terisi lain pada mode verifikasi"' : '') + '>' +
@@ -2390,7 +2404,8 @@ declare(strict_types=1);
             '<span class="pp2-choice-icon">' + iconSvg('briefcaseOff', 17) + '</span>' +
             '<span class="pp2-choice-text">Belum memiliki</span>' +
           '</button>' +
-        '</div>';
+        '</div>' +
+        (state.formError ? '<div class="pp2-alert-err">' + esc(state.formError) + '</div>' : '');
 
       var altNew = getCandidatesForMode('new').filter(function (k) { return k !== key; });
       footerEl.innerHTML =
@@ -2544,7 +2559,99 @@ declare(strict_types=1);
     return '';
   }
 
+  function postLive(fields, file) {
+    var body = new FormData();
+    Object.keys(fields).forEach(function (key) {
+      var value = fields[key];
+      if (value === undefined || value === null) return;
+      body.append(key, typeof value === 'boolean' ? (value ? '1' : '') : String(value));
+    });
+    if (file) body.append('document', file, file.name);
+    return fetch('save_nudge.php', { method: 'POST', credentials: 'same-origin', body: body })
+      .then(function (res) { return res.json(); });
+  }
+
+  function applyLivePayload(data) {
+    if (!data) return;
+    if (data.profile) state.profile = data.profile;
+    state.snoozed = {};
+    if (data.snoozed) {
+      Object.keys(data.snoozed).forEach(function (key) {
+        state.snoozed[key] = 'Ditunda 1 bulan (Belum memiliki)';
+      });
+    }
+    state.serverQuestion = data.data || null;
+    state.quotaReached = Boolean(data.schedule && data.schedule.quota_reached) || data.status === 'completed_today';
+    state.showFab = !data.schedule || data.schedule.show_fab_button !== false;
+    if (state.serverQuestion && CATALOG[state.serverQuestion.target_key]) {
+      state.activeTarget = state.serverQuestion.target_key;
+      state.activeMode = state.serverQuestion.mode === 'verify' ? 'verify' : 'new';
+      state.isEditingExisting = false;
+      state.step = 1;
+      if (state.serverQuestion.entry_id && Array.isArray(state.profile[state.activeTarget])) {
+        state.profile[state.activeTarget].forEach(function (entry, index) {
+          if (String(entry.id) === String(state.serverQuestion.entry_id)) {
+            state.verifyRotation[state.activeTarget] = index;
+          }
+        });
+      }
+      if (!state.quotaReached) {
+        state.screen = (state.activeMode === 'new' && !CATALOG[state.activeTarget].isHistoryChoice) ? 'form' : 'question';
+      }
+    }
+  }
+
+  function finishLiveSuccess(resp) {
+    if (resp.profile) state.profile = resp.profile;
+    if (resp.snoozed) {
+      state.snoozed = {};
+      Object.keys(resp.snoozed).forEach(function (key) {
+        state.snoozed[key] = 'Ditunda 1 bulan (Belum memiliki)';
+      });
+    }
+    state.pendingFiles = {};
+    state.quotaReached = true;
+    state.answeredTodayCount += 1;
+    state.thanksMessage = resp.message || '';
+    state.screen = 'thanks';
+    state.formError = '';
+    state.isOpen = true;
+    clearActiveDraft();
+    logAction(resp.message || 'Jawaban V2 tersimpan');
+    renderAll();
+    if (document.querySelector('.profile-shell')) {
+      window.setTimeout(function () { window.location.reload(); }, 700);
+    }
+  }
+
   function commitSimulatedSave() {
+    if (liveMode) {
+      var keyLive = state.activeTarget;
+      var draftLive = cloneDeep(getActiveDraft());
+      var fields = { scope: 'v2', action_type: 'save', target_key: keyLive };
+      if (state.isEditingExisting && draftLive.id) fields.entry_id = draftLive.id;
+      Object.keys(draftLive).forEach(function (field) {
+        if (field === 'id' || field === 'documentPath' || field === 'documentSize') return;
+        var value = draftLive[field];
+        if (typeof value === 'boolean') fields[field] = value ? '1' : '';
+        else if (value !== undefined && value !== null && typeof value !== 'object') fields[field] = value;
+      });
+      if (keyLive === 'skills') fields.skills = JSON.stringify(draftLive.items || []);
+      if (!draftLive.documentName) fields.remove_document = '1';
+      var file = state.pendingFiles && state.pendingFiles[keyLive] ? state.pendingFiles[keyLive] : null;
+      postLive(fields, file).then(function (resp) {
+        if (resp && resp.status === 'success') {
+          finishLiveSuccess(resp);
+          return;
+        }
+        state.formError = (resp && resp.message) ? resp.message : 'Data belum disimpan.';
+        renderAll();
+      }).catch(function () {
+        state.formError = 'Terjadi kesalahan jaringan saat menyimpan.';
+        renderAll();
+      });
+      return;
+    }
     var key = state.activeTarget;
     var d = cloneDeep(getActiveDraft());
 
@@ -2671,6 +2778,20 @@ declare(strict_types=1);
     var noBtn = document.getElementById('pp2ChoiceNo');
     if (noBtn) {
       noBtn.addEventListener('click', function () {
+        if (liveMode) {
+          postLive({ scope: 'v2', action_type: 'snooze', target_key: key }).then(function (resp) {
+            if (resp && resp.status === 'success') {
+              finishLiveSuccess(resp);
+              return;
+            }
+            state.formError = (resp && resp.message) ? resp.message : 'Penundaan belum disimpan.';
+            renderAll();
+          }).catch(function () {
+            state.formError = 'Terjadi kesalahan jaringan saat menyimpan.';
+            renderAll();
+          });
+          return;
+        }
         state.snoozed[key] = 'Ditunda 1 bulan (Belum memiliki)';
         clearActiveDraft();
         state.quotaReached = true;
@@ -2685,6 +2806,25 @@ declare(strict_types=1);
     var verifyOkBtn = document.getElementById('pp2VerifyOkBtn');
     if (verifyOkBtn) {
       verifyOkBtn.addEventListener('click', function () {
+        if (liveMode) {
+          postLive({
+            scope: 'v2',
+            action_type: 'verify_ok',
+            target_key: key,
+            source_ref: state.serverQuestion ? (state.serverQuestion.source_ref || '') : ''
+          }).then(function (resp) {
+            if (resp && resp.status === 'success') {
+              finishLiveSuccess(resp);
+              return;
+            }
+            state.formError = (resp && resp.message) ? resp.message : 'Konfirmasi belum disimpan.';
+            renderAll();
+          }).catch(function () {
+            state.formError = 'Terjadi kesalahan jaringan saat menyimpan.';
+            renderAll();
+          });
+          return;
+        }
         if (CATALOG[key].isArrayHistory && Array.isArray(state.profile[key]) && state.profile[key].length > 1) {
           state.verifyRotation[key] = ((state.verifyRotation[key] || 0) + 1) % state.profile[key].length;
         }
@@ -3048,36 +3188,27 @@ declare(strict_types=1);
         if (!file) return;
         var ext = (file.name.split('.').pop() || '').toLowerCase();
         var max5MB = 5 * 1024 * 1024;
-
-        if (fid === 'pp2CertFile') {
-          if (!['jpg', 'jpeg', 'png', 'pdf'].includes(ext)) {
-            state.formError = 'Format dokumen sertifikasi harus JPG, JPEG, PNG, atau PDF.';
-            renderAll();
-            return;
-          }
-          if (file.size > max5MB) {
-            state.formError = 'Ukuran dokumen sertifikasi maksimal 5 MB.';
-            renderAll();
-            return;
-          }
+        var achievementOnly = fid === 'pp2AchFile';
+        var allowedExt = achievementOnly ? ['pdf'] : ['jpg', 'jpeg', 'png', 'pdf'];
+        if (allowedExt.indexOf(ext) === -1) {
+          state.formError = achievementOnly
+            ? 'Format dokumen pencapaian harus PDF.'
+            : 'Dokumen harus berformat JPG, JPEG, PNG, atau PDF.';
+          renderAll();
+          return;
         }
-        if (fid === 'pp2AchFile') {
-          if (ext !== 'pdf') {
-            state.formError = 'Format dokumen pencapaian harus PDF.';
-            renderAll();
-            return;
-          }
-          if (file.size > max5MB) {
-            state.formError = 'Ukuran dokumen pencapaian maksimal 5 MB.';
-            renderAll();
-            return;
-          }
+        if (file.size > max5MB) {
+          state.formError = 'Ukuran dokumen maksimal 5 MB.';
+          renderAll();
+          return;
         }
 
+        state.pendingFiles = state.pendingFiles || {};
+        state.pendingFiles[state.activeTarget] = file;
         d.documentName = file.name;
         d.documentSize = file.size;
         state.formError = '';
-        logAction('Simulasi unggah lokal: ' + file.name + ' (' + Math.round(file.size / 1024) + ' KB)');
+        logAction((liveMode ? 'Dokumen siap diunggah: ' : 'Simulasi unggah lokal: ') + file.name + ' (' + Math.round(file.size / 1024) + ' KB)');
         renderAll();
       });
     });
@@ -3085,6 +3216,15 @@ declare(strict_types=1);
     var previewDocBtn = document.getElementById('pp2PreviewDocBtn');
     if (previewDocBtn) {
       previewDocBtn.addEventListener('click', function () {
+        var pending = state.pendingFiles && state.pendingFiles[state.activeTarget];
+        if (liveMode && pending) {
+          window.open(URL.createObjectURL(pending), '_blank', 'noopener');
+          return;
+        }
+        if (liveMode && d.documentPath) {
+          window.open(d.documentPath, '_blank', 'noopener');
+          return;
+        }
         alert('Preview lampiran lokal:\n' + (d.documentName || 'Berkas terlampir') + '\n\n(Pada tahap preview, file disimulasikan secara lokal di browser dan tidak diunggah ke server.)');
       });
     }
@@ -3093,6 +3233,7 @@ declare(strict_types=1);
       removeDocBtn.addEventListener('click', function () {
         d.documentName = '';
         d.documentSize = 0;
+        if (state.pendingFiles) delete state.pendingFiles[state.activeTarget];
         renderAll();
       });
     }
@@ -3278,8 +3419,44 @@ declare(strict_types=1);
     }
   };
 
+  function bootLive() {
+    fetch('get_nudge.php?scope=v2&trigger=auto', { credentials: 'same-origin', cache: 'no-store' })
+      .then(function (res) { return res.json(); })
+      .then(function (data) {
+        if (!data || data.status === 'unauthenticated') {
+          state.isOpen = false;
+          state.showFab = false;
+          renderAll();
+          return;
+        }
+        applyLivePayload(data);
+        if (data.status === 'completed_today' || state.quotaReached) {
+          state.isOpen = false;
+          state.showFab = false;
+        } else if (data.storage_ready && data.schedule && data.schedule.should_auto_show && data.data) {
+          state.isOpen = true;
+        } else {
+          state.isOpen = false;
+        }
+        logAction(data.status === 'storage_pending'
+          ? 'Pop-up V2 menunggu penerapan penyimpanan profil'
+          : 'Pop-up V2 memakai data profil yang sama dengan halaman Profil');
+        renderAll();
+      })
+      .catch(function () {
+        state.isOpen = false;
+        state.showFab = false;
+        renderAll();
+      });
+  }
+
   // Inisialisasi awal
-  logAction('Preview V2 siap (Pengalaman Kerja - question_new, 7/8 terisi)');
-  renderAll();
+  if (liveMode) {
+    state.isOpen = false;
+    bootLive();
+  } else {
+    logAction('Preview V2 siap (Pengalaman Kerja - question_new, 7/8 terisi)');
+    renderAll();
+  }
 })();
 </script>

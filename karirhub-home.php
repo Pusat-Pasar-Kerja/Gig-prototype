@@ -897,7 +897,7 @@ $testimonials = [
     })();
   </script>
   <?php if ($isLoggedIn): ?>
-    <?php require __DIR__ . '/includes/nudge-widget.php'; ?>
+    <?php $pp2LiveMode = true; require __DIR__ . '/includes/nudge-widget-v2.php'; ?>
   <?php endif; ?>
 </body>
 </html>

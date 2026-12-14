@@ -317,9 +317,9 @@ function gig_profiling_resolve_user_id(?PDO $pdo = null): int
 
         $ins = $pdo->prepare("
             INSERT INTO `users`
-                (`name`, `email`, `phone`, `domicile`, `bio`, `work_experience`, `skills_text`, `english_level`)
+                (`name`, `email`, `phone`, `domicile`, `bio`, `work_experience`, `skills_text`)
             VALUES
-                (:name, :email, :phone, :domicile, :bio, :exp, :skills, 'Tingkat Menengah')
+                (:name, :email, :phone, :domicile, :bio, :exp, :skills)
         ");
         $ins->execute([
             ':name'     => $workerData['name'] ?? ($sessionName !== '' ? $sessionName : 'Pengguna SIAPKerja'),

@@ -233,15 +233,6 @@ foreach ($normalizedSkills as $skItem) {
         $skills[] = $sName;
     }
 }
-if ($isTessa) {
-    foreach (['UI/UX Design', 'Figma Design', 'Design System', 'UI/UX Prototyping', 'Wireframing', 'Usability Testing', 'HTML/CSS', 'Design Tokens', 'Interaction Design', 'User Research'] as $extraSkill) {
-        if (!in_array($extraSkill, $skills, true)) {
-            $skills[] = $extraSkill;
-        }
-    }
-} elseif (empty($skills)) {
-    $skills = ['Komunikasi Profesional', 'Manajemen Proyek', 'Microsoft Office', 'Kolaborasi Tim', 'Problem Solving'];
-}
 
 // --- Pelatihan, Pendidikan, Sertifikasi, Pencapaian, Bahasa per profil user ---
 $presetDetails = [
@@ -250,7 +241,8 @@ $presetDetails = [
             [
                 'title'             => 'Advanced Design System & UI/UX Accessibility',
                 'verified'          => true,
-                'category'          => 'DESAIN ANTARMUKA & PENGALAMAN PENGGUNA (UI/UX)',
+                'category'          => 'Teknologi Informasi dan Komunikasi',
+                'sub_kejuruan'      => 'Desain Antarmuka (UI/UX)',
                 'provider'          => 'Balai Besar Pelatihan Vokasi dan Produktivitas (BBPVP) Kemnaker RI',
                 'period'            => 'Mei 2024 - Juni 2024',
                 'description'       => 'Pelatihan intensif perancangan sistem desain berskala enterprise, pembuatan komponen interaktif berbasis Figma variables, serta audit aksesibilitas standar WCAG 2.1 untuk platform layanan publik.',
@@ -259,7 +251,7 @@ $presetDetails = [
             [
                 'title'             => 'UX Research & Usability Testing Bootcamp',
                 'verified'          => true,
-                'category'          => 'TEKNOLOGI INFORMASI DAN KOMUNIKASI',
+                'category'          => 'Teknologi Informasi dan Komunikasi',
                 'provider'          => 'Digital Talent Scholarship (DTS) Kominfo & Kemnaker',
                 'period'            => 'Agustus 2023 - September 2023',
                 'description'       => 'Program pelatihan metodologi riset pengguna, penyusunan user persona, pemetaan customer journey, dan evaluasi ketergunaan prototipe bersama partisipan nyata.',
@@ -270,40 +262,16 @@ $presetDetails = [
             [
                 'school'            => 'Universitas Indonesia',
                 'verified'          => true,
-                'degree'            => 'S1 - Ilmu Komputer / Sistem Informasi',
+                'degree'            => 'S1',
+                'major'             => 'Ilmu Komputer / Sistem Informasi',
                 'gpa'               => '3.78',
                 'period'            => '2018 - 2022',
                 'location'          => 'Pondok Cina, Beji, KOTA DEPOK, JAWA BARAT',
                 'certificate_label' => 'Ijasah Pendidikan',
             ],
         ],
-        'certifications' => [
-            [
-                'title'             => 'BNSP Certified UI/UX Designer',
-                'verified'          => true,
-                'issuer'            => 'Badan Nasional Sertifikasi Profesi (BNSP)',
-                'period'            => 'Berlaku: Jan 2025 - Jan 2028',
-                'credential_id'     => 'No. Reg: TIK.UIUX.02948.2025',
-                'certificate_label' => 'Sertifikat Kompetensi BNSP',
-            ],
-            [
-                'title'             => 'Google UX Design Professional Certificate',
-                'verified'          => true,
-                'issuer'            => 'Google Career Certificates',
-                'period'            => 'Diterbitkan: Oktober 2024',
-                'credential_id'     => 'ID Kredensial: GUX-2024-883920',
-                'certificate_label' => 'Sertifikat Google UX',
-            ],
-        ],
-        'achievements' => [
-            [
-                'title'       => 'Desainer Terbaik Proyek Transformasi Digital KarirHub',
-                'verified'    => true,
-                'issuer'      => 'Pusat Pasar Kerja — Kementerian Ketenagakerjaan RI',
-                'year'        => '2026',
-                'description' => 'Penghargaan atas kontribusi perancangan ulang antarmuka dan Design System v2 pada ekosistem layanan pencari kerja dan pemberi kerja KarirHub.',
-            ],
-        ],
+        'certifications' => [],
+        'achievements' => [],
         'languages' => [
             ['name' => 'Bahasa Indonesia', 'level' => 'Tingkat Fasih atau Bahasa Ahli'],
             ['name' => 'English (Bahasa Inggris)', 'level' => 'Tingkat Menengah - Mahir (Professional Working Proficiency)'],
@@ -314,7 +282,7 @@ $presetDetails = [
             [
                 'title'             => 'Cloud Native Backend & RESTful API Architecture',
                 'verified'          => true,
-                'category'          => 'TEKNOLOGI INFORMASI DAN KOMUNIKASI',
+                'category'          => 'Teknologi Informasi dan Komunikasi',
                 'provider'          => 'AWS Skill Builder & Kemnaker RI',
                 'period'            => 'Maret 2024 - April 2024',
                 'description'       => 'Pelatihan arsitektur backend berkinerja tinggi, pengamanan endpoint API, integrasi webhook pembayaran, serta pengujian beban (load testing).',
@@ -325,7 +293,8 @@ $presetDetails = [
             [
                 'school'            => 'Institut Teknologi Bandung',
                 'verified'          => true,
-                'degree'            => 'S1 - Teknik Informatika',
+                'degree'            => 'S1',
+                'major'             => 'Teknik Informatika',
                 'gpa'               => '3.68',
                 'period'            => '2017 - 2021',
                 'location'          => 'Coblong, KOTA BANDUNG, JAWA BARAT',
@@ -353,7 +322,8 @@ $presetDetails = [
             [
                 'title'             => 'Digital Marketing & Copywriting Konversi Tinggi',
                 'verified'          => true,
-                'category'          => 'PEMASARAN DIGITAL DAN KOMUNIKASI',
+                'category'          => 'Bisnis dan Manajemen',
+                'sub_kejuruan'      => 'Pemasaran Digital',
                 'provider'          => 'BBPVP Bekasi — Kemnaker RI',
                 'period'            => 'Februari 2024 - Maret 2024',
                 'description'       => 'Pelatihan penyusunan strategi konten media sosial, penulisan copywriting persuasif, serta optimasi kampanye digital lintas kanal.',
@@ -364,7 +334,8 @@ $presetDetails = [
             [
                 'school'            => 'Universitas Airlangga',
                 'verified'          => true,
-                'degree'            => 'S1 - Ilmu Komunikasi',
+                'degree'            => 'S1',
+                'major'             => 'Ilmu Komunikasi',
                 'gpa'               => '3.72',
                 'period'            => '2018 - 2022',
                 'location'          => 'Gubeng, KOTA SURABAYA, JAWA TIMUR',
@@ -391,34 +362,11 @@ $presetDetails = [
 
 $detailKey = $isTessa ? 'tessa' : strtolower($workerKey);
 $activeDetails = $presetDetails[$detailKey] ?? [
-    'trainings' => [
-        [
-            'title'             => 'Pelatihan Berbasis Kompetensi: ' . $profile['bidang'],
-            'verified'          => true,
-            'category'          => 'PENGEMBANGAN KOMPETENSI KERJA (SIAPKERJA)',
-            'provider'          => 'Balai Pelatihan Vokasi dan Produktivitas (BPVP) Kemnaker RI',
-            'period'            => 'Mei 2024 - Juni 2024',
-            'description'       => 'Program peningkatan kompetensi teknis dan kesiapan kerja profesional terintegrasi pada ekosistem SIAPkerja Kementerian Ketenagakerjaan RI.',
-            'certificate_label' => 'Sertifikat Pelatihan',
-        ],
-    ],
-    'educations' => [
-        [
-            'school'            => 'Politeknik Negeri Jakarta',
-            'verified'          => true,
-            'degree'            => 'D4 / S1 Terapan',
-            'gpa'               => '3.65',
-            'period'            => '2018 - 2022',
-            'location'          => $resolvedLocation,
-            'certificate_label' => 'Ijasah Pendidikan',
-        ],
-    ],
+    'trainings' => [],
+    'educations' => [],
     'certifications' => [],
-    'achievements'   => [],
-    'languages'      => [
-        ['name' => 'Bahasa Indonesia', 'level' => 'Tingkat Fasih atau Bahasa Ahli'],
-        ['name' => 'English (Bahasa Inggris)', 'level' => 'Tingkat Menengah'],
-    ],
+    'achievements' => [],
+    'languages' => [],
 ];
 
 $trainings      = $activeDetails['trainings'];
@@ -429,7 +377,7 @@ $languages      = $activeDetails['languages'];
 
 $profile['birth_place_date'] = 'Jakarta, 14 Mei 1998';
 $profile['gender']           = $isTessa ? 'Perempuan' : 'Laki-laki';
-$profile['marital_status']   = 'Belum Kawin';
+$profile['marital_status']   = '';
 $profile['address_ktp']      = 'Senayan, Kebayoran Baru, KOTA ADM. JAKARTA SELATAN, DKI JAKARTA - 12190';
 $profile['linkedin_url']     = '';
 $profile['expected_salary']  = '';
@@ -505,7 +453,7 @@ if ($ppPdo !== null) {
                 $trainings = [[
                     'title'             => $trTitle,
                     'verified'          => true,
-                    'category'          => 'PENGEMBANGAN KOMPETENSI KERJA (SIAPKERJA)',
+                    'category'          => '',
                     'provider'          => $trProvider,
                     'period'            => '2025',
                     'description'       => 'Program pelatihan peningkatan kompetensi teknis terverifikasi SIAPKerja.',
@@ -533,7 +481,7 @@ if ($ppPdo !== null) {
                 }
             } else {
                 $eduSchool = $dbEdu;
-                $eduDegree = $educations[0]['degree'] ?? 'Sarjana / Diploma';
+                $eduDegree = $educations[0]['degree'] ?? '';
             }
 
             if (!empty($educations)) {
@@ -597,9 +545,7 @@ if ($ppPdo !== null) {
         }
 
         // 8. Bahasa (`english_level` & `mandarin_level`)
-        $languages = [
-            ['name' => 'Bahasa Indonesia', 'level' => 'Tingkat Fasih atau Bahasa Ahli'],
-        ];
+        $languages = [];
         $dbEng = trim((string)($ppUserRow['english_level'] ?? ''));
         if ($dbEng !== '') {
             $languages[] = [
@@ -618,18 +564,18 @@ if ($ppPdo !== null) {
 }
 
 require_once __DIR__ . '/includes/profile-v2.php';
-if (!isset($ppUserId)) {
-    $ppUserId = 0;
-}
+require_once __DIR__ . '/includes/profile-v2-nudge.php';
 if (!isset($ppUserRow) || !is_array($ppUserRow)) {
     $ppUserRow = null;
 }
+$ppV2UserId = $ppPdo instanceof PDO ? gig_profile_v2_session_user_id($ppPdo) : 0;
+$ppV2Legacy = ($ppV2UserId > 0 && is_array($ppUserRow) && (int)($ppUserRow['id'] ?? 0) === $ppV2UserId) ? $ppUserRow : null;
 if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && isset($_POST['profile_v2_action'])) {
-    $pv2Result = gig_profile_v2_handle_post($ppPdo, (int)$ppUserId, $_POST, $_FILES);
+    $pv2Result = gig_profile_v2_handle_post($ppPdo, $ppV2UserId, $_POST, $_FILES);
     header('Location: profil.php?pv2_msg=' . rawurlencode($pv2Result));
     exit;
 }
-$profileV2 = gig_profile_v2_load($ppPdo, (int)$ppUserId, $ppUserRow);
+$profileV2 = gig_profile_v2_align_display(gig_profile_v2_load($ppPdo, $ppV2UserId, $ppV2Legacy));
 $profile['marital_status'] = (string)($profileV2['marital_status'] ?? '');
 $pv2Msg = trim((string)($_GET['pv2_msg'] ?? ''));
 $editProfilHref = ($resolvedRole === 'employer')
@@ -1573,6 +1519,9 @@ $gigProfileHref = ($resolvedRole === 'employer')
             <div class="biodata-sheet-item" data-profile-field="marital_status">
               <div class="biodata-sheet-label">Status</div>
               <div class="biodata-sheet-value"><?php echo htmlspecialchars($profile['marital_status'] !== '' ? $profile['marital_status'] : 'Belum diisi', ENT_QUOTES, 'UTF-8'); ?><button type="button" class="btn-edit-item pv2-inline-edit" id="pv2MaritalEdit" data-id="<?php echo (int)($profileV2['marital_id'] ?? 0); ?>" data-value="<?php echo htmlspecialchars((string)$profile['marital_status'], ENT_QUOTES, 'UTF-8'); ?>" aria-label="Ubah status perkawinan">Ubah</button></div>
+              <?php if (!empty($profileV2['pending_legacy']['marital_status'])): ?>
+                <p class="pv2-legacy-note">Nilai ini belum termasuk pilihan formulir V2, jadi status perkawinan belum dihitung lengkap.</p>
+              <?php endif; ?>
             </div>
 
             <div class="biodata-sheet-item" data-profile-field="phone">
@@ -1681,6 +1630,6 @@ $gigProfileHref = ($resolvedRole === 'employer')
 
     window.initProfileInteractions();
   </script>
-  <?php require __DIR__ . '/includes/nudge-widget.php'; ?>
+  <?php $pp2LiveMode = true; require __DIR__ . '/includes/nudge-widget-v2.php'; ?>
 </body>
 </html>

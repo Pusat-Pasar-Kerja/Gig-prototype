@@ -152,7 +152,64 @@ function gig_profile_v2_load(?PDO $pdo, int $userId, ?array $legacyUser): array
                 break;
         }
     }
+    return gig_profile_v2_merge_legacy($view, $legacyUser);
+}
+
+function gig_profile_v2_merge_legacy(array $view, ?array $user): array
+{
+    $legacy = gig_profile_v2_legacy_view($user);
+    if ($view['marital_status'] === '' && $legacy['marital_status'] !== '') {
+        $view['marital_status'] = $legacy['marital_status'];
+        if (!empty($legacy['marital_unmapped'])) {
+            $view['marital_unmapped'] = true;
+        }
+    }
+    foreach (['skills', 'languages', 'educations', 'trainings', 'certifications', 'achievements', 'experiences'] as $key) {
+        if (empty($view[$key]) && !empty($legacy[$key])) {
+            $view[$key] = $legacy[$key];
+        }
+    }
     return $view;
+}
+
+function gig_profile_v2_align_language_level(string $raw): array
+{
+    $raw = trim($raw);
+    if ($raw === '') {
+        return ['level' => '', 'adjusted' => false, 'unmapped' => false];
+    }
+    if (in_array($raw, gig_profile_v2_language_levels(), true)) {
+        return ['level' => $raw, 'adjusted' => false, 'unmapped' => false];
+    }
+    $knownChoices = [
+        'Tingkat Pemula (HSK 1-2)' => 'Tingkat Pemula',
+        'Tingkat Menengah (HSK 3-4)' => 'Tingkat Menengah',
+        'Tingkat Fasih (HSK 5-6)' => 'Tingkat Fasih atau Bahasa Ahli',
+    ];
+    if (isset($knownChoices[$raw])) {
+        return ['level' => $knownChoices[$raw], 'adjusted' => true, 'unmapped' => false];
+    }
+    return ['level' => $raw, 'adjusted' => false, 'unmapped' => true];
+}
+
+function gig_profile_v2_align_education_level(string $raw): ?string
+{
+    $raw = trim($raw);
+    if ($raw === '') {
+        return null;
+    }
+    if (in_array($raw, gig_profile_v2_education_levels(), true)) {
+        return $raw;
+    }
+    if ($raw === 'D4 / S1 Terapan') {
+        return 'D4';
+    }
+    foreach (gig_profile_v2_education_levels() as $level) {
+        if (str_starts_with($raw, $level . ' ') || str_starts_with($raw, $level . '-')) {
+            return $level;
+        }
+    }
+    return null;
 }
 
 function gig_profile_v2_legacy_view(?array $user): array
@@ -161,31 +218,80 @@ function gig_profile_v2_legacy_view(?array $user): array
     if ($user === null) {
         return $view;
     }
-    $view['marital_status'] = trim((string)($user['marital_status'] ?? ''));
+    $marital = trim((string)($user['marital_status'] ?? ''));
+    $view['marital_status'] = $marital;
+    if ($marital !== '' && !in_array($marital, gig_profile_v2_marital_options(), true)) {
+        $view['marital_unmapped'] = true;
+    }
 
     $skills = array_values(array_filter(array_map('trim', explode(',', (string)($user['skills_text'] ?? ''))), static fn($s) => $s !== ''));
     foreach ($skills as $i => $name) {
         $view['skills'][] = ['id' => 0, 'target_key' => 'skills', 'skill_name' => $name, 'legacy_key' => 'skill-' . $i];
     }
 
-    $eng = trim((string)($user['english_level'] ?? ''));
-    if ($eng !== '') {
-        $view['languages'][] = ['id' => 0, 'target_key' => 'language', 'language_name' => 'English (Bahasa Inggris)', 'language_level' => $eng, 'legacy_key' => 'en'];
+    $eng = gig_profile_v2_align_language_level((string)($user['english_level'] ?? ''));
+    if ($eng['level'] !== '') {
+        $view['languages'][] = [
+            'id' => 0,
+            'target_key' => 'language',
+            'language_name' => 'English (Bahasa Inggris)',
+            'language_level' => $eng['level'],
+            'level_adjusted' => $eng['adjusted'],
+            'level_unmapped' => $eng['unmapped'],
+            'legacy_key' => 'en',
+        ];
     }
-    $man = trim((string)($user['mandarin_level'] ?? ''));
-    if ($man !== '') {
-        $view['languages'][] = ['id' => 0, 'target_key' => 'language', 'language_name' => 'Mandarin (Bahasa Mandarin)', 'language_level' => $man, 'legacy_key' => 'zh'];
+    $man = gig_profile_v2_align_language_level((string)($user['mandarin_level'] ?? ''));
+    if ($man['level'] !== '') {
+        $view['languages'][] = [
+            'id' => 0,
+            'target_key' => 'language',
+            'language_name' => 'Mandarin (Bahasa Mandarin)',
+            'language_level' => $man['level'],
+            'level_adjusted' => $man['adjusted'],
+            'level_unmapped' => $man['unmapped'],
+            'legacy_key' => 'zh',
+        ];
     }
 
     $edu = trim((string)($user['highest_education'] ?? ''));
-    if ($edu !== '') {
-        $parts = array_map('trim', explode('-', $edu));
+    if ($edu === 'D4 / S1 Terapan') {
         $view['educations'][] = [
             'id' => 0,
             'target_key' => 'education',
-            'edu_level' => $parts[0] ?? '',
-            'major_name' => $parts[1] ?? '',
-            'school_name' => $parts[2] ?? ($parts[1] ?? $edu),
+            'edu_level' => 'D4',
+            'major_name' => '',
+            'school_name' => '',
+            'level_adjusted' => true,
+            'legacy_key' => 'edu',
+        ];
+    } elseif ($edu !== '') {
+        $parts = array_map('trim', explode('-', $edu));
+        $level = gig_profile_v2_align_education_level($parts[0] ?? '');
+        if ($level === null) {
+            $level = gig_profile_v2_align_education_level($edu);
+        }
+        $major = '';
+        $school = $edu;
+        if ($level !== null) {
+            $rest = trim((string)preg_replace('/^' . preg_quote($level, '/') . '\s*-\s*/', '', $edu));
+            $chunks = array_values(array_filter(array_map('trim', explode('-', $rest)), static fn($part) => $part !== ''));
+            if (count($chunks) >= 2) {
+                $school = (string)array_pop($chunks);
+                $major = implode(' - ', $chunks);
+            } elseif (count($chunks) === 1) {
+                $school = $chunks[0];
+            } else {
+                $school = '';
+            }
+        }
+        $view['educations'][] = [
+            'id' => 0,
+            'target_key' => 'education',
+            'edu_level' => $level ?? '',
+            'major_name' => $major,
+            'school_name' => $school,
+            'level_unmapped' => $level === null,
             'legacy_key' => 'edu',
         ];
     }

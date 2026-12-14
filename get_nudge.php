@@ -35,6 +35,10 @@ try {
     }
 
     gig_profiling_ensure_schema($pdo);
+    if (strtolower(trim((string)($_GET['scope'] ?? ''))) === 'v2') {
+        require_once __DIR__ . '/includes/profile-v2-nudge.php';
+        gig_profile_v2_nudge_get($pdo);
+    }
     $allowedColumnsMap = gig_profiling_allowed_columns();
     $allowedColumns    = array_keys($allowedColumnsMap);
 
@@ -42,9 +46,6 @@ try {
     // 1. AMBIL ID USER YANG SEDANG LOGIN ($_SESSION['user_id'])
     // =========================================================================
     $userId = gig_profiling_resolve_user_id($pdo);
-    if (!empty($_GET['user_id']) && ctype_digit((string)$_GET['user_id'])) {
-        $userId = (int)$_GET['user_id'];
-    }
 
     // =========================================================================
     // 2. CEK KE TABEL `users` (DATA PROFIL USER SAAT INI)
