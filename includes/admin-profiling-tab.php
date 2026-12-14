@@ -21,8 +21,7 @@ if (!in_array($ppView, ['list', 'detail'], true)) {
 $ppPerPage = 20;
 $totalColumns = count($allowedProfilingColumns);
 
-$ppSettings  = gig_profiling_get_settings($pdo);
-$ppFreqModes = gig_profiling_frequency_modes();
+$ppSettings = gig_profiling_get_settings($pdo);
 
 // Helper lokal untuk membangun URL tab Progressive Profiling
 $ppUrl = static function (array $params = []): string {
@@ -260,6 +259,48 @@ $ppFormatColumnLabel = static function (string $colKey, string $rawLabel): strin
     font-weight: 700;
     color: #64748b;
     margin-bottom: 2px;
+  }
+  .pp-setting-value {
+    display: block;
+    font-size: 0.98rem;
+    font-weight: 800;
+    color: #0f172a;
+    line-height: 1.25;
+    letter-spacing: -0.01em;
+  }
+  .pp-settings-layout {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px 28px;
+    flex-wrap: wrap;
+  }
+  .pp-settings-metrics {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    flex: 1 1 440px;
+    min-width: 0;
+  }
+  .pp-settings-metrics .pp-setting-box {
+    flex: 1 1 210px;
+    min-width: 0;
+    padding: 12px 14px;
+  }
+  .pp-settings-actions {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+    flex: 0 0 auto;
+    width: min(100%, 280px);
+    margin-left: auto;
+  }
+  .pp-settings-actions .pp-checks-stack {
+    padding: 2px 0;
+  }
+  .pp-settings-actions .pp-btn-primary {
+    width: 100%;
   }
   .pp-setting-select,
   .pp-setting-input {
@@ -744,6 +785,15 @@ $ppFormatColumnLabel = static function (string $colKey, string $rawLabel): strin
       text-align: left;
     }
   }
+  @media (max-width: 860px) {
+    .pp-settings-layout {
+      align-items: stretch;
+    }
+    .pp-settings-actions {
+      margin-left: 0;
+      width: 100%;
+    }
+  }
   @media (max-width: 680px) {
     .pp-form-row {
       grid-template-columns: 1fr;
@@ -886,63 +936,45 @@ $ppFormatColumnLabel = static function (string $colKey, string $rawLabel): strin
       <input type="hidden" name="q_cat" value="<?php echo htmlspecialchars($qCatFilter, ENT_QUOTES, 'UTF-8'); ?>" />
       <input type="hidden" name="q_status" value="<?php echo htmlspecialchars($qStatusFilter, ENT_QUOTES, 'UTF-8'); ?>" />
       <input type="hidden" name="q_page" value="<?php echo (int)$qPage; ?>" />
+      <input type="hidden" name="frequency_mode" value="<?php echo htmlspecialchars((string)$ppSettings['frequency_mode'], ENT_QUOTES, 'UTF-8'); ?>" />
+      <input type="hidden" name="interval_hours" value="<?php echo (int)$ppSettings['interval_hours']; ?>" />
+      <input type="hidden" name="max_questions_per_show" value="<?php echo (int)$ppSettings['max_questions_per_show']; ?>" />
 
-      <div class="pp-settings-grid">
-        <div class="pp-setting-box">
-          <span class="pp-setting-box-icon" aria-hidden="true">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
-          </span>
-          <div class="pp-setting-box-body">
-            <label class="pp-setting-box-label" for="pp_frequency_mode">Frekuensi Kemunculan</label>
-            <select name="frequency_mode" id="pp_frequency_mode" class="pp-setting-select" onchange="document.getElementById('ppIntervalHoursWrap').style.display = this.value === 'custom_interval' ? 'flex' : 'none';">
-              <?php foreach ($ppFreqModes as $mKey => $mLabel): ?>
-                <option value="<?php echo htmlspecialchars($mKey, ENT_QUOTES, 'UTF-8'); ?>" <?php echo $ppSettings['frequency_mode'] === $mKey ? 'selected' : ''; ?>>
-                  <?php echo htmlspecialchars($mLabel, ENT_QUOTES, 'UTF-8'); ?>
-                </option>
-              <?php endforeach; ?>
-            </select>
+      <div class="pp-settings-layout">
+        <div class="pp-settings-metrics">
+          <div class="pp-setting-box">
+            <span class="pp-setting-box-icon" aria-hidden="true">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+            </span>
+            <div class="pp-setting-box-body">
+              <span class="pp-setting-box-label">Frekuensi Kemunculan</span>
+              <span class="pp-setting-value">1 Kali Sehari</span>
+            </div>
+          </div>
+
+          <div class="pp-setting-box">
+            <span class="pp-setting-box-icon" aria-hidden="true">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+            </span>
+            <div class="pp-setting-box-body">
+              <span class="pp-setting-box-label">Jumlah Pertanyaan</span>
+              <span class="pp-setting-value">1 Pertanyaan</span>
+            </div>
           </div>
         </div>
 
-        <div class="pp-setting-box" id="ppIntervalHoursWrap" style="display:<?php echo $ppSettings['frequency_mode'] === 'custom_interval' ? 'flex' : 'none'; ?>;">
-          <span class="pp-setting-box-icon" aria-hidden="true">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
-          </span>
-          <div class="pp-setting-box-body">
-            <label class="pp-setting-box-label" for="pp_interval_hours">Jeda Antar Kemunculan (Jam)</label>
-            <input type="number" name="interval_hours" id="pp_interval_hours" min="1" max="720" class="pp-setting-input" value="<?php echo (int)$ppSettings['interval_hours']; ?>" />
+        <div class="pp-settings-actions">
+          <div class="pp-checks-stack">
+            <label class="pp-check-item">
+              <input type="checkbox" name="is_enabled" value="1" <?php echo !empty($ppSettings['is_enabled']) ? 'checked' : ''; ?> />
+              <span>Aktifkan Pop-up Otomatis</span>
+            </label>
+            <label class="pp-check-item">
+              <input type="checkbox" name="show_fab_button" value="1" <?php echo !empty($ppSettings['show_fab_button']) ? 'checked' : ''; ?> />
+              <span>Tampilkan Tombol Floating "Lengkapi Profil"</span>
+            </label>
           </div>
-        </div>
-
-        <div class="pp-setting-box">
-          <span class="pp-setting-box-icon" aria-hidden="true">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
-          </span>
-          <div class="pp-setting-box-body">
-            <label class="pp-setting-box-label" for="pp_max_questions">Jumlah Pertanyaan</label>
-            <select name="max_questions_per_show" id="pp_max_questions" class="pp-setting-select">
-              <?php foreach ([1 => '1 Pertanyaan / Hari (Rekomendasi)', 2 => '2 Pertanyaan per Kemunculan', 3 => '3 Pertanyaan per Kemunculan', 5 => '5 Pertanyaan per Kemunculan'] as $qNum => $qLabel): ?>
-                <option value="<?php echo $qNum; ?>" <?php echo (int)$ppSettings['max_questions_per_show'] === $qNum ? 'selected' : ''; ?>>
-                  <?php echo htmlspecialchars($qLabel, ENT_QUOTES, 'UTF-8'); ?>
-                </option>
-              <?php endforeach; ?>
-            </select>
-          </div>
-        </div>
-
-        <div class="pp-checks-stack">
-          <label class="pp-check-item">
-            <input type="checkbox" name="is_enabled" value="1" <?php echo !empty($ppSettings['is_enabled']) ? 'checked' : ''; ?> />
-            <span>Aktifkan Pop-up Otomatis</span>
-          </label>
-          <label class="pp-check-item">
-            <input type="checkbox" name="show_fab_button" value="1" <?php echo !empty($ppSettings['show_fab_button']) ? 'checked' : ''; ?> />
-            <span>Tampilkan Tombol Floating "Lengkapi Profil"</span>
-          </label>
-        </div>
-
-        <div style="display:flex;justify-content:flex-end;">
-          <button type="submit" class="pp-btn-primary" style="width:100%;">
+          <button type="submit" class="pp-btn-primary">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
             Simpan Pengaturan Kemunculan
           </button>
