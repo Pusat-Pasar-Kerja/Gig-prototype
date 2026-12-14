@@ -617,6 +617,21 @@ if ($ppPdo !== null) {
     }
 }
 
+require_once __DIR__ . '/includes/profile-v2.php';
+if (!isset($ppUserId)) {
+    $ppUserId = 0;
+}
+if (!isset($ppUserRow) || !is_array($ppUserRow)) {
+    $ppUserRow = null;
+}
+if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && isset($_POST['profile_v2_action'])) {
+    $pv2Result = gig_profile_v2_handle_post($ppPdo, (int)$ppUserId, $_POST, $_FILES);
+    header('Location: profil.php?pv2_msg=' . rawurlencode($pv2Result));
+    exit;
+}
+$profileV2 = gig_profile_v2_load($ppPdo, (int)$ppUserId, $ppUserRow);
+$profile['marital_status'] = (string)($profileV2['marital_status'] ?? '');
+$pv2Msg = trim((string)($_GET['pv2_msg'] ?? ''));
 $editProfilHref = ($resolvedRole === 'employer')
     ? 'employer-profile.php'
     : ($isTessa || $workerData !== null ? 'worker-edit-profile.php' : 'worker-register.php');
@@ -1557,7 +1572,7 @@ $gigProfileHref = ($resolvedRole === 'employer')
 
             <div class="biodata-sheet-item" data-profile-field="marital_status">
               <div class="biodata-sheet-label">Status</div>
-              <div class="biodata-sheet-value"><?php echo htmlspecialchars($profile['marital_status'] !== '' ? $profile['marital_status'] : 'Belum diisi', ENT_QUOTES, 'UTF-8'); ?></div>
+              <div class="biodata-sheet-value"><?php echo htmlspecialchars($profile['marital_status'] !== '' ? $profile['marital_status'] : 'Belum diisi', ENT_QUOTES, 'UTF-8'); ?><button type="button" class="btn-edit-item pv2-inline-edit" id="pv2MaritalEdit" data-id="<?php echo (int)($profileV2['marital_id'] ?? 0); ?>" data-value="<?php echo htmlspecialchars((string)$profile['marital_status'], ENT_QUOTES, 'UTF-8'); ?>" aria-label="Ubah status perkawinan">Ubah</button></div>
             </div>
 
             <div class="biodata-sheet-item" data-profile-field="phone">
@@ -1595,321 +1610,7 @@ $gigProfileHref = ($resolvedRole === 'employer')
 
     <div class="section-spacer"></div>
 
-    <!-- Pengalaman Kerja Card -->
-    <section class="<?php echo empty($experiences) ? 'certification-card' : 'experience-card'; ?>" data-profile-field="work_experience">
-      <div class="experience-header">
-        <h3 class="experience-title">Pengalaman Kerja</h3>
-        <button type="button" class="btn-add-exp" aria-label="Tambah Pengalaman Kerja" onclick="window.location.href='<?php echo htmlspecialchars($editProfilHref, ENT_QUOTES, 'UTF-8'); ?>'">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-            <line x1="12" y1="5" x2="12" y2="19"></line>
-            <line x1="5" y1="12" x2="19" y2="12"></line>
-          </svg>
-        </button>
-      </div>
-
-      <?php if (empty($experiences)): ?>
-        <div class="empty-state">
-          <img src="assets/profile-empty-sertifikasi.png" alt="Tidak ada pengalaman kerja" class="empty-state-img" />
-          <h4 class="empty-state-title">Tidak ada pengalaman kerja</h4>
-          <p class="empty-state-sub">Silahkan lengkapi data pengalaman kerja kamu melalui pop-up Progressive Profiling.</p>
-        </div>
-      <?php else: ?>
-        <ul class="experience-list">
-          <?php foreach ($experiences as $exp): ?>
-            <li class="experience-item">
-              <div class="exp-icon-box" aria-hidden="true">
-                <img src="assets/profile-briefcase-icon.png" alt="" />
-              </div>
-              <div class="exp-content">
-                <div class="exp-role-row">
-                  <span class="exp-role"><?php echo htmlspecialchars($exp['title'], ENT_QUOTES, 'UTF-8'); ?></span>
-                  <?php if (!empty($exp['verified'])): ?>
-                    <span class="verified-badge" title="Terverifikasi">
-                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">
-                        <polyline points="20 6 9 17 4 12"></polyline>
-                      </svg>
-                    </span>
-                  <?php endif; ?>
-                </div>
-                <div class="exp-company"><?php echo htmlspecialchars($exp['company'], ENT_QUOTES, 'UTF-8'); ?></div>
-                <div class="exp-period"><?php echo htmlspecialchars($exp['period'], ENT_QUOTES, 'UTF-8'); ?></div>
-                <div class="exp-location"><?php echo htmlspecialchars($exp['location'], ENT_QUOTES, 'UTF-8'); ?></div>
-                <?php if (!empty($exp['summary'])): ?>
-                  <div class="exp-summary"><?php echo htmlspecialchars($exp['summary'], ENT_QUOTES, 'UTF-8'); ?></div>
-                <?php endif; ?>
-              </div>
-            </li>
-          <?php endforeach; ?>
-        </ul>
-      <?php endif; ?>
-    </section>
-
-    <div class="section-spacer"></div>
-
-    <!-- Pelatihan Card -->
-    <section class="<?php echo empty($trainings) ? 'certification-card' : 'section-card'; ?>" data-profile-field="training_name">
-      <div class="experience-header">
-        <h3 class="experience-title">Pelatihan</h3>
-        <button type="button" class="btn-add-exp" aria-label="Tambah Pelatihan">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-            <line x1="12" y1="5" x2="12" y2="19"></line>
-            <line x1="5" y1="12" x2="19" y2="12"></line>
-          </svg>
-        </button>
-      </div>
-
-      <?php if (empty($trainings)): ?>
-        <div class="empty-state">
-          <img src="assets/profile-empty-sertifikasi.png" alt="Tidak ada pelatihan" class="empty-state-img" />
-          <h4 class="empty-state-title">Tidak ada data pelatihan</h4>
-          <p class="empty-state-sub">Silahkan lengkapi data pelatihan kamu, data pelatihan ini akan menjadi kelengkapan profilmu.</p>
-        </div>
-      <?php else: ?>
-        <ul class="experience-list">
-          <?php foreach ($trainings as $tr): ?>
-            <li class="section-item">
-              <div class="exp-icon-box" aria-hidden="true">
-                <img src="assets/profile-pelatihan-icon.png" alt="" />
-              </div>
-              <div class="exp-content">
-                <div class="exp-role-row">
-                  <span class="exp-role"><?php echo htmlspecialchars($tr['title'], ENT_QUOTES, 'UTF-8'); ?></span>
-                  <?php if (!empty($tr['verified'])): ?>
-                    <span class="verified-badge" title="Terverifikasi">
-                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">
-                        <polyline points="20 6 9 17 4 12"></polyline>
-                      </svg>
-                    </span>
-                  <?php endif; ?>
-                </div>
-                <div class="training-category"><?php echo htmlspecialchars($tr['category'], ENT_QUOTES, 'UTF-8'); ?></div>
-                <div class="training-provider"><?php echo htmlspecialchars($tr['provider'], ENT_QUOTES, 'UTF-8'); ?></div>
-                <div class="training-period"><?php echo htmlspecialchars($tr['period'], ENT_QUOTES, 'UTF-8'); ?></div>
-                <p class="training-desc"><?php echo htmlspecialchars($tr['description'], ENT_QUOTES, 'UTF-8'); ?></p>
-                <a href="#sertifikat-pelatihan" class="attachment-box">
-                  <img src="assets/profile-doc-icon.png" alt="" />
-                  <span><?php echo htmlspecialchars($tr['certificate_label'], ENT_QUOTES, 'UTF-8'); ?></span>
-                </a>
-              </div>
-            </li>
-          <?php endforeach; ?>
-        </ul>
-      <?php endif; ?>
-    </section>
-
-    <div class="section-spacer"></div>
-
-    <!-- Pendidikan Card -->
-    <section class="<?php echo empty($educations) ? 'certification-card' : 'section-card'; ?>" data-profile-field="highest_education">
-      <div class="experience-header">
-        <h3 class="experience-title">Pendidikan</h3>
-        <button type="button" class="btn-add-exp" aria-label="Tambah Pendidikan">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-            <line x1="12" y1="5" x2="12" y2="19"></line>
-            <line x1="5" y1="12" x2="19" y2="12"></line>
-          </svg>
-        </button>
-      </div>
-
-      <?php if (empty($educations)): ?>
-        <div class="empty-state">
-          <img src="assets/profile-empty-sertifikasi.png" alt="Tidak ada pendidikan" class="empty-state-img" />
-          <h4 class="empty-state-title">Tidak ada data pendidikan</h4>
-          <p class="empty-state-sub">Silahkan lengkapi data pendidikan terakhir kamu untuk melengkapi profilmu.</p>
-        </div>
-      <?php else: ?>
-        <ul class="experience-list">
-          <?php foreach ($educations as $edu): ?>
-            <li class="section-item">
-              <div class="exp-icon-box" aria-hidden="true">
-                <img src="assets/profile-pendidikan-icon.png" alt="" />
-              </div>
-              <div class="exp-content">
-                <div class="exp-role-row">
-                  <span class="exp-role"><?php echo htmlspecialchars($edu['school'], ENT_QUOTES, 'UTF-8'); ?></span>
-                  <?php if (!empty($edu['verified'])): ?>
-                    <span class="verified-badge" title="Terverifikasi">
-                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">
-                        <polyline points="20 6 9 17 4 12"></polyline>
-                      </svg>
-                    </span>
-                  <?php endif; ?>
-                </div>
-                <div class="edu-degree">
-                  <span><?php echo htmlspecialchars($edu['degree'], ENT_QUOTES, 'UTF-8'); ?></span>
-                  <span class="edu-bullet">•</span>
-                  <span><?php echo htmlspecialchars($edu['gpa'], ENT_QUOTES, 'UTF-8'); ?></span>
-                </div>
-                <div class="edu-period"><?php echo htmlspecialchars($edu['period'], ENT_QUOTES, 'UTF-8'); ?></div>
-                <div class="edu-location"><?php echo htmlspecialchars($edu['location'], ENT_QUOTES, 'UTF-8'); ?></div>
-                <a href="#ijasah-pendidikan" class="attachment-box">
-                  <img src="assets/profile-doc-icon.png" alt="" />
-                  <span><?php echo htmlspecialchars($edu['certificate_label'], ENT_QUOTES, 'UTF-8'); ?></span>
-                </a>
-              </div>
-            </li>
-          <?php endforeach; ?>
-        </ul>
-      <?php endif; ?>
-    </section>
-
-    <div class="section-spacer"></div>
-
-    <!-- Sertifikasi Card -->
-    <section class="<?php echo empty($certifications) ? 'certification-card' : 'section-card'; ?>" data-profile-field="certification_name">
-      <div class="experience-header">
-        <h3 class="experience-title">Sertifikasi</h3>
-        <button type="button" class="btn-add-exp" aria-label="Tambah Sertifikasi">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-            <line x1="12" y1="5" x2="12" y2="19"></line>
-            <line x1="5" y1="12" x2="19" y2="12"></line>
-          </svg>
-        </button>
-      </div>
-
-      <?php if (empty($certifications)): ?>
-        <div class="empty-state">
-          <img src="assets/profile-empty-sertifikasi.png" alt="Tidak ada sertifikasi" class="empty-state-img" />
-          <h4 class="empty-state-title">Tidak ada sertifikasi</h4>
-          <p class="empty-state-sub">Silahkan lengkapi data sertifikasi kamu, data sertifikasi ini akan menjadi kelengkapan profilmu.</p>
-        </div>
-      <?php else: ?>
-        <ul class="experience-list">
-          <?php foreach ($certifications as $cert): ?>
-            <li class="section-item">
-              <div class="exp-icon-box" aria-hidden="true">
-                <img src="assets/profile-pelatihan-icon.png" alt="" />
-              </div>
-              <div class="exp-content">
-                <div class="exp-role-row">
-                  <span class="exp-role"><?php echo htmlspecialchars($cert['title'], ENT_QUOTES, 'UTF-8'); ?></span>
-                  <?php if (!empty($cert['verified'])): ?>
-                    <span class="verified-badge" title="Terverifikasi">
-                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">
-                        <polyline points="20 6 9 17 4 12"></polyline>
-                      </svg>
-                    </span>
-                  <?php endif; ?>
-                </div>
-                <div class="training-category"><?php echo htmlspecialchars($cert['issuer'], ENT_QUOTES, 'UTF-8'); ?></div>
-                <div class="training-provider"><?php echo htmlspecialchars($cert['credential_id'] ?? '', ENT_QUOTES, 'UTF-8'); ?></div>
-                <div class="training-period"><?php echo htmlspecialchars($cert['period'], ENT_QUOTES, 'UTF-8'); ?></div>
-                <a href="#sertifikat-kompetensi" class="attachment-box">
-                  <img src="assets/profile-doc-icon.png" alt="" />
-                  <span><?php echo htmlspecialchars($cert['certificate_label'] ?? 'Sertifikat Kompetensi', ENT_QUOTES, 'UTF-8'); ?></span>
-                </a>
-              </div>
-            </li>
-          <?php endforeach; ?>
-        </ul>
-      <?php endif; ?>
-    </section>
-
-    <div class="section-spacer"></div>
-
-    <!-- Pencapaian Card -->
-    <section class="<?php echo empty($achievements) ? 'certification-card' : 'section-card'; ?>" data-profile-field="achievement_name">
-      <div class="experience-header">
-        <h3 class="experience-title">Pencapaian</h3>
-        <button type="button" class="btn-add-exp" aria-label="Tambah Pencapaian">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-            <line x1="12" y1="5" x2="12" y2="19"></line>
-            <line x1="5" y1="12" x2="19" y2="12"></line>
-          </svg>
-        </button>
-      </div>
-
-      <?php if (empty($achievements)): ?>
-        <div class="empty-state">
-          <img src="assets/profile-empty-sertifikasi.png" alt="Tidak ada data pencapaian" class="empty-state-img" />
-          <h4 class="empty-state-title">Tidak ada data pencapaian</h4>
-          <p class="empty-state-sub">Silahkan lengkapi data pencapaian kamu, data pencapaian ini akan menjadi kelengkapan profilmu.</p>
-        </div>
-      <?php else: ?>
-        <ul class="experience-list">
-          <?php foreach ($achievements as $ach): ?>
-            <li class="section-item">
-              <div class="exp-icon-box" aria-hidden="true">
-                <img src="assets/profile-briefcase-icon.png" alt="" />
-              </div>
-              <div class="exp-content">
-                <div class="exp-role-row">
-                  <span class="exp-role"><?php echo htmlspecialchars($ach['title'], ENT_QUOTES, 'UTF-8'); ?></span>
-                  <?php if (!empty($ach['verified'])): ?>
-                    <span class="verified-badge" title="Terverifikasi">
-                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">
-                        <polyline points="20 6 9 17 4 12"></polyline>
-                      </svg>
-                    </span>
-                  <?php endif; ?>
-                </div>
-                <div class="training-category"><?php echo htmlspecialchars($ach['issuer'], ENT_QUOTES, 'UTF-8'); ?></div>
-                <div class="training-period">Tahun <?php echo htmlspecialchars($ach['year'], ENT_QUOTES, 'UTF-8'); ?></div>
-                <p class="training-desc" style="margin-bottom:0;"><?php echo htmlspecialchars($ach['description'], ENT_QUOTES, 'UTF-8'); ?></p>
-              </div>
-            </li>
-          <?php endforeach; ?>
-        </ul>
-      <?php endif; ?>
-    </section>
-
-    <div class="section-spacer"></div>
-
-    <!-- Keahlian Card -->
-    <section class="<?php echo empty($skills) ? 'certification-card' : 'skills-card'; ?>" data-profile-field="skills_text">
-      <div class="experience-header">
-        <h3 class="experience-title">Keahlian</h3>
-        <button type="button" class="btn-add-exp" aria-label="Tambah Keahlian">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-            <line x1="12" y1="5" x2="12" y2="19"></line>
-            <line x1="5" y1="12" x2="19" y2="12"></line>
-          </svg>
-        </button>
-      </div>
-
-      <?php if (empty($skills)): ?>
-        <div class="empty-state">
-          <img src="assets/profile-empty-sertifikasi.png" alt="Tidak ada keahlian" class="empty-state-img" />
-          <h4 class="empty-state-title">Tidak ada data keahlian</h4>
-          <p class="empty-state-sub">Silahkan lengkapi daftar keahlian kamu untuk menjadi kelengkapan profilmu.</p>
-        </div>
-      <?php else: ?>
-        <div class="skills-list">
-          <?php foreach ($skills as $skill): ?>
-            <span class="skill-pill"><?php echo htmlspecialchars($skill, ENT_QUOTES, 'UTF-8'); ?></span>
-          <?php endforeach; ?>
-        </div>
-      <?php endif; ?>
-    </section>
-
-    <div class="section-spacer"></div>
-
-    <!-- Bahasa Card -->
-    <section class="language-card" data-profile-field="english_level mandarin_level">
-      <div class="experience-header">
-        <h3 class="experience-title">Bahasa</h3>
-        <button type="button" class="btn-add-exp" aria-label="Tambah Bahasa">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-            <line x1="12" y1="5" x2="12" y2="19"></line>
-            <line x1="5" y1="12" x2="19" y2="12"></line>
-          </svg>
-        </button>
-      </div>
-
-      <ul class="language-list">
-        <?php foreach ($languages as $lang): ?>
-          <li class="language-item">
-            <div class="language-info">
-              <div class="language-name"><?php echo htmlspecialchars($lang['name'], ENT_QUOTES, 'UTF-8'); ?></div>
-              <div class="language-level"><?php echo htmlspecialchars($lang['level'], ENT_QUOTES, 'UTF-8'); ?></div>
-            </div>
-            <button type="button" class="btn-edit-item" aria-label="Ubah <?php echo htmlspecialchars($lang['name'], ENT_QUOTES, 'UTF-8'); ?>">
-              <img src="assets/profile-edit-icon.png" alt="" />
-            </button>
-          </li>
-        <?php endforeach; ?>
-      </ul>
-    </section>
+    <?php require __DIR__ . '/includes/profile-v2-sections.php'; ?>
   </div>
 
   <script>
