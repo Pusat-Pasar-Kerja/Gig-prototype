@@ -3,6 +3,7 @@
 -- Database target: Gig (MariaDB 10.11)
 --
 -- File ini belum dijalankan. Jangan menerapkan isi file ini dari bootstrap PHP.
+-- Jalankan dengan klien mariadb/mysql karena file ini memakai DELIMITER.
 -- Tidak ada INSERT, UPDATE, atau DELETE. Data pengguna lama tidak dipindahkan.
 --
 -- profile_v2_records adalah sumber data Profil untuk delapan target V2.
@@ -11,8 +12,17 @@
 --
 -- Satu baris marital_status per pengguna. Keahlian satu baris per nama.
 -- Sertifikasi, pencapaian, bahasa, pendidikan, pelatihan, dan pengalaman
--- kerja boleh banyak baris. id baris bersifat stabil.
+-- kerja boleh banyak baris. id baris bersifat stabil (AUTO_INCREMENT).
 -- Kelengkapan target = minimal satu baris valid, bukan jumlah baris.
+--
+-- ERROR 1901 muncul bila generated column membaca kolom yang sama dengan
+-- foreign key. Kolom generated tidak diperlukan:
+--   keahlian memakai indeks unik (user_id, skill_name) pada collation
+--   utf8mb4_unicode_ci, jadi perbedaan huruf besar tidak membuat baris baru;
+--   baris selain keahlian menyimpan skill_name NULL, dan banyak NULL diizinkan;
+--   satu status perkawinan dijaga trigger karena MariaDB 10.11 tidak memiliki
+--   indeks unik bersyarat.
+-- Kepemilikan data dijaga fk_profile_v2_records_user. Nama ini belum ada di Gig.
 -- ============================================================================
 
 USE `Gig`;
@@ -62,19 +72,10 @@ CREATE TABLE IF NOT EXISTS `profile_v2_records` (
     `document_size`     INT UNSIGNED NULL,
     `document_mime`     VARCHAR(80) NULL,
     `document_path`     VARCHAR(255) NULL,
-    `record_slot`       VARCHAR(191)
-        AS (
-            CASE
-                WHEN `target_key` = 'marital_status' THEN CONCAT('m:', `user_id`)
-                WHEN `target_key` = 'skills' AND `skill_name` IS NOT NULL AND CHAR_LENGTH(`skill_name`) > 0
-                    THEN CONCAT('s:', `user_id`, ':', LOWER(`skill_name`))
-                ELSE NULL
-            END
-        ) STORED,
     `created_at`        DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     `updated_at`        DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     PRIMARY KEY (`id`),
-    UNIQUE KEY `uq_profile_v2_record_slot` (`record_slot`),
+    UNIQUE KEY `uq_profile_v2_skill` (`user_id`, `skill_name`),
     KEY `idx_profile_v2_user_target` (`user_id`, `target_key`),
     CONSTRAINT `fk_profile_v2_records_user`
         FOREIGN KEY (`user_id`) REFERENCES `users` (`id`)
@@ -97,3 +98,37 @@ CREATE TABLE IF NOT EXISTS `profile_v2_records` (
             OR `document_path` REGEXP '^uploads/profile-v2/[0-9]+/[0-9]+-[a-f0-9]+\\.(pdf|jpg|png)$'
         )
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+DELIMITER $$
+
+DROP TRIGGER IF EXISTS `bi_profile_v2_one_marital` $$
+CREATE TRIGGER `bi_profile_v2_one_marital`
+BEFORE INSERT ON `profile_v2_records`
+FOR EACH ROW
+BEGIN
+    IF NEW.`target_key` = 'marital_status' AND (
+        SELECT COUNT(*) FROM `profile_v2_records`
+        WHERE `user_id` = NEW.`user_id` AND `target_key` = 'marital_status'
+    ) > 0 THEN
+        SIGNAL SQLSTATE '45000'
+            SET MESSAGE_TEXT = 'Satu pengguna hanya memiliki satu status perkawinan.';
+    END IF;
+END $$
+
+DROP TRIGGER IF EXISTS `bu_profile_v2_one_marital` $$
+CREATE TRIGGER `bu_profile_v2_one_marital`
+BEFORE UPDATE ON `profile_v2_records`
+FOR EACH ROW
+BEGIN
+    IF NEW.`target_key` = 'marital_status' AND (
+        SELECT COUNT(*) FROM `profile_v2_records`
+        WHERE `user_id` = NEW.`user_id`
+          AND `target_key` = 'marital_status'
+          AND `id` <> OLD.`id`
+    ) > 0 THEN
+        SIGNAL SQLSTATE '45000'
+            SET MESSAGE_TEXT = 'Satu pengguna hanya memiliki satu status perkawinan.';
+    END IF;
+END $$
+
+DELIMITER ;

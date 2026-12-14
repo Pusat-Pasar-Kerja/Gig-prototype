@@ -39,28 +39,22 @@ ALTER TABLE `user_profiling_entries`
         AFTER `target_key`;
 
 ALTER TABLE `user_profiling_entries`
-    ADD COLUMN IF NOT EXISTS `verification_slot` VARCHAR(191)
-        AS (
-            CASE
-                WHEN `source_ref` IS NOT NULL AND CHAR_LENGTH(`source_ref`) > 0
-                    THEN `source_ref`
-                ELSE NULL
-            END
-        ) STORED
-        COMMENT 'Satu slot verifikasi per penunjuk Profil. NULL pada baris lama agar tidak ikut unik.'
-        AFTER `source_ref`;
-
-ALTER TABLE `user_profiling_entries`
     MODIFY COLUMN `entry_json` LONGTEXT NULL
         COMMENT 'Payload lama. Baris verifikasi baru wajib NULL. Bukan sumber data Profil.';
 
+-- Indeks unik langsung pada source_ref. MariaDB mengizinkan banyak NULL,
+-- jadi empat baris JSON lama tidak bentrok. Generated column tidak dipakai.
+-- idx_user_target sudah ada dan tidak dibuat ulang.
 ALTER TABLE `user_profiling_entries`
-    ADD UNIQUE INDEX IF NOT EXISTS `uq_verification_source` (`user_id`, `verification_slot`),
+    ADD UNIQUE INDEX IF NOT EXISTS `uq_user_profiling_source_ref` (`user_id`, `source_ref`),
     ADD INDEX IF NOT EXISTS `idx_user_target_source` (`user_id`, `target_key`, `source_ref`);
 
+-- MariaDB 10.11 menerima IF NOT EXISTS setelah FOREIGN KEY.
+-- Bentuk ADD CONSTRAINT IF NOT EXISTS ... FOREIGN KEY ditolak (ERROR 1064).
+-- Nama fk_user_profiling_entries_user belum ada di database Gig.
 ALTER TABLE `user_profiling_entries`
-    ADD CONSTRAINT IF NOT EXISTS `fk_user_profiling_entries_user`
-        FOREIGN KEY (`user_id`) REFERENCES `users` (`id`)
+    ADD CONSTRAINT `fk_user_profiling_entries_user`
+        FOREIGN KEY IF NOT EXISTS (`user_id`) REFERENCES `users` (`id`)
         ON DELETE CASCADE
         ON UPDATE CASCADE;
 
