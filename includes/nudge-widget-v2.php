@@ -3806,32 +3806,47 @@ window.PP2_LIVE = {
     cancelAutoPopup();
   }
 
+  function isPopupUi(el) {
+    return !!(el && el.closest && el.closest('#pp2Popup, #pp2FabBtn'));
+  }
+
   function bindAutoPopupGuards() {
     if (!window.PP2_LIVE || !window.PP2_LIVE.autoPopupHome) return;
-    var opts = { capture: true, passive: true };
-    ['keydown', 'mousedown', 'touchstart', 'wheel'].forEach(function (ev) {
-      document.addEventListener(ev, markUserEngaged, opts);
-    });
+    document.addEventListener('click', function (e) {
+      if (isPopupUi(e.target)) return;
+      var hit = e.target && e.target.closest
+        ? e.target.closest('a, button, input, textarea, select, label, [role="button"], [role="menuitem"], summary')
+        : null;
+      if (hit) markUserEngaged();
+    }, true);
     document.addEventListener('input', function (e) {
+      if (isPopupUi(e.target)) return;
       var t = e.target;
       if (t && t.matches && t.matches('input, textarea, select, [contenteditable="true"]')) {
         markUserEngaged();
       }
-    }, opts);
+    }, true);
+    var scrollCancelPending = false;
+    window.addEventListener('scroll', function () {
+      if (scrollCancelPending || userEngaged) return;
+      if ((window.scrollY || 0) < 48) return;
+      scrollCancelPending = true;
+      markUserEngaged();
+    }, { passive: true });
     window.addEventListener('pagehide', function () {
       livePageActive = false;
       cancelAutoPopup();
     });
-    document.addEventListener('visibilitychange', function () {
-      if (document.visibilityState === 'hidden') {
-        livePageActive = false;
-        cancelAutoPopup();
-      }
-    });
+  }
+
+  function shouldOpenAutoPopup(data) {
+    if (!data || !data.storage_ready || !data.data) return false;
+    if (data.auto_displayed) return true;
+    return !!(data.schedule && data.schedule.should_auto_show);
   }
 
   function commitAutoShow() {
-    if (!livePageActive || userEngaged || state.quotaReached || !state.serverQuestion) {
+    if (!livePageActive || userEngaged || state.quotaReached) {
       return Promise.resolve();
     }
     return fetch('get_nudge.php?scope=v2&trigger=auto', { credentials: 'same-origin', cache: 'no-store' })
@@ -3839,7 +3854,7 @@ window.PP2_LIVE = {
       .then(function (data) {
         if (!data || userEngaged || !livePageActive) return;
         applyLivePayload(data);
-        if (data.storage_ready && data.schedule && data.schedule.should_auto_show && data.data) {
+        if (shouldOpenAutoPopup(data)) {
           state.isOpen = true;
           state.liveCanAutoShow = false;
           logAction('Pop-up otomatis ditampilkan');
@@ -3897,15 +3912,26 @@ window.PP2_LIVE = {
       });
   }
 
+  function whenHomePageReady(cb) {
+    var run = function () {
+      requestAnimationFrame(function () {
+        requestAnimationFrame(cb);
+      });
+    };
+    if (document.readyState === 'complete') {
+      run();
+      return;
+    }
+    window.addEventListener('load', run, { once: true });
+  }
+
   // Inisialisasi awal
   if (liveMode) {
     state.isOpen = false;
-    bindAutoPopupGuards();
-    if (document.readyState === 'loading') {
-      document.addEventListener('DOMContentLoaded', bootLive, { once: true });
-    } else {
+    whenHomePageReady(function () {
+      bindAutoPopupGuards();
       bootLive();
-    }
+    });
   } else {
     logAction('Preview V2 siap (Pengalaman Kerja - question_new, 7/8 terisi)');
     renderAll();

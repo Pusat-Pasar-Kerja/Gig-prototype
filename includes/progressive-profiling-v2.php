@@ -633,12 +633,13 @@ function gig_profile_v2_admin_target_snapshot(?PDO $pdo, int $userId, array $use
                 'label' => $item['label'],
                 'value' => 'Belum ada data',
                 'mode' => 'NEW',
-                'note' => 'Data Profil V2 belum tersedia di database.',
+                'note' => 'Data profil terstruktur belum tersedia di database.',
             ];
         }
         return $rows;
     }
     require_once __DIR__ . '/profile-v2-nudge.php';
+    $pendingBackups = gig_profile_v2_test_clear_pending_backups($pdo, $userId);
     $state = gig_profile_v2_state($pdo, $userId);
     $adminValues = gig_profile_v2_target_admin_values($state['valid'] ?? []);
     foreach (gig_profiling_v2_detail_target_order() as $item) {
@@ -654,6 +655,7 @@ function gig_profile_v2_admin_target_snapshot(?PDO $pdo, int $userId, array $use
             'value' => (string)$snapshot['value'],
             'mode' => (string)$snapshot['mode'],
             'note' => (string)$snapshot['note'],
+            'clear_backup_id' => (int)($pendingBackups[$key] ?? 0),
         ];
     }
     return $rows;
@@ -664,4 +666,335 @@ function gig_profiling_is_test_user_row(array $userRow): bool
     $email = strtolower(trim((string)($userRow['email'] ?? '')));
     $id = (int)($userRow['id'] ?? 0);
     return $id === 1 || $email === 'theressaz@pasker.id' || $email === 'admin@kemnaker.go.id';
+}
+
+function gig_profile_v2_test_clear_backup_ensure_schema(PDO $pdo): void
+{
+    static $done = false;
+    if ($done) {
+        return;
+    }
+    $done = true;
+    try {
+        $pdo->exec("
+            CREATE TABLE IF NOT EXISTS `profile_v2_test_clear_backups` (
+                `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+                `user_id` INT UNSIGNED NOT NULL,
+                `target_key` VARCHAR(64) NOT NULL,
+                `payload_json` JSON NOT NULL,
+                `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                `restored_at` DATETIME DEFAULT NULL,
+                PRIMARY KEY (`id`),
+                KEY `idx_pp_v2_clear_user_target` (`user_id`, `target_key`),
+                KEY `idx_pp_v2_clear_pending` (`user_id`, `restored_at`)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+        ");
+    } catch (Throwable $e) {
+        // Cadangan Set NULL tidak tersedia jika skema tidak dapat dibuat.
+    }
+}
+
+function gig_profile_v2_test_clear_backup_table_ready(PDO $pdo): bool
+{
+    try {
+        $stmt = $pdo->query("SHOW TABLES LIKE 'profile_v2_test_clear_backups'");
+        return (bool)$stmt->fetchColumn();
+    } catch (Throwable $e) {
+        return false;
+    }
+}
+
+/** @return array<string, int> target_key => backup_id (belum dipulihkan) */
+function gig_profile_v2_test_clear_pending_backups(PDO $pdo, int $userId): array
+{
+    if ($userId <= 0) {
+        return [];
+    }
+    gig_profile_v2_test_clear_backup_ensure_schema($pdo);
+    if (!gig_profile_v2_test_clear_backup_table_ready($pdo)) {
+        return [];
+    }
+    try {
+        $stmt = $pdo->prepare("
+            SELECT `id`, `target_key`
+            FROM `profile_v2_test_clear_backups`
+            WHERE `user_id` = :uid AND `restored_at` IS NULL
+            ORDER BY `id` DESC
+        ");
+        $stmt->execute([':uid' => $userId]);
+        $map = [];
+        foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
+            $key = (string)($row['target_key'] ?? '');
+            if ($key !== '' && !isset($map[$key]) && in_array($key, gig_profiling_v2_target_keys(), true)) {
+                $map[$key] = (int)$row['id'];
+            }
+        }
+        return $map;
+    } catch (Throwable $e) {
+        return [];
+    }
+}
+
+function gig_profile_v2_test_clear_assert_user(array $userRow): ?string
+{
+    if (!gig_profiling_is_test_user_row($userRow)) {
+        return 'Set NULL hanya tersedia untuk akun pengujian.';
+    }
+    return null;
+}
+
+function gig_profile_v2_test_clear_purge_verification_refs(PDO $pdo, int $userId, string $target): void
+{
+    require_once __DIR__ . '/profile-v2-nudge.php';
+    if (gig_profile_v2_column_meta($pdo, 'user_profiling_entries', 'source_ref') === null) {
+        return;
+    }
+    try {
+        $stmt = $pdo->prepare("
+            DELETE FROM `user_profiling_entries`
+            WHERE `user_id` = :uid AND `source_ref` LIKE :pfx
+        ");
+        $stmt->execute([':uid' => $userId, ':pfx' => $target . ':%']);
+    } catch (Throwable $e) {
+        // Abaikan jika tabel tidak tersedia.
+    }
+}
+
+/** @param list<array<string, mixed>> $records */
+function gig_profile_v2_test_clear_write_records(PDO $pdo, int $userId, string $target, array $records): void
+{
+    if (!gig_profile_v2_ready($pdo)) {
+        return;
+    }
+    $pdo->prepare('DELETE FROM `profile_v2_records` WHERE `user_id` = :uid AND `target_key` = :tk')
+        ->execute([':uid' => $userId, ':tk' => $target]);
+    foreach ($records as $row) {
+        if (!is_array($row)) {
+            continue;
+        }
+        $row['user_id'] = $userId;
+        $row['target_key'] = $target;
+        $allowed = [
+            'id', 'user_id', 'target_key', 'marital_value', 'skill_name', 'language_name', 'language_level',
+            'title_name', 'program_name', 'issuer_name', 'job_title', 'company_name', 'work_type', 'edu_level',
+            'school_name', 'major_name', 'gpa', 'score_value', 'kejuruan', 'sub_kejuruan', 'description', 'activities',
+            'location_type', 'province', 'city', 'district', 'village', 'country', 'foreign_city', 'location_display',
+            'start_month', 'start_year', 'end_month', 'end_year', 'is_current', 'has_expiry',
+            'issue_month', 'issue_year', 'expiry_month', 'expiry_year',
+            'document_name', 'document_size', 'document_mime', 'document_path', 'created_at', 'updated_at',
+        ];
+        $data = [];
+        foreach ($allowed as $col) {
+            if (array_key_exists($col, $row)) {
+                $data[$col] = $row[$col];
+            }
+        }
+        if ($data === []) {
+            continue;
+        }
+        $cols = array_keys($data);
+        $sql = 'INSERT INTO `profile_v2_records` (`' . implode('`,`', $cols) . '`) VALUES (:' . implode(',:', $cols) . ')';
+        $params = [];
+        foreach ($data as $k => $v) {
+            $params[':' . $k] = $v;
+        }
+        $pdo->prepare($sql)->execute($params);
+    }
+}
+
+/** @param array<string, scalar|null> $legacySnap */
+function gig_profile_v2_test_clear_apply_legacy(PDO $pdo, int $userId, string $target, array $legacySnap, bool $toNull): void
+{
+    $columns = gig_profile_v2_legacy_user_columns_for_target($target);
+    if ($columns === []) {
+        return;
+    }
+    $sets = [];
+    $params = [':id' => $userId];
+    foreach ($columns as $col) {
+        if (!preg_match('/^[a-z_]+$/', $col)) {
+            continue;
+        }
+        if ($toNull) {
+            $sets[] = '`' . $col . '` = NULL';
+            continue;
+        }
+        if (!array_key_exists($col, $legacySnap)) {
+            $sets[] = '`' . $col . '` = NULL';
+            continue;
+        }
+        $sets[] = '`' . $col . '` = :' . $col;
+        $params[':' . $col] = $legacySnap[$col];
+    }
+    if ($sets === []) {
+        return;
+    }
+    $pdo->prepare('UPDATE `users` SET ' . implode(', ', $sets) . ' WHERE `id` = :id')->execute($params);
+}
+
+function gig_profile_v2_test_clear_profile_target(PDO $pdo, int $userId, string $target, array $userRow): string
+{
+    $deny = gig_profile_v2_test_clear_assert_user($userRow);
+    if ($deny !== null) {
+        return $deny;
+    }
+    if (!in_array($target, gig_profiling_v2_target_keys(), true)) {
+        return 'Target tidak dikenal.';
+    }
+    gig_profile_v2_ensure_schema($pdo);
+    gig_profile_v2_test_clear_backup_ensure_schema($pdo);
+    if (!gig_profile_v2_test_clear_backup_table_ready($pdo)) {
+        return 'Tabel cadangan Set NULL belum tersedia di database.';
+    }
+
+    require_once __DIR__ . '/profile-v2-nudge.php';
+    $before = gig_profile_v2_state($pdo, $userId);
+    if (($before['valid'][$target] ?? []) === []) {
+        $labels = gig_profiling_v2_target_labels();
+        return 'Target "' . ($labels[$target] ?? $target) . '" sudah kosong.';
+    }
+
+    $records = [];
+    if (gig_profile_v2_ready($pdo)) {
+        $stmt = $pdo->prepare('SELECT * FROM `profile_v2_records` WHERE `user_id` = :uid AND `target_key` = :tk');
+        $stmt->execute([':uid' => $userId, ':tk' => $target]);
+        $records = $stmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
+    }
+    $legacySnap = [];
+    $freshUser = gig_profile_v2_load_user($pdo, $userId);
+    if (is_array($freshUser)) {
+        foreach (gig_profile_v2_legacy_user_columns_for_target($target) as $col) {
+            $v = $freshUser[$col] ?? null;
+            if ($v !== null && trim((string)$v) !== '') {
+                $legacySnap[$col] = $v;
+            }
+        }
+    }
+    $payload = json_encode(['records' => $records, 'legacy' => $legacySnap], JSON_UNESCAPED_UNICODE);
+    if ($payload === false) {
+        return 'Gagal membuat cadangan data target.';
+    }
+
+    $labels = gig_profiling_v2_target_labels();
+    $label = $labels[$target] ?? $target;
+    $backupId = 0;
+
+    $pdo->beginTransaction();
+    try {
+        $ins = $pdo->prepare('
+            INSERT INTO `profile_v2_test_clear_backups` (`user_id`, `target_key`, `payload_json`)
+            VALUES (:uid, :tk, CAST(:payload AS JSON))
+        ');
+        $ins->execute([':uid' => $userId, ':tk' => $target, ':payload' => $payload]);
+        $backupId = (int)$pdo->lastInsertId();
+
+        if (gig_profile_v2_ready($pdo)) {
+            $pdo->prepare('DELETE FROM `profile_v2_records` WHERE `user_id` = :uid AND `target_key` = :tk')
+                ->execute([':uid' => $userId, ':tk' => $target]);
+        }
+        gig_profile_v2_test_clear_apply_legacy($pdo, $userId, $target, [], true);
+        gig_profile_v2_test_clear_purge_verification_refs($pdo, $userId, $target);
+
+        $pdo->commit();
+    } catch (Throwable $e) {
+        if ($pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
+        return 'Set NULL gagal: ' . $e->getMessage();
+    }
+
+    return 'Set NULL untuk "' . $label . '" berhasil. Data dikosongkan di profil; cadangan #' . $backupId . ' tersimpan untuk pemulihan.';
+}
+
+function gig_profile_v2_test_restore_clear_backup(PDO $pdo, int $userId, string $target, array $userRow): string
+{
+    $deny = gig_profile_v2_test_clear_assert_user($userRow);
+    if ($deny !== null) {
+        return $deny;
+    }
+    if (!in_array($target, gig_profiling_v2_target_keys(), true)) {
+        return 'Target tidak dikenal.';
+    }
+    gig_profile_v2_test_clear_backup_ensure_schema($pdo);
+    if (!gig_profile_v2_test_clear_backup_table_ready($pdo)) {
+        return 'Tabel cadangan Set NULL belum tersedia di database.';
+    }
+
+    $stmt = $pdo->prepare("
+        SELECT `id`, `payload_json`
+        FROM `profile_v2_test_clear_backups`
+        WHERE `user_id` = :uid AND `target_key` = :tk AND `restored_at` IS NULL
+        ORDER BY `id` DESC
+        LIMIT 1
+    ");
+    $stmt->execute([':uid' => $userId, ':tk' => $target]);
+    $backup = $stmt->fetch(PDO::FETCH_ASSOC);
+    if (!$backup) {
+        $labels = gig_profiling_v2_target_labels();
+        return 'Tidak ada cadangan aktif untuk "' . ($labels[$target] ?? $target) . '".';
+    }
+
+    $decoded = json_decode((string)($backup['payload_json'] ?? ''), true);
+    if (!is_array($decoded)) {
+        return 'Cadangan rusak; tidak dapat dipulihkan.';
+    }
+    $records = is_array($decoded['records'] ?? null) ? $decoded['records'] : [];
+    $legacySnap = is_array($decoded['legacy'] ?? null) ? $decoded['legacy'] : [];
+
+    $labels = gig_profiling_v2_target_labels();
+    $label = $labels[$target] ?? $target;
+    $backupId = (int)($backup['id'] ?? 0);
+
+    gig_profile_v2_ensure_schema($pdo);
+    $pdo->beginTransaction();
+    try {
+        if (gig_profile_v2_ready($pdo)) {
+            gig_profile_v2_test_clear_write_records($pdo, $userId, $target, $records);
+        }
+        gig_profile_v2_test_clear_apply_legacy($pdo, $userId, $target, $legacySnap, false);
+        $pdo->prepare('UPDATE `profile_v2_test_clear_backups` SET `restored_at` = NOW() WHERE `id` = :id')
+            ->execute([':id' => $backupId]);
+        $pdo->commit();
+    } catch (Throwable $e) {
+        if ($pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
+        return 'Pemulihan gagal: ' . $e->getMessage();
+    }
+
+    return 'Cadangan untuk "' . $label . '" berhasil dipulihkan. Profil kembali ke kondisi sebelum Set NULL.';
+}
+
+function gig_profile_v2_test_restore_all_clear_backups(PDO $pdo, int $userId, array $userRow): string
+{
+    $deny = gig_profile_v2_test_clear_assert_user($userRow);
+    if ($deny !== null) {
+        return $deny;
+    }
+    $pending = gig_profile_v2_test_clear_pending_backups($pdo, $userId);
+    if ($pending === []) {
+        return 'Tidak ada cadangan aktif untuk pengguna ini.';
+    }
+    $ok = 0;
+    $errors = [];
+    foreach (array_keys($pending) as $target) {
+        $msg = gig_profile_v2_test_restore_clear_backup($pdo, $userId, $target, $userRow);
+        if (str_contains($msg, 'berhasil dipulihkan')) {
+            $ok++;
+        } else {
+            $errors[] = $msg;
+        }
+    }
+    if ($ok > 0 && $errors === []) {
+        return 'Semua cadangan (' . $ok . ' target) berhasil dipulihkan.';
+    }
+    if ($ok > 0) {
+        return $ok . ' target dipulihkan; sisanya gagal: ' . implode(' ', $errors);
+    }
+    return $errors[0] ?? 'Pemulihan gagal.';
+}
+
+function gig_profile_v2_simulation_clear_target(PDO $pdo, int $userId, string $target, array $userRow): string
+{
+    return gig_profile_v2_test_clear_profile_target($pdo, $userId, $target, $userRow);
 }

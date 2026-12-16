@@ -233,19 +233,50 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         $redirectTab = 'profiling';
         $uId = filter_input(INPUT_POST, 'user_id', FILTER_VALIDATE_INT);
         $col = trim((string)($_POST['column_name'] ?? ''));
-        if ($uId && $col === 'marital_status') {
-            $stmtUser = $pdo->prepare('SELECT * FROM `users` WHERE `id` = :id LIMIT 1');
+        $stmtUser = $uId
+            ? $pdo->prepare('SELECT * FROM `users` WHERE `id` = :id LIMIT 1')
+            : null;
+        if ($stmtUser !== null) {
             $stmtUser->execute([':id' => $uId]);
             $userRow = $stmtUser->fetch(PDO::FETCH_ASSOC);
-            if ($userRow && gig_profiling_is_test_user_row($userRow)) {
-                $stmtClear = $pdo->prepare('UPDATE `users` SET `marital_status` = NULL WHERE `id` = :id');
-                $stmtClear->execute([':id' => $uId]);
-                $flash = 'Status perkawinan pengguna uji dikosongkan untuk simulasi question_new.';
-                $flashType = 'success';
+        } else {
+            $userRow = false;
+        }
+        if ($uId && $col !== '' && is_array($userRow) && in_array($col, gig_profiling_v2_target_keys(), true)) {
+            $result = gig_profile_v2_simulation_clear_target($pdo, (int)$uId, $col, $userRow);
+            $flash = $result;
+            $flashType = str_starts_with($result, 'Set NULL untuk') || str_contains($result, 'berhasil dipulihkan')
+                ? 'success'
+                : 'error';
+        } elseif ($uId && $col !== '') {
+            $flash = 'Target tidak dikenali atau tidak didukung.';
+            $flashType = 'error';
+        }
+    } elseif (($action === 'restore_clear_backup' || $action === 'restore_clear_backup_all') && $pdo !== null) {
+        $redirectTab = 'profiling';
+        $uId = filter_input(INPUT_POST, 'user_id', FILTER_VALIDATE_INT);
+        $col = trim((string)($_POST['column_name'] ?? ''));
+        $stmtUser = $uId
+            ? $pdo->prepare('SELECT * FROM `users` WHERE `id` = :id LIMIT 1')
+            : null;
+        if ($stmtUser !== null) {
+            $stmtUser->execute([':id' => $uId]);
+            $userRow = $stmtUser->fetch(PDO::FETCH_ASSOC);
+        } else {
+            $userRow = false;
+        }
+        if ($uId && is_array($userRow)) {
+            if ($action === 'restore_clear_backup_all') {
+                $result = gig_profile_v2_test_restore_all_clear_backups($pdo, (int)$uId, $userRow);
+            } elseif ($col !== '' && in_array($col, gig_profiling_v2_target_keys(), true)) {
+                $result = gig_profile_v2_test_restore_clear_backup($pdo, (int)$uId, $col, $userRow);
             } else {
-                $flash = 'Simulasi Set NULL hanya tersedia untuk akun pengujian.';
-                $flashType = 'error';
+                $result = 'Target pemulihan tidak dikenali.';
             }
+            $flash = $result;
+            $flashType = str_contains($result, 'berhasil dipulihkan') || str_contains($result, 'dipulihkan.')
+                ? 'success'
+                : 'error';
         }
     } elseif ($action === 'save_profiling_settings' && $pdo !== null) {
         $redirectTab = 'profiling';

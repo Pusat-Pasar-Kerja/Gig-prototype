@@ -1281,6 +1281,7 @@ function gig_profile_v2_nudge_get(PDO $pdo): void
     $settings = gig_profiling_get_settings($pdo);
     $schedule = gig_profiling_evaluate_schedule($user, $settings);
     $trigger = strtolower(trim((string)($_GET['trigger'] ?? '')));
+    $autoDisplayed = false;
     $question = null;
     if (!$schedule['quota_reached']) {
         $pin = gig_profile_v2_pin_today(is_array($_SESSION['pp_v2_pin'] ?? null) ? $_SESSION['pp_v2_pin'] : null);
@@ -1297,6 +1298,7 @@ function gig_profile_v2_nudge_get(PDO $pdo): void
                 ");
                 $mark->execute([':id' => $userId]);
                 $_SESSION['pp_nudge_shown_session'] = true;
+                $autoDisplayed = true;
                 $user = gig_profile_v2_load_user($pdo, $userId) ?? $user;
                 $schedule = gig_profiling_evaluate_schedule($user, $settings);
             }
@@ -1321,9 +1323,10 @@ function gig_profile_v2_nudge_get(PDO $pdo): void
         'completion' => $state['completion'],
         'profile' => $state['profile'],
         'snoozed' => $state['snoozed'],
+        'auto_displayed' => $autoDisplayed,
         'schedule' => [
             'quota_reached' => (bool)$schedule['quota_reached'],
-            'should_auto_show' => (bool)$schedule['should_auto_show'] && $question !== null,
+            'should_auto_show' => (((bool)$schedule['should_auto_show'] && $question !== null) || $autoDisplayed),
             'show_fab_button' => (int)$settings['show_fab_button'] === 1 && !$schedule['quota_reached'],
             'reason' => (string)$schedule['reason'],
         ],

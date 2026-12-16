@@ -558,6 +558,22 @@ function gig_profile_v2_normalize_mapped_value(string $column, string $value): s
     return $value;
 }
 
+/** Kolom `users` yang menjadi fallback legacy per target V2. @return list<string> */
+function gig_profile_v2_legacy_user_columns_for_target(string $target): array
+{
+    return match ($target) {
+        'marital_status' => ['marital_status'],
+        'skills' => ['skills_text'],
+        'language' => ['english_level', 'mandarin_level'],
+        'education' => ['highest_education'],
+        'training' => ['training_name'],
+        'certification' => ['certification_name'],
+        'achievement' => ['achievement_name'],
+        'work_experience' => ['work_experience'],
+        default => [],
+    };
+}
+
 function gig_profile_v2_legacy_view(?array $user): array
 {
     $view = gig_profile_v2_empty();
