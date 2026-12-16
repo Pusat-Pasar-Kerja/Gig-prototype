@@ -7,12 +7,13 @@ require_once __DIR__ . '/includes/project-vacancies.php';
 require_once __DIR__ . '/includes/vacancy-store.php';
 require_once __DIR__ . '/includes/project-offers.php';
 require_once __DIR__ . '/includes/progressive-profiling.php';
+require_once __DIR__ . '/includes/progressive-profiling-v2.php';
 
 $pdo = gig_db();
 if ($pdo !== null) {
     gig_profiling_ensure_schema($pdo);
 }
-$allowedProfilingColumns = gig_profiling_allowed_columns();
+$allowedProfilingColumns = gig_profiling_admin_target_columns();
 
 $flash = '';
 $flashType = 'success';
@@ -142,28 +143,30 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             $flash = 'Silakan pilih kategori pertanyaan dari dropdown.';
             $flashType = 'error';
         } elseif (!array_key_exists($targetColumn, $allowedProfilingColumns)) {
-            $flash = 'Target kolom pada tabel users tidak valid.';
+            $flash = 'Target data profil V2 tidak valid.';
             $flashType = 'error';
-        } elseif ($questionNew === '' || $questionVerify === '') {
-            $flash = 'Teks Pertanyaan Baru (question_new) dan Pertanyaan Verifikasi (question_verify) wajib diisi.';
-            $flashType = 'error';
-        } elseif (!in_array($inputType, ['text', 'select', 'tel', 'url'], true)) {
-            $flash = 'Tipe input tidak valid.';
+        } elseif ($validationError = gig_profiling_v2_validate_question_input($targetColumn, $questionNew, $questionVerify, $inputType)) {
+            $flash = $validationError;
             $flashType = 'error';
         } else {
+            gig_profiling_v2_ensure_question_columns($pdo);
             $optionsJson = null;
-            if ($inputType === 'select' && $optionsRaw !== '') {
-                $optsArray = array_values(array_filter(array_map('trim', explode(',', $optionsRaw)), static fn($v) => $v !== ''));
-                if (!empty($optsArray)) {
-                    $optionsJson = json_encode($optsArray, JSON_UNESCAPED_UNICODE);
+            if ($inputType === 'select') {
+                if ($targetColumn === 'marital_status') {
+                    $optionsJson = json_encode(gig_profile_v2_marital_options(), JSON_UNESCAPED_UNICODE);
+                } elseif ($optionsRaw !== '') {
+                    $optsArray = array_values(array_filter(array_map('trim', explode(',', $optionsRaw)), static fn($v) => $v !== ''));
+                    if ($optsArray !== []) {
+                        $optionsJson = json_encode($optsArray, JSON_UNESCAPED_UNICODE);
+                    }
                 }
             }
             try {
                 $sqlInsert = "
                     INSERT INTO `profiling_questions`
-                        (`category_id`, `target_column`, `question_new`, `question_verify`, `input_type`, `options_json`, `is_active`)
+                        (`category_id`, `target_column`, `question_new`, `question_verify`, `input_type`, `options_json`, `is_active`, `is_v2`, `is_catalog_default`)
                     VALUES
-                        (:category_id, :target_column, :question_new, :question_verify, :input_type, :options_json, 1)
+                        (:category_id, :target_column, :question_new, :question_verify, :input_type, :options_json, 1, 1, 0)
                 ";
                 $stmtInsert = $pdo->prepare($sqlInsert);
                 $stmtInsert->execute([
@@ -210,10 +213,19 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         $redirectTab = 'profiling';
         $qId = filter_input(INPUT_POST, 'question_id', FILTER_VALIDATE_INT);
         if ($qId) {
-            $stmtDel = $pdo->prepare('DELETE FROM `profiling_questions` WHERE `id` = :id');
-            $stmtDel->execute([':id' => $qId]);
-            $flash = 'Pertanyaan berhasil dihapus.';
-            $flashType = 'success';
+            gig_profiling_v2_ensure_question_columns($pdo);
+            $chk = $pdo->prepare('SELECT `is_catalog_default` FROM `profiling_questions` WHERE `id` = :id LIMIT 1');
+            $chk->execute([':id' => $qId]);
+            $isDefault = (int)$chk->fetchColumn();
+            if ($isDefault === 1) {
+                $flash = 'Pertanyaan katalog default V2 tidak dapat dihapus. Nonaktifkan jika tidak ingin digunakan Pop-up.';
+                $flashType = 'error';
+            } else {
+                $stmtDel = $pdo->prepare('DELETE FROM `profiling_questions` WHERE `id` = :id');
+                $stmtDel->execute([':id' => $qId]);
+                $flash = 'Pertanyaan berhasil dihapus.';
+                $flashType = 'success';
+            }
         }
     } elseif ($action === 'toggle_question' && $pdo !== null) {
         $redirectTab = 'profiling';
@@ -228,20 +240,29 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         $redirectTab = 'profiling';
         $uId = filter_input(INPUT_POST, 'user_id', FILTER_VALIDATE_INT);
         $col = trim((string)($_POST['column_name'] ?? ''));
-        if ($uId && array_key_exists($col, $allowedProfilingColumns)) {
-            $stmtClear = $pdo->prepare("UPDATE `users` SET `{$col}` = NULL WHERE `id` = :id");
-            $stmtClear->execute([':id' => $uId]);
-            $flash = "Kolom '{$col}' pada User #{$uId} berhasil dikosongkan (NULL) -> Sekarang akan memicu question_new!";
-            $flashType = 'success';
+        if ($uId && $col === 'marital_status') {
+            $stmtUser = $pdo->prepare('SELECT * FROM `users` WHERE `id` = :id LIMIT 1');
+            $stmtUser->execute([':id' => $uId]);
+            $userRow = $stmtUser->fetch(PDO::FETCH_ASSOC);
+            if ($userRow && gig_profiling_is_test_user_row($userRow)) {
+                $stmtClear = $pdo->prepare('UPDATE `users` SET `marital_status` = NULL WHERE `id` = :id');
+                $stmtClear->execute([':id' => $uId]);
+                $flash = 'Status perkawinan pengguna uji dikosongkan untuk simulasi question_new.';
+                $flashType = 'success';
+            } else {
+                $flash = 'Simulasi Set NULL hanya tersedia untuk akun pengujian.';
+                $flashType = 'error';
+            }
         }
     } elseif ($action === 'save_profiling_settings' && $pdo !== null) {
         $redirectTab = 'profiling';
         $ok = gig_profiling_save_settings([
             'is_enabled'             => !empty($_POST['is_enabled']) ? 1 : 0,
-            'frequency_mode'         => (string)($_POST['frequency_mode'] ?? 'once_per_day'),
-            'interval_hours'         => (int)($_POST['interval_hours'] ?? 24),
-            'max_questions_per_show' => (int)($_POST['max_questions_per_show'] ?? 1),
+            'frequency_mode'         => 'once_per_day',
+            'interval_hours'         => 24,
+            'max_questions_per_show' => 1,
             'show_fab_button'        => !empty($_POST['show_fab_button']) ? 1 : 0,
+            'lock_v2_daily_quota'    => 1,
         ], $pdo);
         $flash = $ok
             ? 'Pengaturan frekuensi kemunculan pop-up Progressive Profiling berhasil disimpan!'
@@ -250,10 +271,18 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
     } elseif ($action === 'reset_nudge_cooldown' && $pdo !== null) {
         $redirectTab = 'profiling';
         $targetUserId = filter_input(INPUT_POST, 'user_id', FILTER_VALIDATE_INT);
-        $ok = gig_profiling_reset_user_cooldown($targetUserId ? (int)$targetUserId : null, $pdo);
+        $ok = false;
+        if ($targetUserId) {
+            $stmtU = $pdo->prepare('SELECT * FROM `users` WHERE `id` = :id LIMIT 1');
+            $stmtU->execute([':id' => (int)$targetUserId]);
+            $uRow = $stmtU->fetch(PDO::FETCH_ASSOC);
+            if (is_array($uRow) && gig_profiling_is_test_user_row($uRow)) {
+                $ok = gig_profiling_reset_user_cooldown((int)$targetUserId, $pdo);
+            }
+        }
         $flash = $ok
             ? 'Batas kemunculan harian (cooldown) berhasil di-reset! Pop-up akan langsung muncul kembali saat user membuka halaman.'
-            : 'Gagal me-reset status kemunculan harian.';
+            : 'Gagal me-reset status kemunculan harian (hanya akun pengujian).';
         $flashType = $ok ? 'success' : 'error';
     } elseif ($action === 'toggle_employer_special_access') {
         require_once __DIR__ . '/includes/feature-access.php';

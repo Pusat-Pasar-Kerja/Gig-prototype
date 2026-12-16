@@ -8,48 +8,36 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/profile-v2.php';
 require_once __DIR__ . '/progressive-profiling.php';
+require_once __DIR__ . '/progressive-profiling-v2.php';
 
 function gig_profile_v2_history_choice_targets(): array
 {
     return ['certification', 'achievement', 'training', 'work_experience'];
 }
 
-function gig_profile_v2_question_catalog(): array
+/** @return array<string, array{new: string, verify: string}> */
+function gig_profile_v2_question_catalog(?PDO $pdo = null): array
 {
-    return [
-        'marital_status' => [
-            'new' => 'Apa status perkawinan Anda saat ini?',
-            'verify' => 'Apakah status perkawinan Anda masih {value}?',
-        ],
-        'certification' => [
-            'new' => 'Apakah Anda memiliki sertifikasi?',
-            'verify' => 'Apakah informasi sertifikasi berikut masih sesuai: {value}?',
-        ],
-        'achievement' => [
-            'new' => 'Apakah Anda memiliki pencapaian atau penghargaan yang ingin dicatat pada profil SIAPKerja?',
-            'verify' => 'Apakah informasi pencapaian berikut masih sesuai: {value}?',
-        ],
-        'language' => [
-            'new' => 'Bahasa apa yang Anda kuasai? Pilih bahasa dan tingkat kemahirannya untuk ditambahkan ke profil.',
-            'verify' => 'Apakah tingkat kemahiran Anda dalam Bahasa {language} masih {value}?',
-        ],
-        'education' => [
-            'new' => 'Apa jenjang pendidikan terakhir atau yang sedang Anda tempuh? Lengkapi satu riwayat pendidikan Anda.',
-            'verify' => 'Apakah informasi pendidikan berikut masih sesuai: {value}?',
-        ],
-        'training' => [
-            'new' => 'Apakah Anda pernah mengikuti pelatihan?',
-            'verify' => 'Apakah informasi pelatihan berikut masih sesuai: {value}?',
-        ],
-        'work_experience' => [
-            'new' => 'Apakah Anda pernah bekerja dan memiliki pengalaman kerja yang dapat ditambahkan ke profil SIAPKerja?',
-            'verify' => 'Apakah informasi pengalaman kerja berikut masih sesuai: {value}?',
-        ],
-        'skills' => [
-            'new' => 'Keahlian apa saja yang Anda kuasai? Tambahkan keahlian yang relevan ke profil Anda.',
-            'verify' => 'Apakah daftar keahlian Anda masih sesuai: {value}?',
-        ],
-    ];
+    static $cache = [];
+    $pdo = $pdo ?? gig_db();
+    $cacheKey = $pdo !== null ? spl_object_id($pdo) : 0;
+    if (isset($cache[$cacheKey])) {
+        return $cache[$cacheKey];
+    }
+    $fallback = [];
+    foreach (gig_profiling_v2_default_catalog_definitions() as $target => $def) {
+        $fallback[$target] = ['new' => $def['question_new'], 'verify' => $def['question_verify']];
+    }
+    if ($pdo === null) {
+        return $cache[$cacheKey] = $fallback;
+    }
+    try {
+        gig_profiling_v2_maybe_sync_catalog($pdo);
+        $cache[$cacheKey] = gig_profiling_v2_question_text_map($pdo);
+    } catch (Throwable $e) {
+        $cache[$cacheKey] = $fallback;
+    }
+    return $cache[$cacheKey];
 }
 
 function gig_profile_v2_session_user_id(?PDO $pdo): int
@@ -421,33 +409,52 @@ function gig_profile_v2_parse_source_ref(string $ref): ?array
     return ['target' => $match[1], 'id' => (int)$match[2]];
 }
 
-function gig_profile_v2_question_payload(string $target, string $mode, ?array $row, array $skillNames = []): array
+function gig_profile_v2_question_payload(PDO $pdo, string $target, string $mode, ?array $row, array $skillNames = [], ?array $questionDbRow = null): array
 {
-    $catalog = gig_profile_v2_question_catalog();
-    $text = $catalog[$target][$mode] ?? '';
+    if ($questionDbRow === null) {
+        $questionDbRow = gig_profiling_v2_pick_question_row($pdo, $target);
+    }
+    if ($questionDbRow === null) {
+        return [];
+    }
+    $catalog = gig_profile_v2_question_catalog($pdo);
+    $template = $mode === 'verify'
+        ? (string)($questionDbRow['question_verify'] ?? $catalog[$target]['verify'] ?? '')
+        : (string)($questionDbRow['question_new'] ?? $catalog[$target]['new'] ?? '');
+    $text = $template;
     $sourceRef = null;
     $entryId = 0;
     if ($mode === 'verify' && $row !== null) {
         $entryId = (int)$row['id'];
         $sourceRef = gig_profile_v2_source_ref($target, $entryId);
         if ($target === 'language') {
+            $lang = trim((string)($row['language_name'] ?? ''));
+            $lvl = trim((string)($row['language_level'] ?? ''));
             $text = str_replace(
                 ['{language}', '{value}'],
-                [(string)($row['language_name'] ?? '-'), (string)($row['language_level'] ?? '-')],
+                [$lang !== '' ? $lang : '-', $lvl !== '' ? $lvl : '-'],
                 $text
             );
         } elseif ($target === 'skills') {
             $text = str_replace('{value}', $skillNames !== [] ? implode(', ', $skillNames) : '-', $text);
         } else {
-            $text = str_replace('{value}', gig_profile_v2_summary($target, $row) ?: '-', $text);
+            $summary = gig_profile_v2_summary($target, $row) ?: '';
+            $text = str_replace('{value}', $summary !== '' ? $summary : '-', $text);
         }
     }
+    $questionNewTpl = (string)($questionDbRow['question_new'] ?? $catalog[$target]['new'] ?? '');
+    $questionVerifyTpl = (string)($questionDbRow['question_verify'] ?? $catalog[$target]['verify'] ?? '');
+
     return [
         'mode' => $mode,
         'target_key' => $target,
         'question_text' => $text,
+        'question_new' => $questionNewTpl,
+        'question_verify' => $questionVerifyTpl,
         'source_ref' => $sourceRef,
         'entry_id' => $entryId,
+        'question_id' => (int)($questionDbRow['id'] ?? 0),
+        'input_type' => (string)($questionDbRow['input_type'] ?? ''),
     ];
 }
 
@@ -469,19 +476,30 @@ function gig_profile_v2_store_pin(array $question): void
         'target' => (string)($question['target_key'] ?? ''),
         'mode' => (string)($question['mode'] ?? ''),
         'source_ref' => $question['source_ref'] ?? null,
+        'question_id' => (int)($question['question_id'] ?? 0),
         'day' => date('Y-m-d'),
     ];
 }
 
-function gig_profile_v2_question_choices(array $validRows, array $snoozed, string $mode): array
+function gig_profile_v2_question_choices(PDO $pdo, array $validRows, array $snoozed, string $mode): array
 {
+    $activeTargets = array_flip(gig_profiling_v2_active_target_keys($pdo));
+    $grouped = gig_profiling_v2_active_questions_grouped($pdo);
     $choices = [];
     if ($mode === 'new') {
         foreach (gig_profile_v2_targets() as $target) {
+            if (!isset($activeTargets[$target])) {
+                continue;
+            }
             if (($validRows[$target] ?? []) !== [] || !empty($snoozed[$target])) {
                 continue;
             }
-            $choices[] = gig_profile_v2_question_payload($target, 'new', null);
+            foreach ($grouped[$target] ?? [] as $questionRow) {
+                $payload = gig_profile_v2_question_payload($pdo, $target, 'new', null, [], $questionRow);
+                if ($payload !== []) {
+                    $choices[] = $payload;
+                }
+            }
         }
         return $choices;
     }
@@ -497,9 +515,15 @@ function gig_profile_v2_question_choices(array $validRows, array $snoozed, strin
         }
     }
     foreach (gig_profile_v2_targets() as $target) {
+        if (!isset($activeTargets[$target])) {
+            continue;
+        }
         if ($target === 'skills') {
             if ($skillRow !== null) {
-                $choices[] = gig_profile_v2_question_payload('skills', 'verify', $skillRow, $skillNames);
+                $payload = gig_profile_v2_question_payload($pdo, 'skills', 'verify', $skillRow, $skillNames);
+                if ($payload !== []) {
+                    $choices[] = $payload;
+                }
             }
             continue;
         }
@@ -507,32 +531,45 @@ function gig_profile_v2_question_choices(array $validRows, array $snoozed, strin
             if ((int)($row['id'] ?? 0) <= 0) {
                 continue;
             }
-            $choices[] = gig_profile_v2_question_payload($target, 'verify', $row, $skillNames);
+            $payload = gig_profile_v2_question_payload($pdo, $target, 'verify', $row, $skillNames);
+            if ($payload !== []) {
+                $choices[] = $payload;
+            }
         }
     }
     return $choices;
 }
 
-function gig_profile_v2_same_question(array $question, string $mode, string $target, string $sourceRef): bool
+function gig_profile_v2_same_question(array $question, string $mode, string $target, string $sourceRef, int $questionId = 0): bool
 {
     if (($question['mode'] ?? '') !== $mode || ($question['target_key'] ?? '') !== $target) {
         return false;
     }
-    if ($mode === 'new' || $target === 'skills' || $sourceRef === '') {
+    if ($mode === 'new') {
+        if ($questionId <= 0) {
+            return true;
+        }
+        return (int)($question['question_id'] ?? 0) === $questionId;
+    }
+    if ($target === 'skills' || $sourceRef === '') {
         return true;
     }
     return (string)($question['source_ref'] ?? '') === $sourceRef;
 }
 
-function gig_profile_v2_pick_question(array $validRows, array $snoozed, array $verifiedMap, ?array $pin): ?array
+function gig_profile_v2_pick_question(PDO $pdo, array $validRows, array $snoozed, array $verifiedMap, ?array $pin): ?array
 {
-    $newChoices = gig_profile_v2_question_choices($validRows, $snoozed, 'new');
+    $newChoices = gig_profile_v2_question_choices($pdo, $validRows, $snoozed, 'new');
     $pinTarget = is_array($pin) ? (string)($pin['target'] ?? '') : '';
     $pinMode = is_array($pin) ? (string)($pin['mode'] ?? '') : '';
+    $pinQuestionId = is_array($pin) ? (int)($pin['question_id'] ?? 0) : 0;
     if ($newChoices !== []) {
         if ($pinMode === 'new') {
             foreach ($newChoices as $choice) {
-                if (($choice['target_key'] ?? '') === $pinTarget) {
+                if (($choice['target_key'] ?? '') !== $pinTarget) {
+                    continue;
+                }
+                if ($pinQuestionId <= 0 || (int)($choice['question_id'] ?? 0) === $pinQuestionId) {
                     return $choice;
                 }
             }
@@ -540,7 +577,7 @@ function gig_profile_v2_pick_question(array $validRows, array $snoozed, array $v
         return $newChoices[0];
     }
 
-    $verifyChoices = gig_profile_v2_question_choices($validRows, $snoozed, 'verify');
+    $verifyChoices = gig_profile_v2_question_choices($pdo, $validRows, $snoozed, 'verify');
     if ($verifyChoices === []) {
         return null;
     }
@@ -1054,7 +1091,8 @@ function gig_profile_v2_nudge_get(PDO $pdo): void
     $question = null;
     if (!$schedule['quota_reached']) {
         $pin = gig_profile_v2_pin_today(is_array($_SESSION['pp_v2_pin'] ?? null) ? $_SESSION['pp_v2_pin'] : null);
-        $question = gig_profile_v2_pick_question($state['valid'], $state['snoozed'], $state['verified'], $pin);
+        gig_profiling_v2_maybe_sync_catalog($pdo);
+        $question = gig_profile_v2_pick_question($pdo, $state['valid'], $state['snoozed'], $state['verified'], $pin);
         if ($question !== null) {
             gig_profile_v2_store_pin($question);
             if ($state['ready'] && $trigger === 'auto' && $schedule['should_auto_show']) {
@@ -1138,10 +1176,11 @@ function gig_profile_v2_nudge_save(PDO $pdo, array $input, array $files): void
             gig_profile_v2_nudge_respond(400, ['status' => 'error', 'message' => 'Mode pertanyaan tidak dikenal.']);
         }
         $currentRef = trim((string)($input['source_ref'] ?? ''));
+        $currentQuestionId = (int)($input['question_id'] ?? 0);
         $state = gig_profile_v2_state($pdo, $userId);
         $alternatives = array_values(array_filter(
-            gig_profile_v2_question_choices($state['valid'], $state['snoozed'], $mode),
-            static fn(array $question): bool => !gig_profile_v2_same_question($question, $mode, $target, $currentRef)
+            gig_profile_v2_question_choices($pdo, $state['valid'], $state['snoozed'], $mode),
+            static fn(array $question): bool => !gig_profile_v2_same_question($question, $mode, $target, $currentRef, $currentQuestionId)
         ));
         if ($alternatives === []) {
             gig_profile_v2_nudge_respond(200, [

@@ -1014,7 +1014,7 @@ gig_profile_v2_location_picker_assets();
       category: 'Pendidikan & Pelatihan',
       targetLabel: 'Sertifikasi: Riwayat Sertifikasi',
       shortLabel: 'Sertifikasi',
-      questionNew: 'Apakah Anda memiliki sertifikasi?',
+      questionNew: 'Apakah Anda memiliki sertifikasi kompetensi yang ingin ditambahkan ke profil SIAPKerja?',
       questionVerify: 'Apakah informasi sertifikasi berikut masih sesuai: {value}?',
       inputType: 'certification_form',
       isHistoryChoice: true,
@@ -1026,7 +1026,7 @@ gig_profile_v2_location_picker_assets();
       category: 'Pendidikan & Pelatihan',
       targetLabel: 'Pencapaian: Riwayat Pencapaian',
       shortLabel: 'Pencapaian',
-      questionNew: 'Apakah Anda memiliki pencapaian atau penghargaan yang ingin dicatat pada profil SIAPKerja?',
+      questionNew: 'Apakah Anda memiliki pencapaian atau penghargaan yang ingin ditambahkan ke profil SIAPKerja?',
       questionVerify: 'Apakah informasi pencapaian berikut masih sesuai: {value}?',
       inputType: 'achievement_form',
       isHistoryChoice: true,
@@ -1038,7 +1038,7 @@ gig_profile_v2_location_picker_assets();
       category: 'Bahasa',
       targetLabel: 'Bahasa: Bahasa dan Tingkat Kemahiran',
       shortLabel: 'Bahasa',
-      questionNew: 'Bahasa apa yang Anda kuasai? Pilih bahasa dan tingkat kemahirannya untuk ditambahkan ke profil.',
+      questionNew: 'Bahasa apa yang Anda kuasai? Pilih bahasa dan tingkat kemahirannya untuk ditambahkan ke profil SIAPKerja.',
       questionVerify: 'Apakah tingkat kemahiran Anda dalam Bahasa {language} masih {value}?',
       inputType: 'language_form',
       isHistoryChoice: false,
@@ -1050,7 +1050,7 @@ gig_profile_v2_location_picker_assets();
       category: 'Pendidikan & Pelatihan',
       targetLabel: 'Pendidikan: Riwayat Pendidikan',
       shortLabel: 'Pendidikan',
-      questionNew: 'Apa jenjang pendidikan terakhir atau yang sedang Anda tempuh? Lengkapi satu riwayat pendidikan Anda.',
+      questionNew: 'Apa jenjang pendidikan terakhir atau yang sedang Anda tempuh? Lengkapi riwayat pendidikan Anda di profil SIAPKerja.',
       questionVerify: 'Apakah informasi pendidikan berikut masih sesuai: {value}?',
       inputType: 'education_form',
       isHistoryChoice: false,
@@ -1062,7 +1062,7 @@ gig_profile_v2_location_picker_assets();
       category: 'Pendidikan & Pelatihan',
       targetLabel: 'Pelatihan: Riwayat Pelatihan',
       shortLabel: 'Pelatihan',
-      questionNew: 'Apakah Anda pernah mengikuti pelatihan?',
+      questionNew: 'Apakah Anda pernah mengikuti pelatihan atau kursus untuk meningkatkan keterampilan? Tambahkan riwayatnya ke profil SIAPKerja.',
       questionVerify: 'Apakah informasi pelatihan berikut masih sesuai: {value}?',
       inputType: 'training_form',
       isHistoryChoice: true,
@@ -1074,7 +1074,7 @@ gig_profile_v2_location_picker_assets();
       category: 'Keahlian & Karir',
       targetLabel: 'Pengalaman Kerja: Riwayat Pekerjaan',
       shortLabel: 'Pengalaman Kerja',
-      questionNew: 'Apakah Anda pernah bekerja dan memiliki pengalaman kerja yang dapat ditambahkan ke profil SIAPKerja?',
+      questionNew: 'Apakah Anda memiliki pengalaman kerja, baik sebelumnya maupun saat ini, yang ingin ditambahkan ke profil SIAPKerja?',
       questionVerify: 'Apakah informasi pengalaman kerja berikut masih sesuai: {value}?',
       inputType: 'work_experience_form',
       isHistoryChoice: true,
@@ -1086,7 +1086,7 @@ gig_profile_v2_location_picker_assets();
       category: 'Keahlian & Karir',
       targetLabel: 'Keahlian: Daftar Keahlian',
       shortLabel: 'Keahlian',
-      questionNew: 'Keahlian apa saja yang Anda kuasai? Tambahkan keahlian yang relevan ke profil Anda.',
+      questionNew: 'Keahlian atau keterampilan apa saja yang Anda kuasai? Tambahkan keahlian yang relevan ke profil SIAPKerja.',
       questionVerify: 'Apakah daftar keahlian Anda masih sesuai: {value}?',
       inputType: 'multi_select_creatable',
       isHistoryChoice: false,
@@ -1573,32 +1573,49 @@ gig_profile_v2_location_picker_assets();
     return '-';
   }
 
-  function getQuestionText(key, mode) {
-    if (liveMode && state.serverQuestion && state.serverQuestion.target_key === key && state.serverQuestion.mode === mode && state.serverQuestion.question_text) {
-      return state.serverQuestion.question_text;
+  function questionTemplatesForKey(key) {
+    var cfg = CATALOG[key] || {};
+    var fromServer = null;
+    if (liveMode && state.serverQuestion && state.serverQuestion.target_key === key) {
+      fromServer = state.serverQuestion;
     }
-    var cfg = CATALOG[key];
+    return {
+      questionNew: (fromServer && fromServer.question_new) ? String(fromServer.question_new) : (cfg.questionNew || ''),
+      questionVerify: (fromServer && fromServer.question_verify) ? String(fromServer.question_verify) : (cfg.questionVerify || '')
+    };
+  }
+
+  function getQuestionText(key, mode) {
+    var tpl = questionTemplatesForKey(key);
     if (mode === 'new') {
-      return cfg.questionNew;
+      return tpl.questionNew || (CATALOG[key] && CATALOG[key].questionNew) || '';
+    }
+    var verifyTpl = tpl.questionVerify || (CATALOG[key] && CATALOG[key].questionVerify) || '';
+    if (liveMode && state.serverQuestion && state.serverQuestion.target_key === key && state.serverQuestion.mode === 'verify' && state.serverQuestion.question_text) {
+      var srvRef = state.serverQuestion.source_ref || '';
+      var localRef = liveRecordRef(key);
+      if (srvRef !== '' && localRef !== '' && srvRef === localRef) {
+        return state.serverQuestion.question_text;
+      }
     }
     if (key === 'marital_status') {
-      return cfg.questionVerify.replace('{value}', state.profile.marital_status || '-');
+      return verifyTpl.replace('{value}', state.profile.marital_status || '-');
     }
     if (key === 'skills') {
       var list = state.profile.skills || [];
-      return cfg.questionVerify.replace('{value}', list.join(', ') || '-');
+      return verifyTpl.replace('{value}', list.join(', ') || '-');
     }
     if (key === 'language') {
       var lList = state.profile.language || [];
       var lEntry = lList[getSelectedVerifyEntryIndex('language')] || {};
-      return cfg.questionVerify
+      return verifyTpl
         .replace('{language}', lEntry.language || '-')
         .replace('{value}', lEntry.level || '-');
     }
     var arr = state.profile[key] || [];
     var idx = getSelectedVerifyEntryIndex(key);
     var entry = arr[idx];
-    return cfg.questionVerify.replace('{value}', formatEntrySummaryText(key, entry));
+    return verifyTpl.replace('{value}', formatEntrySummaryText(key, entry));
   }
 
   function liveRecordRef(key) {
@@ -1741,12 +1758,16 @@ gig_profile_v2_location_picker_assets();
     state.switchNotice = '';
     var entryId = Number(question.entry_id || 0);
     if (liveMode) {
+      var tpl = questionTemplatesForKey(nextKey);
       state.serverQuestion = {
         mode: state.activeMode,
         target_key: nextKey,
         source_ref: question.source_ref || null,
         entry_id: entryId,
-        question_text: question.question_text || (state.activeMode === 'new' ? CATALOG[nextKey].questionNew : '')
+        question_id: Number(question.question_id || 0),
+        question_new: question.question_new || tpl.questionNew,
+        question_verify: question.question_verify || tpl.questionVerify,
+        question_text: question.question_text || (state.activeMode === 'new' ? (question.question_new || tpl.questionNew) : '')
       };
     }
     if (entryId > 0 && Array.isArray(state.profile[nextKey])) {
@@ -3175,7 +3196,8 @@ gig_profile_v2_location_picker_assets();
           action_type: 'switch_question',
           target_key: state.activeTarget,
           mode: state.activeMode,
-          source_ref: (state.serverQuestion && state.serverQuestion.source_ref) || ''
+          source_ref: (state.serverQuestion && state.serverQuestion.source_ref) || '',
+          question_id: (state.serverQuestion && state.serverQuestion.question_id) || 0
         }).then(function (resp) {
           state.switchPending = false;
           if (!resp || resp.status === 'no_alternative' || sameAsCurrentQuestion(resp.data)) {

@@ -251,6 +251,21 @@ function gig_profiling_ensure_schema(?PDO $pdo = null): void
     } catch (Throwable $e) {
         // Abaikan jika terjadi kendala skema minor
     }
+
+    require_once __DIR__ . '/progressive-profiling-v2.php';
+    gig_profiling_v2_maybe_sync_catalog($pdo);
+}
+
+/**
+ * Delapan target Progressive Profiling V2 untuk Admin Console (bukan kolom users V1).
+ *
+ * @return array<string, string>
+ */
+function gig_profiling_admin_target_columns(): array
+{
+    require_once __DIR__ . '/progressive-profiling-v2.php';
+
+    return gig_profiling_v2_target_labels();
 }
 
 /**
@@ -419,6 +434,10 @@ function gig_profiling_save_settings(array $input, ?PDO $pdo = null): bool
     $isEnabled    = !empty($input['is_enabled']) ? 1 : 0;
     $intervalHrs  = max(1, min(720, (int)($input['interval_hours'] ?? 24)));
     $maxQuestions = max(1, min(14, (int)($input['max_questions_per_show'] ?? 1)));
+    if (!empty($input['lock_v2_daily_quota'])) {
+        $mode = 'once_per_day';
+        $maxQuestions = 1;
+    }
     $showFab      = !empty($input['show_fab_button']) ? 1 : 0;
 
     try {
