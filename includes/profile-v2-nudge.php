@@ -1,7 +1,7 @@
 <?php
 /**
  * Penyimpanan Pop-up V2 dan halaman Profil memakai profile_v2_records.
- * Tidak membuat tabel, tidak menyalin profil ke user_profiling_entries,
+ * Skema tabel dipastikan lewat gig_profile_v2_ensure_schema; tidak menyalin profil ke user_profiling_entries,
  * dan tidak memakai akun prototipe bila sesi tidak sah.
  */
 declare(strict_types=1);
@@ -1040,6 +1040,7 @@ function gig_profile_v2_nudge_respond(int $code, array $payload): void
 
 function gig_profile_v2_nudge_get(PDO $pdo): void
 {
+    gig_profile_v2_ensure_schema($pdo);
     $userId = gig_profile_v2_session_user_id($pdo);
     if ($userId <= 0) {
         gig_profile_v2_nudge_respond(401, [
@@ -1118,6 +1119,7 @@ function gig_profile_v2_find_owned(PDO $pdo, int $userId, string $target, int $e
 
 function gig_profile_v2_nudge_save(PDO $pdo, array $input, array $files): void
 {
+    gig_profile_v2_ensure_schema($pdo);
     $userId = gig_profile_v2_session_user_id($pdo);
     if ($userId <= 0 || gig_profile_v2_load_user($pdo, $userId) === null) {
         gig_profile_v2_nudge_respond(401, [
