@@ -627,8 +627,138 @@ $ppEvaluateUserMetrics = static function (array $userRow) use ($pdo, $ppSettings
   .pp-table tbody tr:last-child td {
     border-bottom: none;
   }
+  .pp-questions-table {
+    table-layout: fixed;
+    width: 100%;
+  }
+  .pp-questions-table th {
+    white-space: normal;
+    line-height: 1.35;
+    vertical-align: bottom;
+  }
   .pp-questions-table td {
     vertical-align: top;
+  }
+  .pp-questions-table .pp-q-text-cell {
+    font-size: 0.83rem;
+    line-height: 1.5;
+    word-wrap: break-word;
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+  .pp-questions-table .pp-q-target-cell {
+    font-size: 0.78rem;
+    line-height: 1.45;
+    word-wrap: break-word;
+    overflow-wrap: anywhere;
+  }
+  .pp-questions-table .pp-q-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+  }
+  .verify-table-wrap.pp-questions-wrap {
+    width: 100%;
+    max-width: 100%;
+    overflow-x: hidden;
+  }
+  .pp-confirm-modal-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 12000;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    background: rgba(15, 23, 42, 0.45);
+  }
+  .pp-confirm-modal-backdrop.is-open {
+    display: flex;
+  }
+  .pp-confirm-modal {
+    width: min(440px, 100%);
+    background: #ffffff;
+    border-radius: 14px;
+    border: 1px solid #e2e8f0;
+    box-shadow: 0 18px 44px rgba(15, 23, 42, 0.18);
+    padding: 22px 22px 18px;
+  }
+  .pp-confirm-modal h3 {
+    margin: 0 0 10px;
+    font-size: 1.05rem;
+    color: #0f172a;
+  }
+  .pp-confirm-modal p {
+    margin: 0 0 18px;
+    font-size: 0.88rem;
+    line-height: 1.55;
+    color: #475569;
+  }
+  .pp-confirm-modal-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .pp-confirm-btn-primary {
+    border: none;
+    border-radius: 10px;
+    padding: 9px 14px;
+    font-weight: 700;
+    font-size: 0.82rem;
+    cursor: pointer;
+    background: #2563eb;
+    color: #fff;
+  }
+  .pp-confirm-btn-danger {
+    background: #dc2626;
+  }
+  .pp-confirm-btn-ghost {
+    border: 1px solid #cbd5e1;
+    border-radius: 10px;
+    padding: 9px 14px;
+    font-weight: 700;
+    font-size: 0.82rem;
+    cursor: pointer;
+    background: #fff;
+    color: #334155;
+  }
+  @media (max-width: 900px) {
+    .pp-questions-table thead {
+      display: none;
+    }
+    .pp-questions-table,
+    .pp-questions-table tbody,
+    .pp-questions-table tr,
+    .pp-questions-table td {
+      display: block;
+      width: 100%;
+    }
+    .pp-questions-table tr {
+      padding: 14px 16px;
+      border-bottom: 1px solid #eef2f7;
+    }
+    .pp-questions-table td {
+      border: none;
+      padding: 4px 0 8px;
+    }
+    .pp-questions-table td::before {
+      display: block;
+      font-size: 0.72rem;
+      font-weight: 800;
+      color: #64748b;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      margin-bottom: 4px;
+    }
+    .pp-questions-table td:nth-child(1)::before { content: 'No'; }
+    .pp-questions-table td:nth-child(2)::before { content: 'Kategori'; }
+    .pp-questions-table td:nth-child(3)::before { content: 'Target Data Profil'; }
+    .pp-questions-table td:nth-child(4)::before { content: 'Pertanyaan Baru'; }
+    .pp-questions-table td:nth-child(5)::before { content: 'Pertanyaan Verifikasi'; }
+    .pp-questions-table td:nth-child(6)::before { content: 'Status'; }
+    .pp-questions-table td:nth-child(7)::before { content: 'Aksi'; }
   }
 
   /* Pagination Footer */
@@ -877,6 +1007,11 @@ $ppEvaluateUserMetrics = static function (array $userRow) use ($pdo, $ppSettings
 
 <?php if ($ppSubtab === 'settings'): ?>
   <?php
+    $ppCsrfToken = gig_profiling_admin_csrf_token();
+    if ($pdo !== null) {
+        gig_profiling_v2_prune_retired_list_rows($pdo);
+    }
+
     // Query kategori & pertanyaan untuk Tab Pengaturan & Pertanyaan
     $profilingCategories = $pdo !== null
         ? $pdo->query('SELECT * FROM `profiling_categories` ORDER BY `id` ASC')->fetchAll(PDO::FETCH_ASSOC)
@@ -887,6 +1022,7 @@ $ppEvaluateUserMetrics = static function (array $userRow) use ($pdo, $ppSettings
             FROM `profiling_questions` q
             INNER JOIN `profiling_categories` c ON c.`id` = q.`category_id`
             WHERE q.`is_v2` = 1
+              AND COALESCE(q.`is_archived`, 0) = 0
               AND q.`target_column` IN ('{$ppV2TargetKeysSql}')
             ORDER BY q.`is_catalog_default` DESC, FIELD(q.`target_column`, '{$ppV2TargetKeysSql}'), q.`id` ASC
           ")->fetchAll(PDO::FETCH_ASSOC)
@@ -1162,17 +1298,26 @@ $ppEvaluateUserMetrics = static function (array $userRow) use ($pdo, $ppSettings
       </form>
     </div>
 
-    <div class="verify-table-wrap" style="border-top:none;">
+    <div class="verify-table-wrap pp-questions-wrap" style="border-top:none;">
       <table class="pp-table pp-questions-table">
+        <colgroup>
+          <col style="width:4%;" />
+          <col style="width:11%;" />
+          <col style="width:13%;" />
+          <col style="width:28%;" />
+          <col style="width:28%;" />
+          <col style="width:7%;" />
+          <col style="width:9%;" />
+        </colgroup>
         <thead>
           <tr>
-            <th style="width:52px;">No</th>
-            <th style="width:140px;">Kategori</th>
-            <th style="width:155px;">Target Data Profil</th>
-            <th style="min-width:210px;">Pertanyaan Baru (question_new)</th>
-            <th style="min-width:210px;">Pertanyaan Verifikasi (question_verify)</th>
-            <th style="width:95px;">Status</th>
-            <th style="width:165px;">Aksi</th>
+            <th>No</th>
+            <th>Kategori</th>
+            <th>Target Data Profil</th>
+            <th>Pertanyaan Baru (question_new)</th>
+            <th>Pertanyaan Verifikasi (question_verify)</th>
+            <th>Status</th>
+            <th>Aksi</th>
           </tr>
         </thead>
         <tbody>
@@ -1189,9 +1334,9 @@ $ppEvaluateUserMetrics = static function (array $userRow) use ($pdo, $ppSettings
             <tr>
               <td style="font-weight:700;color:#475569;"><?php echo (int)($qOffset + $idx + 1); ?></td>
               <td><span class="pp-chip pp-chip-cat"><?php echo htmlspecialchars((string)$q['category_name'], ENT_QUOTES, 'UTF-8'); ?></span></td>
-              <td style="font-size:0.8rem;"><?php echo htmlspecialchars((string)($ppV2TargetLabels[$q['target_column']] ?? $q['target_column']), ENT_QUOTES, 'UTF-8'); ?></td>
-              <td style="font-size:0.83rem;"><?php echo htmlspecialchars((string)$q['question_new'], ENT_QUOTES, 'UTF-8'); ?></td>
-              <td style="font-size:0.83rem;"><?php echo htmlspecialchars((string)$q['question_verify'], ENT_QUOTES, 'UTF-8'); ?></td>
+              <td class="pp-q-target-cell"><?php echo htmlspecialchars((string)($ppV2TargetLabels[$q['target_column']] ?? $q['target_column']), ENT_QUOTES, 'UTF-8'); ?></td>
+              <td class="pp-q-text-cell"><?php echo htmlspecialchars((string)$q['question_new'], ENT_QUOTES, 'UTF-8'); ?></td>
+              <td class="pp-q-text-cell"><?php echo htmlspecialchars((string)$q['question_verify'], ENT_QUOTES, 'UTF-8'); ?></td>
               <td>
                 <?php if (!empty($q['is_active'])): ?>
                   <span class="pp-chip pp-chip-active">Aktif</span>
@@ -1199,10 +1344,11 @@ $ppEvaluateUserMetrics = static function (array $userRow) use ($pdo, $ppSettings
                   <span class="pp-chip pp-chip-inactive">Nonaktif</span>
                 <?php endif; ?>
               </td>
-              <td style="white-space:nowrap;">
-                <div style="display:inline-flex;align-items:center;gap:6px;">
-                  <form method="POST" action="dashboard-admin.php?tab=profiling" style="display:inline;margin:0;">
+              <td>
+                <div class="pp-q-actions">
+                  <form method="POST" action="dashboard-admin.php?tab=profiling" class="pp-question-confirm-form" style="display:inline;margin:0;" data-confirm="<?php echo !empty($q['is_active']) ? 'deactivate' : 'activate'; ?>">
                     <input type="hidden" name="tab" value="profiling" />
+                    <input type="hidden" name="pp_csrf" value="<?php echo htmlspecialchars($ppCsrfToken, ENT_QUOTES, 'UTF-8'); ?>" />
                     <input type="hidden" name="action" value="toggle_question" />
                     <input type="hidden" name="question_id" value="<?php echo (int)$q['id']; ?>" />
                     <input type="hidden" name="return_subtab" value="settings" />
@@ -1220,8 +1366,9 @@ $ppEvaluateUserMetrics = static function (array $userRow) use ($pdo, $ppSettings
                       <?php endif; ?>
                     </button>
                   </form>
-                  <form method="POST" action="dashboard-admin.php?tab=profiling" style="display:inline;margin:0;" onsubmit="return confirm('Hapus pertanyaan ini?');">
+                  <form method="POST" action="dashboard-admin.php?tab=profiling" class="pp-question-confirm-form" style="display:inline;margin:0;" data-confirm="delete">
                     <input type="hidden" name="tab" value="profiling" />
+                    <input type="hidden" name="pp_csrf" value="<?php echo htmlspecialchars($ppCsrfToken, ENT_QUOTES, 'UTF-8'); ?>" />
                     <input type="hidden" name="action" value="delete_question" />
                     <input type="hidden" name="question_id" value="<?php echo (int)$q['id']; ?>" />
                     <input type="hidden" name="return_subtab" value="settings" />
@@ -1229,11 +1376,9 @@ $ppEvaluateUserMetrics = static function (array $userRow) use ($pdo, $ppSettings
                     <input type="hidden" name="q_cat" value="<?php echo htmlspecialchars($qCatFilter, ENT_QUOTES, 'UTF-8'); ?>" />
                     <input type="hidden" name="q_status" value="<?php echo htmlspecialchars($qStatusFilter, ENT_QUOTES, 'UTF-8'); ?>" />
                     <input type="hidden" name="q_page" value="<?php echo (int)$qPage; ?>" />
-                    <?php if (empty($q['is_catalog_default'])): ?>
                     <button type="submit" class="pp-btn-icon-danger" title="Hapus pertanyaan" aria-label="Hapus pertanyaan">
                       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
                     </button>
-                    <?php endif; ?>
                   </form>
                 </div>
               </td>
@@ -1276,12 +1421,97 @@ $ppEvaluateUserMetrics = static function (array $userRow) use ($pdo, $ppSettings
     </div>
   </section>
 
+  <div class="pp-confirm-modal-backdrop" id="ppConfirmModalBackdrop" role="dialog" aria-modal="true" aria-labelledby="ppConfirmModalTitle" aria-hidden="true">
+    <div class="pp-confirm-modal">
+      <h3 id="ppConfirmModalTitle">Konfirmasi</h3>
+      <p id="ppConfirmModalMessage"></p>
+      <div class="pp-confirm-modal-actions">
+        <button type="button" class="pp-confirm-btn-ghost" id="ppConfirmModalCancel">Batal</button>
+        <button type="button" class="pp-confirm-btn-primary" id="ppConfirmModalOk">Lanjutkan</button>
+      </div>
+    </div>
+  </div>
+
   <?php
     $ppCategoryIdByName = [];
     foreach ($profilingCategories as $catRow) {
         $ppCategoryIdByName[(string)$catRow['name']] = (int)$catRow['id'];
     }
   ?>
+  <script>
+    (function () {
+      var confirmCopy = {
+        delete: {
+          title: 'Hapus Pertanyaan',
+          message: 'Apakah Anda yakin ingin menghapus pertanyaan ini? Pertanyaan yang dihapus tidak akan digunakan lagi pada Progressive Profiling.',
+          ok: 'Ya, Hapus Pertanyaan',
+          danger: true
+        },
+        deactivate: {
+          title: 'Nonaktifkan Pertanyaan',
+          message: 'Apakah Anda yakin ingin menonaktifkan pertanyaan ini? Pertanyaan tidak akan ditampilkan pada Pop-up Progressive Profiling selama berstatus nonaktif.',
+          ok: 'Ya, Nonaktifkan',
+          danger: false
+        },
+        activate: {
+          title: 'Aktifkan Pertanyaan',
+          message: 'Apakah Anda yakin ingin mengaktifkan pertanyaan ini? Pertanyaan dapat kembali dipilih oleh Pop-up Progressive Profiling sesuai kondisi profil pengguna.',
+          ok: 'Ya, Aktifkan',
+          danger: false
+        }
+      };
+      var backdrop = document.getElementById('ppConfirmModalBackdrop');
+      var titleEl = document.getElementById('ppConfirmModalTitle');
+      var messageEl = document.getElementById('ppConfirmModalMessage');
+      var cancelBtn = document.getElementById('ppConfirmModalCancel');
+      var okBtn = document.getElementById('ppConfirmModalOk');
+      var pendingForm = null;
+
+      function closeModal() {
+        if (!backdrop) return;
+        backdrop.classList.remove('is-open');
+        backdrop.setAttribute('aria-hidden', 'true');
+        pendingForm = null;
+      }
+
+      function openModal(kind, form) {
+        if (!backdrop || !confirmCopy[kind]) return;
+        pendingForm = form;
+        var copy = confirmCopy[kind];
+        titleEl.textContent = copy.title;
+        messageEl.textContent = copy.message;
+        okBtn.textContent = copy.ok;
+        okBtn.classList.toggle('pp-confirm-btn-danger', !!copy.danger);
+        backdrop.classList.add('is-open');
+        backdrop.setAttribute('aria-hidden', 'false');
+      }
+
+      document.querySelectorAll('.pp-question-confirm-form').forEach(function (form) {
+        form.addEventListener('submit', function (event) {
+          event.preventDefault();
+          openModal(form.getAttribute('data-confirm') || 'delete', form);
+        });
+      });
+
+      if (cancelBtn) {
+        cancelBtn.addEventListener('click', closeModal);
+      }
+      if (backdrop) {
+        backdrop.addEventListener('click', function (event) {
+          if (event.target === backdrop) closeModal();
+        });
+      }
+      if (okBtn) {
+        okBtn.addEventListener('click', function () {
+          if (pendingForm) {
+            var submitForm = pendingForm;
+            closeModal();
+            submitForm.submit();
+          }
+        });
+      }
+    })();
+  </script>
   <script>
     (function () {
       var meta = {

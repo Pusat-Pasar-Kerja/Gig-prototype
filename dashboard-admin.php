@@ -201,30 +201,33 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         }
     } elseif ($action === 'delete_question' && $pdo !== null) {
         $redirectTab = 'profiling';
-        $qId = filter_input(INPUT_POST, 'question_id', FILTER_VALIDATE_INT);
-        if ($qId) {
-            gig_profiling_v2_ensure_question_columns($pdo);
-            $chk = $pdo->prepare('SELECT `is_catalog_default` FROM `profiling_questions` WHERE `id` = :id LIMIT 1');
-            $chk->execute([':id' => $qId]);
-            $isDefault = (int)$chk->fetchColumn();
-            if ($isDefault === 1) {
-                $flash = 'Pertanyaan katalog default V2 tidak dapat dihapus. Nonaktifkan jika tidak ingin digunakan Pop-up.';
-                $flashType = 'error';
-            } else {
-                $stmtDel = $pdo->prepare('DELETE FROM `profiling_questions` WHERE `id` = :id');
-                $stmtDel->execute([':id' => $qId]);
-                $flash = 'Pertanyaan berhasil dihapus.';
+        if (!gig_profiling_admin_verify_csrf((string)($_POST['pp_csrf'] ?? ''))) {
+            $flash = 'Sesi tidak valid. Muat ulang halaman Admin lalu coba lagi.';
+            $flashType = 'error';
+        } else {
+            $qId = filter_input(INPUT_POST, 'question_id', FILTER_VALIDATE_INT);
+            if ($qId && gig_profiling_v2_archive_question($pdo, (int)$qId)) {
+                $flash = 'Pertanyaan diarsipkan dan tidak lagi digunakan pada Progressive Profiling.';
                 $flashType = 'success';
+            } else {
+                $flash = 'Gagal menghapus pertanyaan atau data tidak ditemukan.';
+                $flashType = 'error';
             }
         }
     } elseif ($action === 'toggle_question' && $pdo !== null) {
         $redirectTab = 'profiling';
-        $qId = filter_input(INPUT_POST, 'question_id', FILTER_VALIDATE_INT);
-        if ($qId) {
-            $stmtTog = $pdo->prepare('UPDATE `profiling_questions` SET `is_active` = IF(`is_active` = 1, 0, 1) WHERE `id` = :id');
-            $stmtTog->execute([':id' => $qId]);
-            $flash = 'Status aktif pertanyaan berhasil diperbarui.';
-            $flashType = 'success';
+        if (!gig_profiling_admin_verify_csrf((string)($_POST['pp_csrf'] ?? ''))) {
+            $flash = 'Sesi tidak valid. Muat ulang halaman Admin lalu coba lagi.';
+            $flashType = 'error';
+        } else {
+            $qId = filter_input(INPUT_POST, 'question_id', FILTER_VALIDATE_INT);
+            if ($qId && gig_profiling_v2_toggle_question_active($pdo, (int)$qId)) {
+                $flash = 'Status aktif pertanyaan berhasil diperbarui.';
+                $flashType = 'success';
+            } else {
+                $flash = 'Gagal memperbarui status pertanyaan.';
+                $flashType = 'error';
+            }
         }
     } elseif ($action === 'clear_user_column' && $pdo !== null) {
         $redirectTab = 'profiling';

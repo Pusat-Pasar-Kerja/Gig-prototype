@@ -188,6 +188,7 @@ function gig_profiling_v2_ensure_question_columns(PDO $pdo): void
     foreach ([
         'is_v2' => 'TINYINT(1) NOT NULL DEFAULT 1',
         'is_catalog_default' => 'TINYINT(1) NOT NULL DEFAULT 0',
+        'is_archived' => 'TINYINT(1) NOT NULL DEFAULT 0',
     ] as $col => $def) {
         try {
             $pdo->exec("ALTER TABLE `profiling_questions` ADD COLUMN `{$col}` {$def}");
@@ -204,6 +205,160 @@ function gig_profiling_v2_ensure_question_columns(PDO $pdo): void
         ");
     } catch (Throwable $e) {
     }
+}
+
+function gig_profiling_admin_csrf_token(): string
+{
+    if (session_status() !== PHP_SESSION_ACTIVE) {
+        session_start();
+    }
+    if (empty($_SESSION['pp_admin_csrf']) || !is_string($_SESSION['pp_admin_csrf'])) {
+        $_SESSION['pp_admin_csrf'] = bin2hex(random_bytes(16));
+    }
+
+    return $_SESSION['pp_admin_csrf'];
+}
+
+function gig_profiling_admin_verify_csrf(?string $token): bool
+{
+    if (!is_string($token) || $token === '') {
+        return false;
+    }
+
+    return hash_equals(gig_profiling_admin_csrf_token(), $token);
+}
+
+function gig_profiling_v2_catalog_seed_skip_meta_key(string $target): string
+{
+    return 'v2_catalog_seed_skip_' . $target;
+}
+
+function gig_profiling_v2_is_catalog_seed_skipped(PDO $pdo, string $target): bool
+{
+    try {
+        $stmt = $pdo->prepare('SELECT `meta_value` FROM `profiling_meta` WHERE `meta_key` = :k LIMIT 1');
+        $stmt->execute([':k' => gig_profiling_v2_catalog_seed_skip_meta_key($target)]);
+        return (string)$stmt->fetchColumn() === '1';
+    } catch (Throwable $e) {
+        return false;
+    }
+}
+
+function gig_profiling_v2_set_catalog_seed_skipped(PDO $pdo, string $target, bool $skipped): void
+{
+    $stmt = $pdo->prepare('
+        INSERT INTO `profiling_meta` (`meta_key`, `meta_value`) VALUES (:k, :v)
+        ON DUPLICATE KEY UPDATE `meta_value` = VALUES(`meta_value`), `updated_at` = NOW()
+    ');
+    $stmt->execute([
+        ':k' => gig_profiling_v2_catalog_seed_skip_meta_key($target),
+        ':v' => $skipped ? '1' : '0',
+    ]);
+}
+
+/** @return list<string> */
+function gig_profiling_v2_obsolete_question_new_texts(): array
+{
+    return [
+        'Apakah Anda pernah bekerja dan memiliki pengalaman kerja yang dapat ditambahkan ke profil SIAPKerja?',
+        'Apakah Anda pernah mengikuti pelatihan?',
+        'Apakah Anda memiliki sertifikasi?',
+        'Keahlian apa saja yang Anda kuasai? Tambahkan keahlian yang relevan ke profil Anda.',
+        'Apa jenjang pendidikan terakhir atau yang sedang Anda tempuh? Lengkapi satu riwayat pendidikan Anda.',
+        'Bahasa apa yang Anda kuasai? Pilih bahasa dan tingkat kemahirannya untuk ditambahkan ke profil.',
+        'Apakah Anda memiliki pencapaian atau penghargaan yang ingin dicatat pada profil SIAPKerja?',
+    ];
+}
+
+function gig_profiling_v2_prune_retired_list_rows(PDO $pdo): void
+{
+    gig_profiling_v2_ensure_question_columns($pdo);
+    try {
+        $pdo->exec('
+            UPDATE `profiling_questions`
+            SET `is_archived` = 1, `is_active` = 0, `is_v2` = 0
+            WHERE `is_v2` = 1
+              AND `is_catalog_default` = 0
+              AND `is_active` = 0
+              AND COALESCE(`is_archived`, 0) = 0
+        ');
+        foreach (gig_profiling_v2_obsolete_question_new_texts() as $obsoleteText) {
+            $stmt = $pdo->prepare('
+                UPDATE `profiling_questions`
+                SET `is_archived` = 1, `is_active` = 0, `is_v2` = 0
+                WHERE `is_v2` = 1
+                  AND `is_catalog_default` = 0
+                  AND `question_new` = :qn
+                  AND COALESCE(`is_archived`, 0) = 0
+            ');
+            $stmt->execute([':qn' => $obsoleteText]);
+        }
+        foreach (gig_profiling_v2_default_catalog_definitions() as $target => $def) {
+            $stmtDup = $pdo->prepare('
+                UPDATE `profiling_questions` q_extra
+                INNER JOIN `profiling_questions` q_cat
+                    ON q_cat.`target_column` = q_extra.`target_column`
+                   AND q_cat.`is_catalog_default` = 1
+                   AND COALESCE(q_cat.`is_archived`, 0) = 0
+                SET q_extra.`is_archived` = 1, q_extra.`is_active` = 0, q_extra.`is_v2` = 0
+                WHERE q_extra.`is_v2` = 1
+                  AND q_extra.`is_catalog_default` = 0
+                  AND COALESCE(q_extra.`is_archived`, 0) = 0
+                  AND q_extra.`question_new` = :qn
+                  AND q_extra.`question_verify` = :qv
+            ');
+            $stmtDup->execute([
+                ':qn' => $def['question_new'],
+                ':qv' => $def['question_verify'],
+            ]);
+        }
+    } catch (Throwable $e) {
+    }
+}
+
+function gig_profiling_v2_archive_question(PDO $pdo, int $questionId): bool
+{
+    if ($questionId <= 0) {
+        return false;
+    }
+    gig_profiling_v2_ensure_question_columns($pdo);
+    $stmt = $pdo->prepare('
+        SELECT `id`, `target_column`, `is_catalog_default`
+        FROM `profiling_questions`
+        WHERE `id` = :id AND COALESCE(`is_archived`, 0) = 0
+        LIMIT 1
+    ');
+    $stmt->execute([':id' => $questionId]);
+    $row = $stmt->fetch(PDO::FETCH_ASSOC);
+    if (!is_array($row)) {
+        return false;
+    }
+    $upd = $pdo->prepare('
+        UPDATE `profiling_questions`
+        SET `is_active` = 0, `is_archived` = 1, `is_v2` = 0
+        WHERE `id` = :id
+    ');
+    $upd->execute([':id' => $questionId]);
+    if ((int)($row['is_catalog_default'] ?? 0) === 1) {
+        gig_profiling_v2_set_catalog_seed_skipped($pdo, (string)$row['target_column'], true);
+    }
+
+    return true;
+}
+
+function gig_profiling_v2_toggle_question_active(PDO $pdo, int $questionId): bool
+{
+    if ($questionId <= 0) {
+        return false;
+    }
+    $stmt = $pdo->prepare('
+        UPDATE `profiling_questions`
+        SET `is_active` = IF(`is_active` = 1, 0, 1)
+        WHERE `id` = :id AND `is_v2` = 1 AND COALESCE(`is_archived`, 0) = 0
+    ');
+    $stmt->execute([':id' => $questionId]);
+
+    return $stmt->rowCount() > 0;
 }
 
 function gig_profiling_v2_archive_legacy_questions(PDO $pdo): void
@@ -231,9 +386,14 @@ function gig_profiling_v2_sync_default_catalog(PDO $pdo): void
             $categoryId = (int)$pdo->lastInsertId();
         }
 
+        if (gig_profiling_v2_is_catalog_seed_skipped($pdo, $target)) {
+            continue;
+        }
+
         $find = $pdo->prepare('
             SELECT `id` FROM `profiling_questions`
             WHERE `target_column` = :tk AND `is_catalog_default` = 1
+              AND COALESCE(`is_archived`, 0) = 0
             LIMIT 1
         ');
         $find->execute([':tk' => $target]);
@@ -248,7 +408,6 @@ function gig_profiling_v2_sync_default_catalog(PDO $pdo): void
                     `input_type` = :it,
                     `options_json` = :opt,
                     `is_v2` = 1,
-                    `is_active` = 1,
                     `is_catalog_default` = 1
                 WHERE `id` = :id
             ');
@@ -326,6 +485,7 @@ function gig_profiling_v2_active_questions_grouped(PDO $pdo): array
         FROM `profiling_questions` q
         INNER JOIN `profiling_categories` c ON c.`id` = q.`category_id`
         WHERE q.`is_active` = 1 AND q.`is_v2` = 1
+          AND COALESCE(q.`is_archived`, 0) = 0
           AND q.`target_column` IN ('" . implode("','", array_map(static fn($k) => str_replace("'", "''", $k), gig_profiling_v2_target_keys())) . "')
         ORDER BY q.`is_catalog_default` DESC, q.`id` ASC
     ");
