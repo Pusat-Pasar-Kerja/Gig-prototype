@@ -631,6 +631,19 @@ $ppEvaluateUserMetrics = static function (array $userRow) use ($pdo, $ppSettings
     table-layout: fixed;
     width: 100%;
   }
+  .pp-questions-table th,
+  .pp-questions-table td {
+    padding-left: 10px;
+    padding-right: 10px;
+  }
+  .pp-questions-table th:first-child,
+  .pp-questions-table td:first-child {
+    padding-left: 14px;
+  }
+  .pp-questions-table th:last-child,
+  .pp-questions-table td:last-child {
+    padding-right: 14px;
+  }
   .pp-questions-table th {
     white-space: normal;
     line-height: 1.35;
@@ -638,6 +651,21 @@ $ppEvaluateUserMetrics = static function (array $userRow) use ($pdo, $ppSettings
   }
   .pp-questions-table td {
     vertical-align: top;
+    overflow: hidden;
+  }
+  .pp-questions-table .pp-q-cat-cell {
+    overflow: hidden;
+  }
+  .pp-questions-table .pp-chip-cat {
+    max-width: 100%;
+    box-sizing: border-box;
+    display: inline-block;
+    white-space: normal;
+    word-wrap: break-word;
+    overflow-wrap: break-word;
+    line-height: 1.35;
+    text-align: left;
+    hyphens: auto;
   }
   .pp-questions-table .pp-q-text-cell {
     font-size: 0.83rem;
@@ -650,13 +678,45 @@ $ppEvaluateUserMetrics = static function (array $userRow) use ($pdo, $ppSettings
     font-size: 0.78rem;
     line-height: 1.45;
     word-wrap: break-word;
-    overflow-wrap: anywhere;
+    overflow-wrap: break-word;
+    white-space: normal;
+  }
+  .pp-questions-table td.pp-q-actions-cell {
+    overflow: visible;
   }
   .pp-questions-table .pp-q-actions {
     display: flex;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
     align-items: center;
     gap: 6px;
+    width: 100%;
+    min-width: 0;
+  }
+  .pp-questions-table .pp-q-actions form {
+    flex: 0 0 auto;
+    margin: 0;
+  }
+  .pp-questions-table .pp-q-actions .pp-btn-sm {
+    padding: 5px 8px;
+    font-size: 0.72rem;
+    gap: 4px;
+    max-width: 100%;
+  }
+  .pp-questions-table .pp-q-actions .pp-btn-icon-danger {
+    flex-shrink: 0;
+    width: 29px;
+    height: 29px;
+  }
+  @media (max-width: 1280px) {
+    .pp-questions-table th,
+    .pp-questions-table td {
+      padding-left: 8px;
+      padding-right: 8px;
+    }
+    .pp-questions-table .pp-q-actions .pp-btn-sm {
+      padding: 5px 6px;
+      font-size: 0.7rem;
+    }
   }
   .verify-table-wrap.pp-questions-wrap {
     width: 100%;
@@ -734,6 +794,7 @@ $ppEvaluateUserMetrics = static function (array $userRow) use ($pdo, $ppSettings
     .pp-questions-table td {
       display: block;
       width: 100%;
+      overflow: visible;
     }
     .pp-questions-table tr {
       padding: 14px 16px;
@@ -1302,12 +1363,12 @@ $ppEvaluateUserMetrics = static function (array $userRow) use ($pdo, $ppSettings
       <table class="pp-table pp-questions-table">
         <colgroup>
           <col style="width:4%;" />
-          <col style="width:11%;" />
           <col style="width:13%;" />
-          <col style="width:28%;" />
-          <col style="width:28%;" />
+          <col style="width:14%;" />
+          <col style="width:25%;" />
+          <col style="width:25%;" />
           <col style="width:7%;" />
-          <col style="width:9%;" />
+          <col style="width:12%;" />
         </colgroup>
         <thead>
           <tr>
@@ -1333,7 +1394,7 @@ $ppEvaluateUserMetrics = static function (array $userRow) use ($pdo, $ppSettings
           <?php foreach ($pagedQuestions as $idx => $q): ?>
             <tr>
               <td style="font-weight:700;color:#475569;"><?php echo (int)($qOffset + $idx + 1); ?></td>
-              <td><span class="pp-chip pp-chip-cat"><?php echo htmlspecialchars((string)$q['category_name'], ENT_QUOTES, 'UTF-8'); ?></span></td>
+              <td class="pp-q-cat-cell"><span class="pp-chip pp-chip-cat"><?php echo htmlspecialchars((string)$q['category_name'], ENT_QUOTES, 'UTF-8'); ?></span></td>
               <td class="pp-q-target-cell"><?php echo htmlspecialchars((string)($ppV2TargetLabels[$q['target_column']] ?? $q['target_column']), ENT_QUOTES, 'UTF-8'); ?></td>
               <td class="pp-q-text-cell"><?php echo htmlspecialchars((string)$q['question_new'], ENT_QUOTES, 'UTF-8'); ?></td>
               <td class="pp-q-text-cell"><?php echo htmlspecialchars((string)$q['question_verify'], ENT_QUOTES, 'UTF-8'); ?></td>
@@ -1344,7 +1405,7 @@ $ppEvaluateUserMetrics = static function (array $userRow) use ($pdo, $ppSettings
                   <span class="pp-chip pp-chip-inactive">Nonaktif</span>
                 <?php endif; ?>
               </td>
-              <td>
+              <td class="pp-q-actions-cell">
                 <div class="pp-q-actions">
                   <form method="POST" action="dashboard-admin.php?tab=profiling" class="pp-question-confirm-form" style="display:inline;margin:0;" data-confirm="<?php echo !empty($q['is_active']) ? 'deactivate' : 'activate'; ?>">
                     <input type="hidden" name="tab" value="profiling" />
@@ -1356,12 +1417,17 @@ $ppEvaluateUserMetrics = static function (array $userRow) use ($pdo, $ppSettings
                     <input type="hidden" name="q_cat" value="<?php echo htmlspecialchars($qCatFilter, ENT_QUOTES, 'UTF-8'); ?>" />
                     <input type="hidden" name="q_status" value="<?php echo htmlspecialchars($qStatusFilter, ENT_QUOTES, 'UTF-8'); ?>" />
                     <input type="hidden" name="q_page" value="<?php echo (int)$qPage; ?>" />
-                    <button type="submit" class="pp-btn-sm">
+                    <button
+                      type="submit"
+                      class="pp-btn-sm"
+                      title="<?php echo !empty($q['is_active']) ? 'Nonaktifkan pertanyaan' : 'Aktifkan pertanyaan'; ?>"
+                      aria-label="<?php echo !empty($q['is_active']) ? 'Nonaktifkan pertanyaan' : 'Aktifkan pertanyaan'; ?>"
+                    >
                       <?php if (!empty($q['is_active'])): ?>
-                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="10" y1="15" x2="10" y2="9"/><line x1="14" y1="15" x2="14" y2="9"/></svg>
+                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="10" y1="15" x2="10" y2="9"/><line x1="14" y1="15" x2="14" y2="9"/></svg>
                         Nonaktifkan
                       <?php else: ?>
-                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polygon points="5 3 19 12 5 21 5 3"/></svg>
                         Aktifkan
                       <?php endif; ?>
                     </button>
