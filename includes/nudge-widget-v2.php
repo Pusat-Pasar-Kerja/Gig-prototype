@@ -8,6 +8,9 @@
  * lewat get_nudge.php?scope=v2 dan save_nudge.php.
  */
 declare(strict_types=1);
+
+require_once __DIR__ . '/profile-v2-location-picker.php';
+gig_profile_v2_location_picker_assets();
 ?>
 <style>
   /* =========================================================================
@@ -1984,65 +1987,52 @@ declare(strict_types=1);
     }
   }
 
+  function draftToLocState(d) {
+    d = d || {};
+    return {
+      location_type: d.locationType || 'Dalam Negeri',
+      province: d.province || '',
+      city: d.city || '',
+      district: d.district || '',
+      village: d.village || '',
+      country: d.country || '',
+      foreign_city: d.foreignCity || '',
+      location_display: d.locationDisplay || ''
+    };
+  }
+
+  function applyLocStateToDraft(d, loc) {
+    d.locationType = loc.location_type || 'Dalam Negeri';
+    d.province = loc.province || '';
+    d.city = loc.city || '';
+    d.district = loc.district || '';
+    d.village = loc.village || '';
+    d.country = loc.country || '';
+    d.foreignCity = loc.foreign_city || '';
+    d.locationDisplay = loc.location_display || '';
+    updateLocationDisplay(d);
+  }
+
+  function validateDraftLocation(d, required) {
+    if (window.GigPv2LocationPicker && GigPv2LocationPicker.isForeignLegacy(draftToLocState(d))) {
+      return '';
+    }
+    if (window.GigPv2LocationPicker) {
+      return GigPv2LocationPicker.validateDomestic(draftToLocState(d), required);
+    }
+    if (!required && !d.province && !d.city && !d.district && !d.village) return '';
+    if (d.province && d.city && d.district && d.village) return '';
+    return required
+      ? 'Silakan pilih lokasi lengkap (Kelurahan/Desa, Kecamatan, Kabupaten/Kota, Provinsi).'
+      : 'Lengkapi pemilihan lokasi hingga tingkat Kelurahan/Desa, atau kosongkan lokasi.';
+  }
+
   function renderLocationFieldsHtml(d) {
-    var isDomestic = (d.locationType || 'Dalam Negeri') !== 'Luar Negeri';
-    var html = '<div class="pp2-field">' +
-      '<label class="pp2-label">Tipe Lokasi' + (state.activeTarget === 'education' ? ' <span class="pp2-opt">(opsional)</span>' : ' <span class="pp2-req">*</span>') + '</label>' +
-      '<div class="pp2-radio-pills">' +
-        '<label class="pp2-radio-pill ' + (isDomestic ? 'is-checked' : '') + '">' +
-          '<input type="radio" name="pp2_loc_type" value="Dalam Negeri" ' + (isDomestic ? 'checked' : '') + ' /> Dalam Negeri' +
-        '</label>' +
-        '<label class="pp2-radio-pill ' + (!isDomestic ? 'is-checked' : '') + '">' +
-          '<input type="radio" name="pp2_loc_type" value="Luar Negeri" ' + (!isDomestic ? 'checked' : '') + ' /> Luar Negeri' +
-        '</label>' +
-      '</div>' +
-    '</div>';
-
-    html += '<div class="pp2-field">' +
-      '<label class="pp2-label">Lokasi' + (state.activeTarget === 'education' ? ' <span class="pp2-opt">(opsional)</span>' : ' <span class="pp2-req">*</span>') +
-      '<span class="pp2-preview-tag">Data Contoh / Preview</span></label>' +
-      '<div class="pp2-loc-box">';
-
-    if (isDomestic) {
-      var provinces = Object.keys(LOCATION_DOMESTIC_PREVIEW);
-      var cities = d.province && LOCATION_DOMESTIC_PREVIEW[d.province] ? Object.keys(LOCATION_DOMESTIC_PREVIEW[d.province]) : [];
-      var districts = (d.province && d.city && LOCATION_DOMESTIC_PREVIEW[d.province] && LOCATION_DOMESTIC_PREVIEW[d.province][d.city])
-        ? Object.keys(LOCATION_DOMESTIC_PREVIEW[d.province][d.city]) : [];
-      var villages = (d.province && d.city && d.district && LOCATION_DOMESTIC_PREVIEW[d.province][d.city][d.district])
-        ? LOCATION_DOMESTIC_PREVIEW[d.province][d.city][d.district] : [];
-
-      html += '<div class="pp2-loc-grid">' +
-        '<select class="pp2-select" id="pp2LocProv"><option value="">-- Provinsi --</option>' +
-          provinces.map(function (p) { return '<option value="' + esc(p) + '"' + (d.province === p ? ' selected' : '') + '>' + esc(p) + '</option>'; }).join('') +
-        '</select>' +
-        '<select class="pp2-select" id="pp2LocCity"' + (cities.length === 0 ? ' disabled' : '') + '><option value="">-- Kab/Kota --</option>' +
-          cities.map(function (c) { return '<option value="' + esc(c) + '"' + (d.city === c ? ' selected' : '') + '>' + esc(c) + '</option>'; }).join('') +
-        '</select>' +
-        '<select class="pp2-select" id="pp2LocDist"' + (districts.length === 0 ? ' disabled' : '') + '><option value="">-- Kecamatan --</option>' +
-          districts.map(function (dist) { return '<option value="' + esc(dist) + '"' + (d.district === dist ? ' selected' : '') + '>' + esc(dist) + '</option>'; }).join('') +
-        '</select>' +
-        '<select class="pp2-select" id="pp2LocVill"' + (villages.length === 0 ? ' disabled' : '') + '><option value="">-- Kelurahan/Desa --</option>' +
-          villages.map(function (v) { return '<option value="' + esc(v) + '"' + (d.village === v ? ' selected' : '') + '>' + esc(v) + '</option>'; }).join('') +
-        '</select>' +
-      '</div>';
-    } else {
-      var countries = Object.keys(LOCATION_OVERSEAS_PREVIEW);
-      var fCities = d.country && LOCATION_OVERSEAS_PREVIEW[d.country] ? LOCATION_OVERSEAS_PREVIEW[d.country] : [];
-      html += '<div class="pp2-loc-grid">' +
-        '<select class="pp2-select" id="pp2LocCountry"><option value="">-- Negara --</option>' +
-          countries.map(function (c) { return '<option value="' + esc(c) + '"' + (d.country === c ? ' selected' : '') + '>' + esc(c) + '</option>'; }).join('') +
-        '</select>' +
-        '<select class="pp2-select" id="pp2LocForeignCity"' + (fCities.length === 0 ? ' disabled' : '') + '><option value="">-- Kota/Wilayah --</option>' +
-          fCities.map(function (fc) { return '<option value="' + esc(fc) + '"' + (d.foreignCity === fc ? ' selected' : '') + '>' + esc(fc) + '</option>'; }).join('') +
-        '</select>' +
-      '</div>';
+    var optional = state.activeTarget === 'education';
+    if (window.GigPv2LocationPicker && typeof GigPv2LocationPicker.fieldHtml === 'function') {
+      return GigPv2LocationPicker.fieldHtml('pp2LocFieldRoot', optional, false);
     }
-
-    if (d.locationDisplay) {
-      html += '<div class="pp2-loc-summary">Lokasi terpilih: <strong>' + esc(d.locationDisplay) + '</strong></div>';
-    }
-    html += '</div></div>';
-    return html;
+    return '';
   }
 
   function buildMonthYearHtml(label, monthId, yearId, monthVal, yearVal, required, disabled, useYearSelect) {
@@ -2669,6 +2659,8 @@ declare(strict_types=1);
           }
         }
       } else if (state.step === 2) {
+        var eduLocErr = validateDraftLocation(d, false);
+        if (eduLocErr) return eduLocErr;
         if (!d.startYear || String(d.startYear).length !== 4) return 'Tahun mulai wajib diisi (4 digit).';
         if (!d.endYear || String(d.endYear).length !== 4) return 'Tahun selesai atau perkiraan wajib diisi (4 digit).';
         if (Number(d.endYear) < Number(d.startYear)) return 'Tahun selesai tidak boleh lebih kecil dari tahun mulai.';
@@ -2681,11 +2673,8 @@ declare(strict_types=1);
         if (!d.company || !d.company.trim()) return 'Nama perusahaan wajib diisi.';
         if (!d.workType) return 'Tipe pekerjaan wajib dipilih.';
       } else if (state.step === 2) {
-        if (d.locationType === 'Luar Negeri') {
-          if (!d.country || !d.foreignCity) return 'Silakan lengkapi lokasi luar negeri.';
-        } else {
-          if (!d.province || !d.city) return 'Silakan lengkapi minimal Provinsi dan Kab/Kota.';
-        }
+        var workLocErr = validateDraftLocation(d, true);
+        if (workLocErr) return workLocErr;
         if (!d.startMonth || !d.startYear) return 'Tanggal mulai (bulan dan tahun) wajib diisi.';
         if (!d.isCurrent && (!d.endMonth || !d.endYear)) {
           return 'Tanggal berakhir wajib diisi kecuali Anda masih bekerja.';
@@ -2700,11 +2689,8 @@ declare(strict_types=1);
         if (!d.kejuruan) return 'Kejuruan wajib dipilih.';
         if (!d.subKejuruan) return 'Sub Kejuruan wajib dipilih.';
       } else if (state.step === 2) {
-        if (d.locationType === 'Luar Negeri') {
-          if (!d.country || !d.foreignCity) return 'Silakan lengkapi lokasi luar negeri.';
-        } else {
-          if (!d.province || !d.city) return 'Silakan lengkapi minimal Provinsi dan Kab/Kota.';
-        }
+        var trnLocErr = validateDraftLocation(d, true);
+        if (trnLocErr) return trnLocErr;
         if (!d.startMonth || !d.startYear) return 'Tanggal mulai (bulan dan tahun) wajib diisi.';
         if (!d.endMonth || !d.endYear) return 'Tanggal berakhir (bulan dan tahun) wajib diisi.';
       }
@@ -2933,13 +2919,18 @@ declare(strict_types=1);
   }
 
   function updateLocationDisplay(d) {
-    if (d.locationType === 'Luar Negeri') {
-      var parts = [d.foreignCity, d.country].filter(Boolean);
-      d.locationDisplay = parts.join(', ');
-    } else {
-      var partsDom = [d.village, d.district, d.city, d.province].filter(Boolean);
-      d.locationDisplay = partsDom.join(', ');
+    if (window.GigPv2LocationPicker && GigPv2LocationPicker.isForeignLegacy(draftToLocState(d))) {
+      if (!d.locationDisplay) {
+        d.locationDisplay = GigPv2LocationPicker.formatDisplay(d.foreignCity, '', '', d.country);
+      }
+      return;
     }
+    if (window.GigPv2LocationPicker) {
+      d.locationDisplay = GigPv2LocationPicker.formatDisplay(d.village, d.district, d.city, d.province);
+      return;
+    }
+    var partsDom = [d.village, d.district, d.city, d.province].filter(Boolean);
+    d.locationDisplay = partsDom.join(', ');
   }
 
   function bindDynamicEvents() {
@@ -3382,63 +3373,17 @@ declare(strict_types=1);
       if (aDesc) aDesc.addEventListener('input', function () { d.description = aDesc.value; });
     }
 
-    // Shared Location Hierarchy Bindings
-    document.querySelectorAll('input[name="pp2_loc_type"]').forEach(function (radio) {
-      radio.addEventListener('change', function () {
-        d.locationType = radio.value;
-        d.province = ''; d.city = ''; d.district = ''; d.village = '';
-        d.country = ''; d.foreignCity = '';
-        updateLocationDisplay(d);
-        renderAll();
-      });
-    });
-    var locProv = document.getElementById('pp2LocProv');
-    if (locProv) {
-      locProv.addEventListener('change', function () {
-        d.province = locProv.value; d.city = ''; d.district = ''; d.village = '';
-        updateLocationDisplay(d);
-        renderAll();
-      });
-    }
-    var locCity = document.getElementById('pp2LocCity');
-    if (locCity) {
-      locCity.addEventListener('change', function () {
-        d.city = locCity.value; d.district = ''; d.village = '';
-        updateLocationDisplay(d);
-        renderAll();
-      });
-    }
-    var locDist = document.getElementById('pp2LocDist');
-    if (locDist) {
-      locDist.addEventListener('change', function () {
-        d.district = locDist.value; d.village = '';
-        updateLocationDisplay(d);
-        renderAll();
-      });
-    }
-    var locVill = document.getElementById('pp2LocVill');
-    if (locVill) {
-      locVill.addEventListener('change', function () {
-        d.village = locVill.value;
-        updateLocationDisplay(d);
-        renderAll();
-      });
-    }
-    var locCountry = document.getElementById('pp2LocCountry');
-    if (locCountry) {
-      locCountry.addEventListener('change', function () {
-        d.country = locCountry.value; d.foreignCity = '';
-        updateLocationDisplay(d);
-        renderAll();
-      });
-    }
-    var locFCity = document.getElementById('pp2LocForeignCity');
-    if (locFCity) {
-      locFCity.addEventListener('change', function () {
-        d.foreignCity = locFCity.value;
-        updateLocationDisplay(d);
-        renderAll();
-      });
+    var locRoot = document.getElementById('pp2LocFieldRoot');
+    if (locRoot && window.GigPv2LocationPicker && d) {
+      GigPv2LocationPicker.syncRoot(
+        locRoot,
+        function () { return draftToLocState(d); },
+        function (next) { applyLocStateToDraft(d, next); },
+        {
+          optional: state.activeTarget === 'education',
+          onChange: function (next) { applyLocStateToDraft(d, next); }
+        }
+      );
     }
 
     // Shared File Upload Bindings (with F.5 & F.6 validation)

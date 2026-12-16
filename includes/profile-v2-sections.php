@@ -13,6 +13,8 @@ $pv2Ready = !empty($profileV2['ready']);
 $pv2Msg = trim((string)($pv2Msg ?? ''));
 $pv2Months = gig_profile_v2_months();
 $pv2Kejuruan = gig_profile_v2_kejuruan();
+require_once __DIR__ . '/profile-v2-location-picker.php';
+gig_profile_v2_location_picker_assets();
 
 $pv2Opt = static function (array $options, string $selected = ''): string {
     $html = '';
@@ -442,21 +444,8 @@ $pv2Doc = static function (array $row): string {
       </div>
 
       <div data-pv2-panel="location" hidden>
-        <div class="pv2-field">
-          <label>Tipe lokasi <span id="pv2LocReq"></span> <span style="color:#64748b;font-weight:600;">Data contoh / preview</span></label>
-          <label class="pv2-check"><input type="radio" name="location_type" value="Dalam Negeri" data-field="location_type" checked /> Dalam Negeri</label>
-          <label class="pv2-check"><input type="radio" name="location_type" value="Luar Negeri" data-field="location_type" /> Luar Negeri</label>
-        </div>
-        <div class="pv2-grid" id="pv2LocDomestic">
-          <div class="pv2-field"><label>Provinsi</label><select class="pv2-control" name="province" data-field="province"><option value="">-- Provinsi --</option></select></div>
-          <div class="pv2-field"><label>Kab/Kota</label><select class="pv2-control" name="city" data-field="city"><option value="">-- Kab/Kota --</option></select></div>
-          <div class="pv2-field"><label>Kecamatan</label><select class="pv2-control" name="district" data-field="district"><option value="">-- Kecamatan --</option></select></div>
-          <div class="pv2-field"><label>Kelurahan/Desa</label><select class="pv2-control" name="village" data-field="village"><option value="">-- Kelurahan/Desa --</option></select></div>
-        </div>
-        <div class="pv2-grid" id="pv2LocForeign" hidden>
-          <div class="pv2-field"><label>Negara</label><select class="pv2-control" name="country" data-field="country"><option value="">-- Negara --</option></select></div>
-          <div class="pv2-field"><label>Kota/wilayah</label><select class="pv2-control" name="foreign_city" data-field="foreign_city"><option value="">-- Kota/Wilayah --</option></select></div>
-        </div>
+        <p style="margin:0 0 8px;color:#64748b;font-size:0.82rem;font-weight:600;">Data contoh / preview — pilih lokasi dalam satu langkah bertingkat.</p>
+        <?php echo gig_profile_v2_location_field_html('pv2LocFieldRoot', false, true); ?>
       </div>
       <datalist id="pv2LanguageList">
         <?php foreach (['Bahasa Indonesia', 'English (Bahasa Inggris)', 'Mandarin (Bahasa Mandarin)', 'Bahasa Jepang', 'Bahasa Korea', 'Bahasa Arab', 'Bahasa Jerman', 'Bahasa Prancis', 'Bahasa Jawa', 'Bahasa Sunda'] as $pv2Lang): ?>
@@ -495,23 +484,6 @@ $pv2Doc = static function (array $row): string {
 <script>
 (function () {
   var kejuruan = <?php echo json_encode($pv2Kejuruan, JSON_UNESCAPED_UNICODE); ?>;
-  var domesticTree = {
-    'DKI Jakarta': {
-      'Kota Adm. Jakarta Pusat': { 'Menteng': ['Pegangsaan', 'Menteng', 'Cikini'], 'Tanah Abang': ['Bendungan Hilir', 'Karet Tengsin', 'Gelora'] },
-      'Kota Adm. Jakarta Selatan': { 'Kebayoran Baru': ['Senayan', 'Melawai', 'Selong'], 'Setiabudi': ['Karet', 'Kuningan Timur', 'Karet Semanggi'] }
-    },
-    'Jawa Barat': {
-      'Kota Depok': { 'Beji': ['Pondok Cina', 'Beji', 'Kemiri Muka'] },
-      'Kota Bandung': { 'Coblong': ['Lebak Siliwangi', 'Dago', 'Sadang Serang'] }
-    },
-    'Jawa Timur': { 'Kota Surabaya': { 'Gubeng': ['Airlangga', 'Gubeng', 'Kertajaya'] } }
-  };
-  var overseasTree = {
-    'Singapura': ['Central Region', 'West Region', 'East Region'],
-    'Jepang': ['Tokyo', 'Osaka', 'Aichi (Nagoya)'],
-    'Malaysia': ['Kuala Lumpur', 'Selangor', 'Penang'],
-    'Australia': ['Sydney (NSW)', 'Melbourne (VIC)']
-  };
   function escHtml(value) {
     return String(value).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
   }
@@ -521,40 +493,31 @@ $pv2Doc = static function (array $row): string {
       return '<option value="' + safe + '"' + (item === selected ? ' selected' : '') + '>' + safe + '</option>';
     }).join('');
   }
-  function refreshLocation(row) {
+  var pv2LocState = {};
+  function readLocFromRow(row) {
     row = row || {};
-    var type = row.location_type || 'Dalam Negeri';
-    form.querySelectorAll('input[name="location_type"]').forEach(function (el) { el.checked = el.value === type; });
-    var foreign = type === 'Luar Negeri';
-    document.getElementById('pv2LocDomestic').hidden = foreign;
-    document.getElementById('pv2LocForeign').hidden = !foreign;
-    var provSel = form.querySelector('select[name="province"]');
-    var citySel = form.querySelector('select[name="city"]');
-    var distSel = form.querySelector('select[name="district"]');
-    var villSel = form.querySelector('select[name="village"]');
-    var countrySel = form.querySelector('select[name="country"]');
-    var foreignSel = form.querySelector('select[name="foreign_city"]');
-    var cities = row.province && domesticTree[row.province] ? Object.keys(domesticTree[row.province]) : [];
-    var districts = row.province && row.city && domesticTree[row.province] && domesticTree[row.province][row.city] ? Object.keys(domesticTree[row.province][row.city]) : [];
-    var villages = row.province && row.city && row.district && domesticTree[row.province][row.city] && domesticTree[row.province][row.city][row.district] ? domesticTree[row.province][row.city][row.district] : [];
-    provSel.innerHTML = optionHtml(Object.keys(domesticTree), row.province || '');
-    citySel.innerHTML = optionHtml(cities, row.city || '');
-    distSel.innerHTML = optionHtml(districts, row.district || '');
-    villSel.innerHTML = optionHtml(villages, row.village || '');
-    countrySel.innerHTML = optionHtml(Object.keys(overseasTree), row.country || '');
-    foreignSel.innerHTML = optionHtml(row.country && overseasTree[row.country] ? overseasTree[row.country] : [], row.foreign_city || '');
-  }
-  function currentLocation() {
-    var checked = form.querySelector('input[name="location_type"]:checked');
     return {
-      location_type: checked ? checked.value : 'Dalam Negeri',
-      province: form.querySelector('select[name="province"]').value,
-      city: form.querySelector('select[name="city"]').value,
-      district: form.querySelector('select[name="district"]').value,
-      village: form.querySelector('select[name="village"]').value,
-      country: form.querySelector('select[name="country"]').value,
-      foreign_city: form.querySelector('select[name="foreign_city"]').value
+      location_type: row.location_type || 'Dalam Negeri',
+      province: row.province || '',
+      city: row.city || '',
+      district: row.district || '',
+      village: row.village || '',
+      country: row.country || '',
+      foreign_city: row.foreign_city || '',
+      location_display: row.location_display || ''
     };
+  }
+  function refreshLocation(row, target) {
+    pv2LocState = readLocFromRow(row);
+    var locRoot = document.getElementById('pv2LocFieldRoot');
+    if (!locRoot || !window.GigPv2LocationPicker) return;
+    var optional = target === 'education';
+    GigPv2LocationPicker.syncRoot(
+      locRoot,
+      function () { return pv2LocState; },
+      function (next) { pv2LocState = next; },
+      { optional: optional }
+    );
   }
   var backdrop = document.getElementById('pv2Backdrop');
   var form = document.getElementById('pv2Form');
@@ -648,9 +611,14 @@ $pv2Doc = static function (array $row): string {
     } else {
       fillSub('', '');
     }
-    var locReq = document.getElementById('pv2LocReq');
-    if (locReq) locReq.textContent = target === 'education' ? '(opsional)' : '*';
-    refreshLocation(row || { location_type: 'Dalam Negeri' });
+    refreshLocation(row || { location_type: 'Dalam Negeri' }, target);
+    var locRoot = document.getElementById('pv2LocFieldRoot');
+    if (locRoot) {
+      var locLabel = locRoot.querySelector('[data-gig-loc-picker] label');
+      if (locLabel) {
+        locLabel.innerHTML = 'Lokasi <span style="color:#64748b;font-weight:600;">' + (target === 'education' ? '(opsional)' : '*') + '</span>';
+      }
+    }
     syncConditional();
     backdrop.classList.add('is-open');
   }
@@ -667,6 +635,13 @@ $pv2Doc = static function (array $row): string {
     }
   }
   form.addEventListener('submit', function () {
+    if (window.GigPv2LocationPicker && pv2LocState) {
+      ['location_type', 'province', 'city', 'district', 'village', 'country', 'foreign_city'].forEach(function (key) {
+        form.querySelectorAll('[data-gig-loc="' + key + '"]').forEach(function (input) {
+          input.value = pv2LocState[key] == null ? '' : String(pv2LocState[key]);
+        });
+      });
+    }
     document.querySelectorAll('[data-pv2-panel]').forEach(function (panel) {
       var inactive = panel.hidden;
       panel.querySelectorAll('input, select, textarea').forEach(function (el) {
@@ -690,21 +665,6 @@ $pv2Doc = static function (array $row): string {
   });
   var kej = document.getElementById('pv2Kejuruan');
   if (kej) kej.addEventListener('change', function () { fillSub(kej.value, ''); });
-  form.querySelectorAll('input[name="location_type"]').forEach(function (el) {
-    el.addEventListener('change', function () { refreshLocation(currentLocation()); });
-  });
-  form.querySelector('select[name="province"]').addEventListener('change', function () {
-    var loc = currentLocation(); loc.city = ''; loc.district = ''; loc.village = ''; refreshLocation(loc);
-  });
-  form.querySelector('select[name="city"]').addEventListener('change', function () {
-    var loc = currentLocation(); loc.district = ''; loc.village = ''; refreshLocation(loc);
-  });
-  form.querySelector('select[name="district"]').addEventListener('change', function () {
-    var loc = currentLocation(); loc.village = ''; refreshLocation(loc);
-  });
-  form.querySelector('select[name="country"]').addEventListener('change', function () {
-    var loc = currentLocation(); loc.foreign_city = ''; refreshLocation(loc);
-  });
   document.getElementById('pv2Cancel').addEventListener('click', function () { backdrop.classList.remove('is-open'); });
   backdrop.addEventListener('click', function (event) { if (event.target === backdrop) backdrop.classList.remove('is-open'); });
   var maritalBtn = document.getElementById('pv2MaritalEdit');
