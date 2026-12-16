@@ -2860,7 +2860,8 @@ window.PP2_LIVE = {
       .then(function (res) { return res.json(); });
   }
 
-  function applyLivePayload(data) {
+  function applyLivePayload(data, opts) {
+    opts = opts || {};
     if (!data) return;
     if (data.profile) state.profile = data.profile;
     state.snoozed = {};
@@ -2873,7 +2874,9 @@ window.PP2_LIVE = {
     state.quotaReached = Boolean(data.schedule && data.schedule.quota_reached) || data.status === 'completed_today';
     state.showFab = !data.schedule || data.schedule.show_fab_button !== false;
     if (!state.serverQuestion) {
-      state.isOpen = false;
+      if (!opts.keepPopupOpen) {
+        state.isOpen = false;
+      }
       state.showFab = false;
     }
     if (state.serverQuestion && CATALOG[state.serverQuestion.target_key]) {
@@ -3792,6 +3795,7 @@ window.PP2_LIVE = {
   var liveAutoTimer = null;
   var livePageActive = true;
   var userEngaged = false;
+  var autoScrollBaselineY = 0;
 
   function cancelAutoPopup() {
     if (liveAutoTimer) {
@@ -3826,11 +3830,10 @@ window.PP2_LIVE = {
         markUserEngaged();
       }
     }, true);
-    var scrollCancelPending = false;
     window.addEventListener('scroll', function () {
-      if (scrollCancelPending || userEngaged) return;
-      if ((window.scrollY || 0) < 48) return;
-      scrollCancelPending = true;
+      if (userEngaged || !livePageActive) return;
+      var y = window.scrollY || 0;
+      if (Math.abs(y - autoScrollBaselineY) < 40) return;
       markUserEngaged();
     }, { passive: true });
     window.addEventListener('pagehide', function () {
@@ -3839,27 +3842,30 @@ window.PP2_LIVE = {
     });
   }
 
-  function shouldOpenAutoPopup(data) {
+  function scheduleAllowsAutoPopup(data) {
     if (!data || !data.storage_ready || !data.data) return false;
-    if (data.auto_displayed) return true;
-    return !!(data.schedule && data.schedule.should_auto_show);
+    var sch = data.schedule || {};
+    if (sch.is_enabled === false || sch.quota_reached) return false;
+    return !!sch.should_auto_show;
   }
 
   function commitAutoShow() {
-    if (!livePageActive || userEngaged || state.quotaReached) {
+    if (!livePageActive || userEngaged || state.quotaReached || !state.serverQuestion || !state.liveCanAutoShow) {
       return Promise.resolve();
     }
+    state.isOpen = true;
+    state.liveCanAutoShow = false;
+    logAction('Pop-up otomatis ditampilkan');
+    renderAll();
     return fetch('get_nudge.php?scope=v2&trigger=auto', { credentials: 'same-origin', cache: 'no-store' })
       .then(function (res) { return res.json(); })
       .then(function (data) {
         if (!data || userEngaged || !livePageActive) return;
-        applyLivePayload(data);
-        if (shouldOpenAutoPopup(data)) {
-          state.isOpen = true;
-          state.liveCanAutoShow = false;
-          logAction('Pop-up otomatis ditampilkan');
-        }
+        applyLivePayload(data, { keepPopupOpen: true });
         renderAll();
+      })
+      .catch(function () {
+        /* Pop-up tetap terbuka; penghitung server dicatat pada percobaan berikutnya jika perlu */
       });
   }
 
@@ -3888,17 +3894,20 @@ window.PP2_LIVE = {
         }
         applyLivePayload(data);
         state.isOpen = false;
+        autoScrollBaselineY = window.scrollY || 0;
         if (data.status === 'completed_today' || state.quotaReached) {
           state.showFab = false;
           state.liveCanAutoShow = false;
         } else {
-          state.liveCanAutoShow = Boolean(
-            data.storage_ready && data.schedule && data.schedule.should_auto_show && data.data
-          );
+          state.liveCanAutoShow = scheduleAllowsAutoPopup(data);
         }
-        logAction(data.status === 'storage_pending'
-          ? 'Menunggu penyimpanan profil terstruktur'
-          : 'Data pop-up diselaraskan dengan halaman Profil');
+        if (data.status === 'storage_pending') {
+          logAction('Menunggu penyimpanan profil terstruktur');
+        } else if (!state.liveCanAutoShow && data.schedule) {
+          logAction('Pop-up otomatis tidak dijadwalkan: ' + (data.schedule.reason || 'tidak memenuhi syarat'));
+        } else {
+          logAction('Data pop-up diselaraskan dengan halaman Profil');
+        }
         renderAll();
         if (state.liveCanAutoShow) {
           scheduleAutoPopup();

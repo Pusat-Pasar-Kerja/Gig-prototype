@@ -1325,9 +1325,11 @@ function gig_profile_v2_nudge_get(PDO $pdo): void
         'snoozed' => $state['snoozed'],
         'auto_displayed' => $autoDisplayed,
         'schedule' => [
+            'is_enabled' => (int)($settings['is_enabled'] ?? 1) === 1,
             'quota_reached' => (bool)$schedule['quota_reached'],
             'should_auto_show' => (((bool)$schedule['should_auto_show'] && $question !== null) || $autoDisplayed),
             'show_fab_button' => (int)$settings['show_fab_button'] === 1 && !$schedule['quota_reached'],
+            'shown_today' => (int)($schedule['shown_today'] ?? 0),
             'reason' => (string)$schedule['reason'],
         ],
         'data' => $question,
