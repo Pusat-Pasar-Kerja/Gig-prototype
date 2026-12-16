@@ -612,7 +612,7 @@ $testimonials = [
                     <div>
                       <h3>Admin Progressive Profiling</h3>
                       <p>Kelola kategori dan pertanyaan Profile Completion Nudge (New &amp; Verify).</p>
-                      <a href="dashboard-admin.php?tab=profiling" class="dasbor-card-btn">Kelola Pertanyaan</a>
+                      <a href="dashboard-admin.php?tab=profiling&amp;subtab=settings" class="dasbor-card-btn">Kelola Pertanyaan</a>
                     </div>
                   </div>
                 </article>
