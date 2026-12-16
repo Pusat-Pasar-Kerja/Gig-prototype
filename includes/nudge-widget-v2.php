@@ -651,6 +651,24 @@ gig_profile_v2_location_picker_assets();
   .pp2-mini-link.danger {
     color: #dc2626;
   }
+  .pp2-doc-remove-x {
+    flex-shrink: 0;
+    width: 28px;
+    height: 28px;
+    margin: 0;
+    padding: 0;
+    border: none;
+    border-radius: 8px;
+    background: transparent;
+    color: #64748b;
+    font-size: 1.25rem;
+    line-height: 1;
+    cursor: pointer;
+  }
+  .pp2-doc-remove-x:hover {
+    background: #fee2e2;
+    color: #b42318;
+  }
   .pp2-dropzone {
     display: flex;
     align-items: center;
@@ -2063,20 +2081,25 @@ gig_profile_v2_location_picker_assets();
   }
 
   function renderFileUploadHtml(label, fileId, docName, docSize, hint, optional) {
+    var certStyle = fileId === 'pp2CertFile';
     var html = '<div class="pp2-field">' +
       '<label class="pp2-label">' + esc(label) + (optional ? ' <span class="pp2-opt">(opsional)</span>' : '') + '</label>';
 
     if (docName) {
       var sizeLabel = docSize ? ' (' + (docSize >= 1048576 ? (docSize / 1048576).toFixed(2) + ' MB' : Math.round(docSize / 1024) + ' KB') + ')' : '';
       html += '<div class="pp2-existing-file">' +
-        '<span style="display:inline-flex;align-items:center;gap:6px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' +
+        '<span style="display:inline-flex;align-items:center;gap:6px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;">' +
           iconSvg('file', 15) + ' <span>' + esc(docName) + esc(sizeLabel) + '</span>' +
-        '</span>' +
-        '<span class="pp2-existing-file-actions">' +
+        '</span>';
+      if (certStyle) {
+        html += '<button type="button" class="pp2-doc-remove-x" id="pp2RemoveDocBtn" aria-label="Hapus dokumen">&times;</button>';
+      } else {
+        html += '<span class="pp2-existing-file-actions">' +
           '<button type="button" class="pp2-mini-link" id="pp2PreviewDocBtn">Lihat</button>' +
           '<button type="button" class="pp2-mini-link danger" id="pp2RemoveDocBtn">Hapus</button>' +
-        '</span>' +
-      '</div>';
+        '</span>';
+      }
+      html += '</div>';
     }
 
     html += '<label class="pp2-dropzone" for="' + fileId + '">' +
