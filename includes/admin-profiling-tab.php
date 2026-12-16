@@ -681,14 +681,16 @@ $ppEvaluateUserMetrics = static function (array $userRow) use ($pdo, $ppSettings
     overflow-wrap: break-word;
     white-space: normal;
   }
+  .pp-questions-table th.pp-q-actions-head,
   .pp-questions-table td.pp-q-actions-cell {
     overflow: visible;
+    padding-right: 16px;
   }
   .pp-questions-table .pp-q-actions {
     display: flex;
     flex-wrap: nowrap;
     align-items: center;
-    gap: 6px;
+    gap: 12px;
     width: 100%;
     min-width: 0;
   }
@@ -701,17 +703,28 @@ $ppEvaluateUserMetrics = static function (array $userRow) use ($pdo, $ppSettings
     font-size: 0.72rem;
     gap: 4px;
     max-width: 100%;
+    flex-shrink: 0;
   }
   .pp-questions-table .pp-q-actions .pp-btn-icon-danger {
     flex-shrink: 0;
-    width: 29px;
-    height: 29px;
+    box-sizing: border-box;
+    min-width: 36px;
+    min-height: 36px;
+    width: 36px;
+    height: 36px;
   }
   @media (max-width: 1280px) {
     .pp-questions-table th,
     .pp-questions-table td {
       padding-left: 8px;
       padding-right: 8px;
+    }
+    .pp-questions-table th.pp-q-actions-head,
+    .pp-questions-table td.pp-q-actions-cell {
+      padding-right: 16px;
+    }
+    .pp-questions-table .pp-q-actions {
+      gap: 10px;
     }
     .pp-questions-table .pp-q-actions .pp-btn-sm {
       padding: 5px 6px;
@@ -820,6 +833,12 @@ $ppEvaluateUserMetrics = static function (array $userRow) use ($pdo, $ppSettings
     .pp-questions-table td:nth-child(5)::before { content: 'Pertanyaan Verifikasi'; }
     .pp-questions-table td:nth-child(6)::before { content: 'Status'; }
     .pp-questions-table td:nth-child(7)::before { content: 'Aksi'; }
+    .pp-questions-table .pp-q-actions {
+      gap: 12px;
+    }
+    .pp-questions-table td.pp-q-actions-cell {
+      padding-right: 0;
+    }
   }
 
   /* Pagination Footer */
@@ -1365,10 +1384,10 @@ $ppEvaluateUserMetrics = static function (array $userRow) use ($pdo, $ppSettings
           <col style="width:4%;" />
           <col style="width:13%;" />
           <col style="width:14%;" />
-          <col style="width:25%;" />
-          <col style="width:25%;" />
+          <col style="width:24.5%;" />
+          <col style="width:24.5%;" />
           <col style="width:7%;" />
-          <col style="width:12%;" />
+          <col style="width:13%;" />
         </colgroup>
         <thead>
           <tr>
@@ -1378,7 +1397,7 @@ $ppEvaluateUserMetrics = static function (array $userRow) use ($pdo, $ppSettings
             <th>Pertanyaan Baru (question_new)</th>
             <th>Pertanyaan Verifikasi (question_verify)</th>
             <th>Status</th>
-            <th>Aksi</th>
+            <th class="pp-q-actions-head">Aksi</th>
           </tr>
         </thead>
         <tbody>
