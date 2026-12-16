@@ -444,8 +444,8 @@ $pv2Doc = static function (array $row): string {
       </div>
 
       <div data-pv2-panel="location" hidden>
-        <p style="margin:0 0 8px;color:#64748b;font-size:0.82rem;font-weight:600;">Data contoh / preview — pilih lokasi dalam satu langkah bertingkat.</p>
-        <?php echo gig_profile_v2_location_field_html('pv2LocFieldRoot', false, true); ?>
+        <p style="margin:0 0 8px;color:#64748b;font-size:0.82rem;font-weight:600;">Wilayah administratif Indonesia (Kemendagri) — pilih bertingkat dalam satu field.</p>
+        <div id="pv2LocFieldWrap"><?php echo gig_profile_v2_location_field_html('pv2LocFieldRoot', false, true); ?></div>
       </div>
       <datalist id="pv2LanguageList">
         <?php foreach (['Bahasa Indonesia', 'English (Bahasa Inggris)', 'Mandarin (Bahasa Mandarin)', 'Bahasa Jepang', 'Bahasa Korea', 'Bahasa Arab', 'Bahasa Jerman', 'Bahasa Prancis', 'Bahasa Jawa', 'Bahasa Sunda'] as $pv2Lang): ?>
@@ -516,7 +516,7 @@ $pv2Doc = static function (array $row): string {
       locRoot,
       function () { return pv2LocState; },
       function (next) { pv2LocState = next; },
-      { optional: optional }
+      { optional: optional, onChange: function (next) { pv2LocState = next; } }
     );
   }
   var backdrop = document.getElementById('pv2Backdrop');
@@ -612,13 +612,6 @@ $pv2Doc = static function (array $row): string {
       fillSub('', '');
     }
     refreshLocation(row || { location_type: 'Dalam Negeri' }, target);
-    var locRoot = document.getElementById('pv2LocFieldRoot');
-    if (locRoot) {
-      var locLabel = locRoot.querySelector('[data-gig-loc-picker] label');
-      if (locLabel) {
-        locLabel.innerHTML = 'Lokasi <span style="color:#64748b;font-weight:600;">' + (target === 'education' ? '(opsional)' : '*') + '</span>';
-      }
-    }
     syncConditional();
     backdrop.classList.add('is-open');
   }
