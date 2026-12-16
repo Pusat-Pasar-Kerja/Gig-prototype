@@ -1672,6 +1672,18 @@ declare(strict_types=1);
       iconSvg('shuffle', 15) + ' Pertanyaan Acak Lainnya</button>';
   }
 
+  function shouldShowRandomButton() {
+    return state.screen === 'question';
+  }
+
+  function renderRandomFooterHtml() {
+    return shouldShowRandomButton() ? randomButtonHtml() : '';
+  }
+
+  function isSingleStepIntroTarget(key) {
+    return key === 'marital_status' || key === 'language' || key === 'skills';
+  }
+
   function sameAsCurrentQuestion(question) {
     if (!question || !CATALOG[question.target_key]) return false;
     var mode = question.mode === 'verify' ? 'verify' : 'new';
@@ -1682,7 +1694,8 @@ declare(strict_types=1);
   }
 
   function initialScreen(key, mode) {
-    if (mode === 'verify' || CATALOG[key].isHistoryChoice || key === 'education') return 'question';
+    if (mode === 'verify') return 'question';
+    if (CATALOG[key].isHistoryChoice || key === 'education' || isSingleStepIntroTarget(key)) return 'question';
     return 'form';
   }
 
@@ -2240,7 +2253,9 @@ declare(strict_types=1);
     var html = '';
 
     if (key === 'marital_status') {
-      html += '<p class="pp2-question">' + esc(getQuestionText(key, state.isEditingExisting ? 'verify' : 'new')) + '</p>';
+      if (state.isEditingExisting) {
+        html += '<p class="pp2-question">' + esc(getQuestionText(key, 'verify')) + '</p>';
+      }
       html += '<div class="pp2-field">' +
         '<select class="pp2-select" id="pp2MaritalSelect">' +
           '<option value="">-- Pilih Jawaban --</option>' +
@@ -2250,7 +2265,9 @@ declare(strict_types=1);
         '</select>' +
       '</div>';
     } else if (key === 'skills') {
-      html += '<p class="pp2-question">' + esc(getQuestionText(key, state.isEditingExisting ? 'verify' : 'new')) + '</p>';
+      if (state.isEditingExisting) {
+        html += '<p class="pp2-question">' + esc(getQuestionText(key, 'verify')) + '</p>';
+      }
       html += '<div class="pp2-inner-card">' +
         '<div class="pp2-inner-title">Daftar Keahlian</div>' +
         '<div class="pp2-inner-sub">Ketik keahlian lalu pilih opsi yang muncul atau tambah keahlian baru.</div>' +
@@ -2267,7 +2284,9 @@ declare(strict_types=1);
         '<button type="button" class="pp2-btn pp2-btn-secondary" id="pp2AddAnotherSkillBtn" style="width:100%;margin-top:4px;">+ Tambah Keahlian Lainnya</button>' +
       '</div>';
     } else if (key === 'language') {
-      html += '<p class="pp2-question">' + esc(getQuestionText(key, state.isEditingExisting ? 'verify' : 'new')) + '</p>';
+      if (state.isEditingExisting) {
+        html += '<p class="pp2-question">' + esc(getQuestionText(key, 'verify')) + '</p>';
+      }
       html += '<div class="pp2-inner-card">' +
         '<div class="pp2-field">' +
           '<label class="pp2-label" for="pp2LangSearch">Bahasa <span class="pp2-req">*</span> <span class="pp2-preview-tag">Data Contoh / Preview</span></label>' +
@@ -2528,7 +2547,7 @@ declare(strict_types=1);
     // Mode Verify Summary Screen
     if (state.screen === 'question' && state.activeMode === 'verify') {
       bodyEl.innerHTML = renderVerificationSummary(key) + (state.formError ? '<div class="pp2-alert-err">' + esc(state.formError) + '</div>' : '') + renderSwitchNotice();
-      footerEl.innerHTML = randomButtonHtml();
+      footerEl.innerHTML = renderRandomFooterHtml();
       return;
     }
 
@@ -2538,7 +2557,17 @@ declare(strict_types=1);
         '<button type="button" class="pp2-btn pp2-btn-primary" id="pp2EducationContinue" style="width:100%;padding:12px 18px;">Lengkapi data pendidikan</button>' +
         (state.formError ? '<div class="pp2-alert-err">' + esc(state.formError) + '</div>' : '') +
         renderSwitchNotice();
-      footerEl.innerHTML = randomButtonHtml();
+      footerEl.innerHTML = renderRandomFooterHtml();
+      return;
+    }
+
+    if (state.screen === 'question' && state.activeMode === 'new' && isSingleStepIntroTarget(key)) {
+      bodyEl.innerHTML =
+        '<p class="pp2-question">' + esc(getQuestionText(key, 'new')) + '</p>' +
+        '<button type="button" class="pp2-btn pp2-btn-primary" id="pp2DirectFormContinue" style="width:100%;padding:12px 18px;">Lanjut mengisi</button>' +
+        (state.formError ? '<div class="pp2-alert-err">' + esc(state.formError) + '</div>' : '') +
+        renderSwitchNotice();
+      footerEl.innerHTML = renderRandomFooterHtml();
       return;
     }
 
@@ -2561,7 +2590,7 @@ declare(strict_types=1);
         (state.formError ? '<div class="pp2-alert-err">' + esc(state.formError) + '</div>' : '') +
         renderSwitchNotice();
 
-      footerEl.innerHTML = randomButtonHtml();
+      footerEl.innerHTML = renderRandomFooterHtml();
       return;
     }
 
@@ -2594,9 +2623,13 @@ declare(strict_types=1);
           '<button type="button" class="pp2-btn pp2-btn-secondary" id="pp2CancelFormBtn">Batal</button>' +
           '<button type="button" class="pp2-btn pp2-btn-primary" id="pp2SaveFormBtn">' + iconSvg('save', 15) + ' Simpan Perubahan</button>';
       } else {
-        footerEl.innerHTML =
-          randomButtonHtml() +
+        var singleFooter =
           '<div class="pp2-footer-right"><button type="button" class="pp2-btn pp2-btn-primary" id="pp2SaveFormBtn">' + iconSvg('save', 15) + ' Simpan Jawaban</button></div>';
+        if (isSingleStepIntroTarget(key)) {
+          singleFooter =
+            '<button type="button" class="pp2-btn pp2-btn-ghost" id="pp2CancelFormBtn">Batal</button>' + singleFooter;
+        }
+        footerEl.innerHTML = singleFooter;
       }
     }
   }
@@ -2914,16 +2947,27 @@ declare(strict_types=1);
     var d = state.screen === 'form' ? getActiveDraft() : null;
 
     // Choice cards (Ya, saya punya | Belum memiliki)
+    function continueFromQuestionIntro(logLabel) {
+      state.isEditingExisting = false;
+      state.step = 1;
+      state.screen = 'form';
+      state.formError = '';
+      state.switchNotice = '';
+      logAction(logLabel);
+      renderAll(true);
+    }
+
     var educationContinue = document.getElementById('pp2EducationContinue');
     if (educationContinue) {
       educationContinue.addEventListener('click', function () {
-        state.isEditingExisting = false;
-        state.step = 1;
-        state.screen = 'form';
-        state.formError = '';
-        state.switchNotice = '';
-        logAction('Lanjutkan mengisi data Pendidikan');
-        renderAll(true);
+        continueFromQuestionIntro('Lanjutkan mengisi data Pendidikan');
+      });
+    }
+
+    var directFormContinue = document.getElementById('pp2DirectFormContinue');
+    if (directFormContinue) {
+      directFormContinue.addEventListener('click', function () {
+        continueFromQuestionIntro('Lanjut mengisi ' + CATALOG[key].shortLabel + ' dari layar pertanyaan');
       });
     }
 
@@ -3103,7 +3147,7 @@ declare(strict_types=1);
           state.isEditingExisting = false;
           state.screen = 'question';
           logAction('Batal memperbarui ' + CATALOG[key].shortLabel + ' (kembali ke ringkasan)');
-        } else if (CATALOG[key].isHistoryChoice || key === 'education') {
+        } else if (CATALOG[key].isHistoryChoice || key === 'education' || isSingleStepIntroTarget(key)) {
           state.screen = 'question';
           logAction('Batal mengisi formulir ' + CATALOG[key].shortLabel);
         } else {
