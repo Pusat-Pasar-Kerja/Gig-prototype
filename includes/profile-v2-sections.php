@@ -43,7 +43,9 @@ $pv2Json = static function (array $row): string {
     return htmlspecialchars(json_encode($row, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP), ENT_QUOTES, 'UTF-8');
 };
 
-$pv2Actions = static function (string $target, array $row) use ($pv2Json): string {
+$pv2PencilIcon = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"></path><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"></path></svg>';
+
+$pv2Actions = static function (string $target, array $row) use ($pv2Json, $pv2PencilIcon): string {
     $id = (int)($row['id'] ?? 0);
     $legacyKey = trim((string)($row['legacy_key'] ?? ''));
     $canCompleteLegacy = $id <= 0
@@ -52,19 +54,13 @@ $pv2Actions = static function (string $target, array $row) use ($pv2Json): strin
     if ($id <= 0 && !$canCompleteLegacy) {
         return '';
     }
-    $label = !empty($row['needs_completion']) ? 'Lengkapi' : 'Ubah';
-    $edit = '<button type="button" class="btn-edit-item" data-pv2-edit="' . $pv2Json($row) . '" aria-label="' . $label . '">' . $label . '</button>';
-    if ($id <= 0) {
-        return '<div class="pv2-actions">' . $edit . '</div>';
-    }
-    return '<div class="pv2-actions">'
-        . $edit
-        . '<form method="post" class="pv2-delete-form" onsubmit="return confirm(\'Hapus data ini dari profil?\');">'
-        . '<input type="hidden" name="profile_v2_action" value="delete" />'
-        . '<input type="hidden" name="target_key" value="' . htmlspecialchars($target, ENT_QUOTES, 'UTF-8') . '" />'
-        . '<input type="hidden" name="entry_id" value="' . $id . '" />'
-        . '<button type="submit" class="pv2-delete">Hapus</button>'
-        . '</form></div>';
+    $label = !empty($row['needs_completion']) ? 'Lengkapi data' : 'Ubah data';
+    $payload = $row;
+    $payload['target_key'] = $target;
+    $title = htmlspecialchars($label, ENT_QUOTES, 'UTF-8');
+    return '<button type="button" class="btn-edit-item pv2-card-edit" data-pv2-target="'
+        . htmlspecialchars($target, ENT_QUOTES, 'UTF-8') . '" data-pv2-edit="' . $pv2Json($payload) . '"'
+        . ' title="' . $title . '" aria-label="' . $title . '">' . $pv2PencilIcon . '</button>';
 };
 
 $pv2Add = static function (string $target, string $label): string {
@@ -129,10 +125,18 @@ $pv2Doc = static function (array $row): string {
 };
 ?>
 <style>
-  .pv2-actions { display: flex; gap: 8px; align-items: center; margin-left: auto; }
-  .pv2-actions .btn-edit-item { position: static; width: auto; height: auto; padding: 4px 8px; font-size: 0.75rem; font-weight: 700; }
-  .pv2-delete-form { margin: 0; }
-  .pv2-delete { border: 0; background: transparent; color: #b42318; font-weight: 700; cursor: pointer; font-size: 0.75rem; }
+  .pv2-record-card { position: relative; padding-right: 40px; }
+  .pv2-card-edit { position: absolute; top: 0; right: 0; z-index: 2; width: 36px; height: 36px; margin: -6px -6px 0 0; padding: 0; color: #475569; transition: background-color 0.15s ease, color 0.15s ease; }
+  .pv2-card-edit:hover,
+  .pv2-card-edit:focus-visible { background-color: #f1f5f9; color: #0f172a; outline: none; box-shadow: 0 0 0 2px #dbeafe; }
+  .skill-pill.pv2-skill-card { position: relative; padding-right: 30px; min-height: 28px; height: auto; padding-top: 4px; padding-bottom: 4px; }
+  .skill-pill .pv2-card-edit { top: 50%; right: 2px; margin: 0; transform: translateY(-50%); width: 28px; height: 28px; }
+  .language-item.pv2-record-card { position: relative; padding-right: 44px; }
+  .pv2-delete-zone { margin-top: 20px; padding-top: 16px; border-top: 1px solid #fee2e2; }
+  .pv2-delete-zone[hidden] { display: none !important; }
+  .pv2-delete-hint { margin: 0 0 10px; font-size: 0.8rem; color: #64748b; }
+  .pv2-delete-btn { width: 100%; border: 1px solid #fecaca; background: #fff; color: #b42318; border-radius: 10px; padding: 11px 14px; font-weight: 700; font-size: 0.88rem; cursor: pointer; }
+  .pv2-delete-btn:hover { background: #fef2f2; border-color: #fca5a5; }
   .pv2-banner { margin: 0 0 16px; padding: 12px 14px; border-radius: 12px; background: #eff6ff; color: #1e3a8a; font-size: 0.86rem; }
   .pv2-flash { margin: 0 0 16px; padding: 12px 14px; border-radius: 12px; background: #ecfdf3; color: #166534; font-size: 0.86rem; }
   .pv2-backdrop { position: fixed; inset: 0; background: rgba(15, 23, 42, 0.45); z-index: 1200; display: none; align-items: flex-start; justify-content: center; padding: 32px 16px; overflow: auto; }
@@ -151,7 +155,8 @@ $pv2Doc = static function (array $row): string {
   .pv2-primary { border: 0; background: #1657c1; color: #fff; }
   .pv2-ghost { border: 1px solid #cbd5e1; background: #fff; }
   .pv2-check { display: flex; align-items: center; gap: 8px; font-size: 0.84rem; font-weight: 700; margin-bottom: 12px; }
-  .pv2-inline-edit { width: auto; height: auto; margin: 0 0 0 8px; padding: 2px 8px; font-size: 0.75rem; font-weight: 700; color: #1657c1; }
+  .pv2-marital-value { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .pv2-inline-edit { width: 32px; height: 32px; margin: 0 0 0 4px; padding: 0; color: #475569; }
   .pv2-legacy-note { margin: 0 0 12px; padding: 10px 12px; border-radius: 10px; background: #fff7ed; color: #9a3412; font-size: 0.82rem; }
   @media (max-width: 720px) { .pv2-grid { grid-template-columns: 1fr; } }
 </style>
@@ -175,10 +180,10 @@ $pv2Doc = static function (array $row): string {
     <ul class="experience-list">
       <?php foreach ($profileV2['experiences'] as $row): ?>
         <li class="experience-item">
-          <div class="exp-content">
+          <div class="exp-content pv2-record-card">
+            <?php echo $pv2Actions('work_experience', $row); ?>
             <div class="exp-role-row">
               <span class="exp-role"><?php echo htmlspecialchars((string)($row['job_title'] ?? ''), ENT_QUOTES, 'UTF-8'); ?></span>
-              <?php echo $pv2Actions('work_experience', $row); ?>
             </div>
             <div class="exp-company"><?php echo htmlspecialchars((string)($row['company_name'] ?? ''), ENT_QUOTES, 'UTF-8'); ?></div>
             <?php if (!empty($row['work_type'])): ?><div class="exp-period"><?php echo htmlspecialchars((string)$row['work_type'], ENT_QUOTES, 'UTF-8'); ?></div><?php endif; ?>
@@ -208,10 +213,10 @@ $pv2Doc = static function (array $row): string {
     <ul class="experience-list">
       <?php foreach ($profileV2['trainings'] as $row): ?>
         <li class="section-item">
-          <div class="exp-content">
+          <div class="exp-content pv2-record-card">
+            <?php echo $pv2Actions('training', $row); ?>
             <div class="exp-role-row">
               <span class="exp-role"><?php echo htmlspecialchars((string)($row['program_name'] ?? ''), ENT_QUOTES, 'UTF-8'); ?></span>
-              <?php echo $pv2Actions('training', $row); ?>
             </div>
             <div class="training-provider"><?php echo htmlspecialchars((string)($row['issuer_name'] ?? ''), ENT_QUOTES, 'UTF-8'); ?></div>
             <?php echo $pv2Period($row); ?>
@@ -241,10 +246,10 @@ $pv2Doc = static function (array $row): string {
     <ul class="experience-list">
       <?php foreach ($profileV2['educations'] as $row): ?>
         <li class="section-item">
-          <div class="exp-content">
+          <div class="exp-content pv2-record-card">
+            <?php echo $pv2Actions('education', $row); ?>
             <div class="exp-role-row">
               <span class="exp-role"><?php echo htmlspecialchars((string)($row['school_name'] ?? ''), ENT_QUOTES, 'UTF-8'); ?></span>
-              <?php echo $pv2Actions('education', $row); ?>
             </div>
             <div class="edu-degree"><?php echo htmlspecialchars(trim((string)($row['edu_level'] ?? '') . ' ' . (string)($row['major_name'] ?? '')), ENT_QUOTES, 'UTF-8'); ?><?php if (!empty($row['gpa'])): ?> · IPK <?php echo htmlspecialchars((string)$row['gpa'], ENT_QUOTES, 'UTF-8'); ?><?php endif; ?></div>
             <?php if (!empty($row['start_year'])): ?><div class="edu-period"><?php echo htmlspecialchars((string)$row['start_year'] . ' - ' . (string)($row['end_year'] ?? ''), ENT_QUOTES, 'UTF-8'); ?></div><?php endif; ?>
@@ -274,10 +279,10 @@ $pv2Doc = static function (array $row): string {
     <ul class="experience-list">
       <?php foreach ($profileV2['certifications'] as $row): ?>
         <li class="section-item">
-          <div class="exp-content">
+          <div class="exp-content pv2-record-card">
+            <?php echo $pv2Actions('certification', $row); ?>
             <div class="exp-role-row">
               <span class="exp-role"><?php echo htmlspecialchars((string)($row['program_name'] ?? ''), ENT_QUOTES, 'UTF-8'); ?></span>
-              <?php echo $pv2Actions('certification', $row); ?>
             </div>
             <div class="training-provider"><?php echo htmlspecialchars((string)($row['issuer_name'] ?? ''), ENT_QUOTES, 'UTF-8'); ?></div>
             <?php if (!empty($row['score_value'])): ?><div class="exp-period">Nilai <?php echo htmlspecialchars((string)$row['score_value'], ENT_QUOTES, 'UTF-8'); ?></div><?php endif; ?>
@@ -304,10 +309,10 @@ $pv2Doc = static function (array $row): string {
     <ul class="experience-list">
       <?php foreach ($profileV2['achievements'] as $row): ?>
         <li class="section-item">
-          <div class="exp-content">
+          <div class="exp-content pv2-record-card">
+            <?php echo $pv2Actions('achievement', $row); ?>
             <div class="exp-role-row">
               <span class="exp-role"><?php echo htmlspecialchars((string)($row['title_name'] ?? ''), ENT_QUOTES, 'UTF-8'); ?></span>
-              <?php echo $pv2Actions('achievement', $row); ?>
             </div>
             <div class="training-provider"><?php echo htmlspecialchars((string)($row['issuer_name'] ?? ''), ENT_QUOTES, 'UTF-8'); ?></div>
             <?php if (!empty($row['issue_year'])): ?><div class="exp-period"><?php echo htmlspecialchars(trim((string)($row['issue_month'] ?? '') . ' ' . (string)$row['issue_year']), ENT_QUOTES, 'UTF-8'); ?></div><?php endif; ?>
@@ -333,7 +338,7 @@ $pv2Doc = static function (array $row): string {
   <?php else: ?>
     <div class="skills-list">
       <?php foreach ($profileV2['skills'] as $row): ?>
-        <div class="skill-pill"><?php echo htmlspecialchars((string)($row['skill_name'] ?? ''), ENT_QUOTES, 'UTF-8'); ?> <?php echo $pv2Actions('skills', $row); ?></div>
+        <div class="skill-pill pv2-skill-card"><?php echo htmlspecialchars((string)($row['skill_name'] ?? ''), ENT_QUOTES, 'UTF-8'); ?><?php echo $pv2Actions('skills', $row); ?></div>
       <?php endforeach; ?>
     </div>
   <?php endif; ?>
@@ -352,12 +357,12 @@ $pv2Doc = static function (array $row): string {
   <?php else: ?>
     <ul class="language-list">
       <?php foreach ($profileV2['languages'] as $row): ?>
-        <li class="language-item">
+        <li class="language-item pv2-record-card">
+          <?php echo $pv2Actions('language', $row); ?>
           <div class="language-info">
             <div class="language-name"><?php echo htmlspecialchars((string)($row['language_name'] ?? ''), ENT_QUOTES, 'UTF-8'); ?></div>
             <div class="language-level"><?php echo htmlspecialchars((string)($row['language_level'] ?? ''), ENT_QUOTES, 'UTF-8'); ?></div>
           </div>
-          <?php echo $pv2Actions('language', $row); ?>
         </li>
       <?php endforeach; ?>
     </ul>
@@ -479,6 +484,15 @@ $pv2Doc = static function (array $row): string {
         <button type="submit" class="pv2-primary">Simpan</button>
       </div>
     </form>
+    <div class="pv2-delete-zone" id="pv2DeleteZone" hidden>
+      <p class="pv2-delete-hint" id="pv2DeleteHint">Menghapus riwayat akan memperbarui profil dan kelengkapan Progressive Profiling.</p>
+      <form method="post" id="pv2DeleteForm">
+        <input type="hidden" name="profile_v2_action" value="delete" />
+        <input type="hidden" name="target_key" id="pv2DeleteTarget" value="" />
+        <input type="hidden" name="entry_id" id="pv2DeleteEntryId" value="0" />
+        <button type="button" class="pv2-delete-btn" id="pv2DeleteBtn">Hapus Data</button>
+      </form>
+    </div>
   </div>
 </div>
 <script>
@@ -613,7 +627,65 @@ $pv2Doc = static function (array $row): string {
     }
     refreshLocation(row || { location_type: 'Dalam Negeri' }, target);
     syncConditional();
+    syncDeleteZone(target, row);
     backdrop.classList.add('is-open');
+  }
+  function recordLabel(target, row) {
+    row = row || {};
+    switch (target) {
+      case 'marital_status':
+        return row.marital_value || 'Status perkawinan';
+      case 'skills':
+        return row.skill_name || 'Keahlian';
+      case 'language':
+        return row.language_name || 'Bahasa';
+      case 'education': {
+        var eduParts = [row.school_name, row.edu_level, row.major_name].filter(function (part) { return !!part; });
+        return eduParts.length ? eduParts.join(' · ') : 'Pendidikan';
+      }
+      case 'training': {
+        var trn = [row.program_name, row.issuer_name].filter(function (part) { return !!part; });
+        return trn.length ? trn.join(' · ') : 'Pelatihan';
+      }
+      case 'work_experience': {
+        var exp = [row.job_title, row.company_name].filter(function (part) { return !!part; });
+        return exp.length ? exp.join(' · ') : 'Pengalaman kerja';
+      }
+      case 'certification': {
+        var cert = [row.program_name, row.issuer_name].filter(function (part) { return !!part; });
+        return cert.length ? cert.join(' · ') : 'Sertifikasi';
+      }
+      case 'achievement': {
+        var ach = [row.title_name, row.issuer_name].filter(function (part) { return !!part; });
+        return ach.length ? ach.join(' · ') : 'Pencapaian';
+      }
+      default:
+        return labels[target] || 'Data profil';
+    }
+  }
+  var currentEditRow = null;
+  var currentEditTarget = '';
+  function syncDeleteZone(target, row) {
+    var zone = document.getElementById('pv2DeleteZone');
+    var delTarget = document.getElementById('pv2DeleteTarget');
+    var delEntry = document.getElementById('pv2DeleteEntryId');
+    if (!zone || !delTarget || !delEntry) {
+      return;
+    }
+    var entryId = parseInt(entryInput.value, 10) || 0;
+    if (entryId > 0) {
+      zone.hidden = false;
+      delTarget.value = target;
+      delEntry.value = String(entryId);
+      currentEditRow = row;
+      currentEditTarget = target;
+    } else {
+      zone.hidden = true;
+      delTarget.value = '';
+      delEntry.value = '0';
+      currentEditRow = null;
+      currentEditTarget = '';
+    }
   }
   function syncConditional() {
     var current = form.querySelector('[data-field="is_current"]');
@@ -653,9 +725,22 @@ $pv2Doc = static function (array $row): string {
   });
   document.querySelectorAll('[data-pv2-edit]').forEach(function (btn) {
     btn.addEventListener('click', function () {
-      openForm(JSON.parse(btn.getAttribute('data-pv2-edit')).target_key, JSON.parse(btn.getAttribute('data-pv2-edit')));
+      var row = JSON.parse(btn.getAttribute('data-pv2-edit'));
+      var target = btn.getAttribute('data-pv2-target') || row.target_key;
+      openForm(target, row);
     });
   });
+  var deleteBtn = document.getElementById('pv2DeleteBtn');
+  var deleteForm = document.getElementById('pv2DeleteForm');
+  if (deleteBtn && deleteForm) {
+    deleteBtn.addEventListener('click', function () {
+      var label = recordLabel(currentEditTarget, currentEditRow);
+      if (!window.confirm('Hapus riwayat "' + label + '" dari profil?\n\nTindakan ini tidak dapat dibatalkan.')) {
+        return;
+      }
+      deleteForm.submit();
+    });
+  }
   var kej = document.getElementById('pv2Kejuruan');
   if (kej) kej.addEventListener('change', function () { fillSub(kej.value, ''); });
   document.getElementById('pv2Cancel').addEventListener('click', function () { backdrop.classList.remove('is-open'); });
