@@ -2201,8 +2201,8 @@ gig_profile_v2_location_picker_assets();
       var cList = state.profile.certification || [];
       var cIdx = getSelectedVerifyEntryIndex('certification');
       var c = cList[cIdx] || {};
-      var cPeriod = 'Dikeluarkan: ' + (c.issueMonth ? c.issueMonth + ' ' : '') + (c.issueYear || '-');
-      if (c.hasExpiry && (c.expiryMonth || c.expiryYear)) {
+      var cPeriod = 'Dimulai: ' + (c.issueMonth ? c.issueMonth + ' ' : '') + (c.issueYear || '-');
+      if (c.expiryMonth || c.expiryYear) {
         cPeriod += ' &bull; Berlaku s.d. ' + (c.expiryMonth ? c.expiryMonth + ' ' : '') + (c.expiryYear || '');
       }
       html += '<div class="pp2-summary-card">' +
@@ -2469,14 +2469,10 @@ gig_profile_v2_location_picker_assets();
         '</div>';
       } else {
         html += '<div class="pp2-inner-card">' +
-          '<div class="pp2-inner-title">Masa Berlaku &amp; Dokumen</div>' +
-          '<div class="pp2-inner-sub">Lengkapi tanggal terbit, masa berlaku (jika ada), dan dokumen sertifikasi.</div>' +
-          buildMonthYearHtml('Tanggal Dikeluarkan', 'pp2CertIssueM', 'pp2CertIssueY', d.issueMonth, d.issueYear, true, false, false) +
-          '<label style="display:inline-flex;align-items:center;gap:8px;font-size:0.8rem;font-weight:700;color:#1e293b;cursor:pointer;margin-bottom:8px;">' +
-            '<input type="checkbox" id="pp2CertHasExpiry" ' + (d.hasExpiry ? 'checked' : '') + ' style="width:15px;height:15px;accent-color:#2563eb;" />' +
-            '<span>Sertifikasi memiliki masa berlaku</span>' +
-          '</label>' +
-          buildMonthYearHtml('Tanggal Berakhir (jika memiliki masa berlaku)', 'pp2CertExpM', 'pp2CertExpY', d.expiryMonth, d.expiryYear, false, !d.hasExpiry, false) +
+          '<div class="pp2-inner-title">Tanggal &amp; Dokumen</div>' +
+          '<div class="pp2-inner-sub">Lengkapi tanggal dimulai, tanggal berakhir (opsional), dan dokumen sertifikasi.</div>' +
+          buildMonthYearHtml('Tanggal dimulai', 'pp2CertIssueM', 'pp2CertIssueY', d.issueMonth, d.issueYear, true, false, false) +
+          buildMonthYearHtml('Tanggal berakhir (opsional)', 'pp2CertExpM', 'pp2CertExpY', d.expiryMonth, d.expiryYear, false, false, false) +
           renderFileUploadHtml('Dokumen Sertifikasi', 'pp2CertFile', d.documentName, d.documentSize, liveMode ? 'Berkas diunggah ke profil. JPG, JPEG, PNG, atau PDF, maksimal 5 MB.' : 'Format: JPG/JPEG/PNG/PDF, maksimal 5 MB (Simulasi lokal, tidak diunggah ke server).', true) +
         '</div>';
       }
@@ -2707,9 +2703,9 @@ gig_profile_v2_location_picker_assets();
           }
         }
       } else if (state.step === 2) {
-        if (!d.issueMonth || !d.issueYear) return 'Tanggal dikeluarkan (bulan dan tahun) wajib diisi.';
-        if (d.hasExpiry && (!d.expiryMonth || !d.expiryYear)) {
-          return 'Lengkapi tanggal berakhir karena masa berlaku dicentang.';
+        if (!d.issueMonth || !d.issueYear) return 'Tanggal dimulai (bulan dan tahun) wajib diisi.';
+        if ((d.expiryMonth && !d.expiryYear) || (!d.expiryMonth && d.expiryYear)) {
+          return 'Jika diisi, tanggal berakhir (bulan dan tahun) harus lengkap.';
         }
       }
       return '';
@@ -3343,17 +3339,6 @@ gig_profile_v2_location_picker_assets();
       if (cIM) cIM.addEventListener('change', function () { d.issueMonth = cIM.value; });
       var cIY = document.getElementById('pp2CertIssueY');
       if (cIY) cIY.addEventListener('input', function () { d.issueYear = cIY.value; });
-      var cHasExp = document.getElementById('pp2CertHasExpiry');
-      if (cHasExp) {
-        cHasExp.addEventListener('change', function () {
-          d.hasExpiry = cHasExp.checked;
-          if (!d.hasExpiry) {
-            d.expiryMonth = '';
-            d.expiryYear = '';
-          }
-          renderAll();
-        });
-      }
       var cEM = document.getElementById('pp2CertExpM');
       if (cEM) cEM.addEventListener('change', function () { d.expiryMonth = cEM.value; });
       var cEY = document.getElementById('pp2CertExpY');

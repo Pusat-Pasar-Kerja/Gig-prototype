@@ -156,7 +156,7 @@ function gig_profile_v2_input_from_row(array $row): array
         'expiry_month' => $text('expiry_month'),
         'expiry_year' => $text('expiry_year'),
         'is_current' => !empty($row['is_current']) ? '1' : '',
-        'has_expiry' => !empty($row['has_expiry']) ? '1' : '',
+        'has_expiry' => gig_profile_v2_cert_expiry_complete($row) ? '1' : '',
     ];
 }
 
@@ -242,7 +242,7 @@ function gig_profile_v2_widget_entry(string $target, array $row): array
             'issueYear' => $text('issue_year'),
             'expiryMonth' => $text('expiry_month'),
             'expiryYear' => $text('expiry_year'),
-            'hasExpiry' => !empty($row['has_expiry']),
+            'hasExpiry' => gig_profile_v2_cert_expiry_complete($row),
         ],
         'achievement' => $base + [
             'title' => $text('title_name'),
@@ -798,8 +798,8 @@ function gig_profile_v2_apply_saved_entry_details(array $view, array $payloads):
             if ($target === 'work_experience' && empty($row['is_current']) && gig_profile_v2_payload_flag($payload, ['isCurrent', 'is_current'])) {
                 $row['is_current'] = 1;
             }
-            if ($target === 'certification' && empty($row['has_expiry']) && !empty($payload['hasExpiry'])) {
-                $row['has_expiry'] = 1;
+            if ($target === 'certification') {
+                $row['has_expiry'] = gig_profile_v2_cert_expiry_complete($row) ? 1 : 0;
             }
             $error = gig_profile_v2_validate($target, gig_profile_v2_input_from_row($row), ['error' => UPLOAD_ERR_NO_FILE]);
             $identified = (int)($row['id'] ?? 0) > 0 || trim((string)($row['legacy_key'] ?? '')) !== '';
@@ -1027,7 +1027,7 @@ function gig_profile_v2_popup_post(string $target, array $input): array
         }
     }
     $post['is_current'] = $flag(['is_current', 'isCurrent']);
-    $post['has_expiry'] = $flag(['has_expiry', 'hasExpiry']);
+    $post['has_expiry'] = gig_profile_v2_cert_expiry_complete($post) ? '1' : '';
     return $post;
 }
 

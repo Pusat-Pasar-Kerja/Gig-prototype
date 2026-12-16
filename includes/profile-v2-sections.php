@@ -325,7 +325,7 @@ $pv2Doc = static function (array $row): string {
             </div>
             <div class="training-provider"><?php echo htmlspecialchars((string)($row['issuer_name'] ?? ''), ENT_QUOTES, 'UTF-8'); ?></div>
             <?php if (!empty($row['score_value'])): ?><div class="exp-period">Nilai <?php echo htmlspecialchars((string)$row['score_value'], ENT_QUOTES, 'UTF-8'); ?></div><?php endif; ?>
-            <?php if (!empty($row['issue_year'])): ?><div class="exp-period">Dikeluarkan <?php echo htmlspecialchars(trim((string)($row['issue_month'] ?? '') . ' ' . (string)$row['issue_year']), ENT_QUOTES, 'UTF-8'); ?><?php if (!empty($row['has_expiry']) && !empty($row['expiry_year'])): ?>, berlaku sampai <?php echo htmlspecialchars(trim((string)($row['expiry_month'] ?? '') . ' ' . (string)$row['expiry_year']), ENT_QUOTES, 'UTF-8'); ?><?php endif; ?></div><?php endif; ?>
+            <?php if (!empty($row['issue_year'])): ?><div class="exp-period">Dimulai <?php echo htmlspecialchars(trim((string)($row['issue_month'] ?? '') . ' ' . (string)$row['issue_year']), ENT_QUOTES, 'UTF-8'); ?><?php if (!empty($row['expiry_year'])): ?>, berlaku sampai <?php echo htmlspecialchars(trim((string)($row['expiry_month'] ?? '') . ' ' . (string)$row['expiry_year']), ENT_QUOTES, 'UTF-8'); ?><?php endif; ?></div><?php endif; ?>
             <?php echo $pv2Doc($row); ?>
             <?php $pv2Gap($row); ?>
           </div>
@@ -478,11 +478,8 @@ $pv2Doc = static function (array $row): string {
         <div class="pv2-field"><label>Program sertifikasi</label><input class="pv2-control" name="program_name" data-field="program_name" /></div>
         <div class="pv2-field"><label>Lembaga sertifikasi</label><input class="pv2-control" name="issuer_name" data-field="issuer_name" /></div>
         <div class="pv2-field"><label>Nilai (opsional)</label><input class="pv2-control" name="score_value" data-field="score_value" inputmode="decimal" /></div>
-        <?php echo $pv2MonthYearField('Tanggal dikeluarkan', 'issue_month', 'issue_year'); ?>
-        <label class="pv2-check"><input type="checkbox" name="has_expiry" value="1" data-field="has_expiry" /> Sertifikasi memiliki masa berlaku</label>
-        <div id="pv2CertExpiry">
-          <?php echo $pv2MonthYearField('Tanggal berakhir', 'expiry_month', 'expiry_year'); ?>
-        </div>
+        <?php echo $pv2MonthYearField('Tanggal dimulai', 'issue_month', 'issue_year'); ?>
+        <?php echo $pv2MonthYearField('Tanggal berakhir (opsional)', 'expiry_month', 'expiry_year'); ?>
       </div>
       <div data-pv2-panel="achievement" hidden>
         <div class="pv2-field"><label>Nama pencapaian</label><input class="pv2-control" name="title_name" data-field="title_name" /></div>
@@ -735,11 +732,6 @@ $pv2Doc = static function (array $row): string {
     if (current && endBox) {
       endBox.querySelectorAll('input, select').forEach(function (el) { el.disabled = !!current.checked; });
     }
-    var expiry = form.querySelector('[data-field="has_expiry"]');
-    var expiryBox = document.getElementById('pv2CertExpiry');
-    if (expiry && expiryBox) {
-      expiryBox.querySelectorAll('input, select').forEach(function (el) { el.disabled = !expiry.checked; });
-    }
   }
   form.addEventListener('submit', function () {
     if (window.GigPv2LocationPicker && pv2LocState) {
@@ -760,8 +752,6 @@ $pv2Doc = static function (array $row): string {
   });
   var currentBox = form.querySelector('[data-field="is_current"]');
   if (currentBox) currentBox.addEventListener('change', syncConditional);
-  var expiryBox = form.querySelector('[data-field="has_expiry"]');
-  if (expiryBox) expiryBox.addEventListener('change', syncConditional);
   document.querySelectorAll('[data-pv2-add]').forEach(function (btn) {
     btn.addEventListener('click', function () { openForm(btn.getAttribute('data-pv2-add'), null); });
   });

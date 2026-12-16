@@ -251,7 +251,11 @@ function gig_profile_v2_row_public(array $row): array
     $row['id'] = (int)($row['id'] ?? 0);
     $row['target_key'] = (string)($row['target_key'] ?? '');
     $row['is_current'] = (int)($row['is_current'] ?? 0) === 1;
-    $row['has_expiry'] = (int)($row['has_expiry'] ?? 0) === 1;
+    if ((string)($row['target_key'] ?? '') === 'certification') {
+        $row['has_expiry'] = gig_profile_v2_cert_expiry_complete($row);
+    } else {
+        $row['has_expiry'] = (int)($row['has_expiry'] ?? 0) === 1;
+    }
     return $row;
 }
 
@@ -656,6 +660,18 @@ function gig_profile_v2_text(array $input, string $key): string
     return trim((string)($input[$key] ?? ''));
 }
 
+function gig_profile_v2_cert_expiry_touched(array $input): bool
+{
+    return gig_profile_v2_text($input, 'expiry_month') !== ''
+        || gig_profile_v2_text($input, 'expiry_year') !== '';
+}
+
+function gig_profile_v2_cert_expiry_complete(array $input): bool
+{
+    return gig_profile_v2_text($input, 'expiry_month') !== ''
+        && gig_profile_v2_text($input, 'expiry_year') !== '';
+}
+
 function gig_profile_v2_validate(string $target, array $input, array $file): ?string
 {
     $months = gig_profile_v2_months();
@@ -821,15 +837,18 @@ function gig_profile_v2_validate(string $target, array $input, array $file): ?st
             return 'Lembaga sertifikasi wajib diisi.';
         }
         if (!in_array(gig_profile_v2_text($input, 'issue_month'), $months, true) || !$yearOk(gig_profile_v2_text($input, 'issue_year'), true)) {
-            return 'Tanggal dikeluarkan (bulan dan tahun) wajib diisi.';
+            return 'Tanggal dimulai (bulan dan tahun) wajib diisi.';
         }
-        if (!empty($input['has_expiry']) && (!in_array(gig_profile_v2_text($input, 'expiry_month'), $months, true) || !$yearOk(gig_profile_v2_text($input, 'expiry_year'), true))) {
-            return 'Lengkapi tanggal berakhir karena masa berlaku dicentang.';
+        if (gig_profile_v2_cert_expiry_touched($input) && !gig_profile_v2_cert_expiry_complete($input)) {
+            return 'Jika diisi, tanggal berakhir (bulan dan tahun) harus lengkap.';
         }
-        if (!empty($input['has_expiry'])) {
+        if (gig_profile_v2_cert_expiry_complete($input)) {
+            if (!in_array(gig_profile_v2_text($input, 'expiry_month'), $months, true) || !$yearOk(gig_profile_v2_text($input, 'expiry_year'), true)) {
+                return 'Tanggal berakhir (bulan dan tahun) tidak valid.';
+            }
             $order = gig_profile_v2_period_order($input, 'issue_month', 'issue_year', 'expiry_month', 'expiry_year');
             if ($order !== null) {
-                return 'Tanggal berakhir tidak boleh lebih kecil dari tanggal dikeluarkan.';
+                return 'Tanggal berakhir tidak boleh lebih kecil dari tanggal dimulai.';
             }
         }
     }
@@ -1013,11 +1032,11 @@ function gig_profile_v2_bind(string $target, array $input, ?array $existingDoc):
         'end_month' => !empty($input['is_current']) ? null : $text('end_month'),
         'end_year' => !empty($input['is_current']) ? null : $text('end_year'),
         'is_current' => !empty($input['is_current']) ? 1 : 0,
-        'has_expiry' => !empty($input['has_expiry']) ? 1 : 0,
+        'has_expiry' => gig_profile_v2_cert_expiry_complete($input) ? 1 : 0,
         'issue_month' => $text('issue_month'),
         'issue_year' => $text('issue_year'),
-        'expiry_month' => !empty($input['has_expiry']) ? $text('expiry_month') : null,
-        'expiry_year' => !empty($input['has_expiry']) ? $text('expiry_year') : null,
+        'expiry_month' => gig_profile_v2_cert_expiry_complete($input) ? $text('expiry_month') : null,
+        'expiry_year' => gig_profile_v2_cert_expiry_complete($input) ? $text('expiry_year') : null,
         'document_name' => $existingDoc['document_name'] ?? null,
         'document_size' => $existingDoc['document_size'] ?? null,
         'document_mime' => $existingDoc['document_mime'] ?? null,
