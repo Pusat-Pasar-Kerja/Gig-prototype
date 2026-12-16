@@ -194,18 +194,38 @@ $pv2Doc = static function (array $row): string {
   .pv2-primary { border: 0; background: #1657c1; color: #fff; }
   .pv2-ghost { border: 1px solid #cbd5e1; background: #fff; }
   .pv2-check { display: flex; align-items: center; gap: 8px; font-size: 0.84rem; font-weight: 700; margin-bottom: 12px; }
+  .pv2-doc-attached-label { margin: 0 0 8px; font-size: 0.76rem; font-weight: 600; color: #64748b; }
+  .pv2-doc-row {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    padding: 10px 12px; margin-bottom: 8px; border: 1px solid #cbd5e1; border-radius: 10px;
+    background: #fff; min-height: 44px; box-sizing: border-box;
+  }
+  .pv2-doc-row-name {
+    flex: 1; min-width: 0; font-size: 0.82rem; font-weight: 600; color: #0f172a;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .pv2-doc-row-actions { display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0; }
+  .pv2-doc-icon-btn {
+    border: none; background: transparent; width: 32px; height: 32px; border-radius: 8px;
+    display: inline-flex; align-items: center; justify-content: center; cursor: pointer;
+    color: #475569; padding: 0;
+  }
+  .pv2-doc-icon-btn:hover { background: #f1f5f9; color: #0f172a; }
+  .pv2-doc-icon-btn.danger:hover { background: #fef2f2; color: #b42318; }
+  .pv2-doc-drop {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    padding: 10px 12px; border: 1.5px dashed #cbd5e1; border-radius: 10px;
+    background: #fff; cursor: pointer; margin-top: 0;
+  }
+  .pv2-doc-drop:hover { border-color: #1657c1; background: #f8fbff; }
+  .pv2-doc-drop-text { font-size: 0.82rem; color: #64748b; flex: 1; min-width: 0; }
+  .pv2-doc-upload-chip {
+    border: 1px solid #cbd5e1; border-radius: 8px; padding: 6px 12px;
+    font-size: 0.78rem; font-weight: 700; color: #334155; background: #fff;
+  }
   .pv2-marital-value { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
   .pv2-inline-edit { width: 32px; height: 32px; margin: 0 0 0 4px; padding: 0; color: #475569; }
   .pv2-legacy-note { margin: 0 0 12px; padding: 10px 12px; border-radius: 10px; background: #fff7ed; color: #9a3412; font-size: 0.82rem; }
-  .pv2-stored-doc { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; padding: 9px 10px; border: 1px solid #cbd5e1; border-radius: 10px; background: #f8fafc; font-size: 0.82rem; font-weight: 600; color: #0f172a; }
-  .pv2-stored-doc[hidden] { display: none !important; }
-  .pv2-stored-doc-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .pv2-stored-doc-view { flex-shrink: 0; font-size: 0.76rem; font-weight: 700; color: #1657c1; text-decoration: none; }
-  .pv2-stored-doc-view:hover { text-decoration: underline; }
-  .pv2-stored-doc-view[hidden] { display: none !important; }
-  .pv2-stored-doc-remove { flex-shrink: 0; width: 28px; height: 28px; margin: 0; padding: 0; border: 1px solid #fecaca; border-radius: 8px; background: #fff; color: #b42318; font-size: 1.1rem; line-height: 1; cursor: pointer; }
-  .pv2-stored-doc-remove:hover { background: #fef2f2; }
-  #pv2DocHint { margin: 6px 0 0; font-size: 0.76rem; color: #64748b; }
   @media (max-width: 720px) { .pv2-grid { grid-template-columns: 1fr; } }
 </style>
 
@@ -523,15 +543,16 @@ $pv2Doc = static function (array $row): string {
       <div data-pv2-panel="notes" hidden>
         <div class="pv2-field" data-pv2-only="education work_experience training achievement"><label>Deskripsi (opsional)</label><textarea name="description" data-field="description"></textarea></div>
         <div class="pv2-field" data-pv2-only="education"><label>Aktivitas dan kegiatan sosial (opsional)</label><textarea name="activities" data-field="activities"></textarea></div>
-        <div class="pv2-field">
+        <div class="pv2-field pv2-doc-field" id="pv2DocField">
           <label id="pv2FileLabel">Dokumen (opsional, maks. 5 MB)</label>
-          <input type="hidden" name="remove_document" id="pv2RemoveDocument" value="0" />
-          <div class="pv2-stored-doc" id="pv2StoredDoc" hidden>
-            <span class="pv2-stored-doc-name" id="pv2StoredDocName"></span>
-            <a class="pv2-stored-doc-view" id="pv2StoredDocView" href="#" target="_blank" rel="noopener">Lihat</a>
-            <button type="button" class="pv2-stored-doc-remove" id="pv2StoredDocRemove" aria-label="Hapus dokumen">&times;</button>
-          </div>
-          <input class="pv2-control" type="file" name="document" id="pv2File" />
+          <p class="pv2-doc-attached-label" id="pv2DocAttachedLabel" hidden>Dokumen-dokumen yang sudah terlampir</p>
+          <div id="pv2DocList"></div>
+          <label class="pv2-doc-drop" for="pv2File" id="pv2DocDrop">
+            <span class="pv2-doc-drop-text">Klik untuk meng-upload file kesini</span>
+            <span class="pv2-doc-upload-chip">Upload</span>
+          </label>
+          <input type="file" name="document" id="pv2File" hidden />
+          <input type="hidden" name="remove_document" id="pv2RemoveDocument" value="" />
           <p id="pv2DocHint"></p>
         </div>
       </div>
@@ -613,6 +634,52 @@ $pv2Doc = static function (array $row): string {
     if (target === 'certification' || target === 'achievement') names.push('notes');
     return names;
   }
+  var pv2DocIconDownload = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>';
+  var pv2DocIconClose = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>';
+  var pv2DocState = { stored: null, removeStored: false, pending: [] };
+  function resetPv2DocFromRow(row) {
+    pv2DocState.removeStored = false;
+    pv2DocState.pending = [];
+    var name = row && row.document_name ? String(row.document_name).trim() : '';
+    if (name !== '') {
+      pv2DocState.stored = {
+        name: name,
+        path: row.document_path ? String(row.document_path) : '',
+        size: Number(row.document_size) || 0
+      };
+    } else {
+      pv2DocState.stored = null;
+    }
+    renderPv2DocList();
+  }
+  function renderPv2DocList() {
+    var list = document.getElementById('pv2DocList');
+    var attached = document.getElementById('pv2DocAttachedLabel');
+    var removeInput = document.getElementById('pv2RemoveDocument');
+    if (!list) return;
+    var rows = [];
+    if (pv2DocState.stored && !pv2DocState.removeStored) {
+      rows.push({ kind: 'stored', name: pv2DocState.stored.name, path: pv2DocState.stored.path });
+    }
+    pv2DocState.pending.forEach(function (file, index) {
+      rows.push({ kind: 'pending', name: file.name, index: index });
+    });
+    if (attached) attached.hidden = rows.length === 0;
+    list.innerHTML = rows.map(function (row) {
+      var downloadBtn = row.path
+        ? '<a class="pv2-doc-icon-btn" href="' + escHtml(row.path) + '" target="_blank" rel="noopener" aria-label="Unduh dokumen">' + pv2DocIconDownload + '</a>'
+        : '<button type="button" class="pv2-doc-icon-btn" data-pv2-doc-download="' + row.index + '" aria-label="Lihat dokumen">' + pv2DocIconDownload + '</button>';
+      return '<div class="pv2-doc-row">' +
+        '<span class="pv2-doc-row-name" title="' + escHtml(row.name) + '">' + escHtml(row.name) + '</span>' +
+        '<span class="pv2-doc-row-actions">' +
+          downloadBtn +
+          '<button type="button" class="pv2-doc-icon-btn danger" data-pv2-doc-remove="' + row.kind + '" data-pv2-doc-index="' + (row.index == null ? '' : String(row.index)) + '" aria-label="Hapus dokumen">' + pv2DocIconClose + '</button>' +
+        '</span></div>';
+    }).join('');
+    if (removeInput) {
+      removeInput.value = (pv2DocState.removeStored && pv2DocState.pending.length === 0) ? '1' : '';
+    }
+  }
   function fillSub(kej, selected) {
     var sub = document.getElementById('pv2SubKejuruan');
     if (!sub) return;
@@ -621,44 +688,6 @@ $pv2Doc = static function (array $row): string {
       var safe = escHtml(item);
       return '<option value="' + safe + '"' + (item === selected ? ' selected' : '') + '>' + safe + '</option>';
     }).join('');
-  }
-  function pv2FormatDocSize(bytes) {
-    bytes = Number(bytes) || 0;
-    if (bytes >= 1048576) return (bytes / 1048576).toFixed(2) + ' MB';
-    if (bytes > 0) return Math.round(bytes / 1024) + ' KB';
-    return '';
-  }
-  function refreshStoredDoc(row) {
-    var box = document.getElementById('pv2StoredDoc');
-    var nameEl = document.getElementById('pv2StoredDocName');
-    var viewEl = document.getElementById('pv2StoredDocView');
-    var removeInput = document.getElementById('pv2RemoveDocument');
-    var fileInput = document.getElementById('pv2File');
-    if (!box || !nameEl || !removeInput) {
-      return;
-    }
-    removeInput.value = '0';
-    if (fileInput) {
-      fileInput.value = '';
-    }
-    row = row || {};
-    var docName = row.document_name ? String(row.document_name).trim() : '';
-    if (!docName) {
-      box.hidden = true;
-      return;
-    }
-    var sizeLabel = pv2FormatDocSize(row.document_size);
-    nameEl.textContent = docName + (sizeLabel ? ' (' + sizeLabel + ')' : '');
-    var path = row.document_path ? String(row.document_path).trim() : '';
-    if (viewEl) {
-      if (path) {
-        viewEl.href = path;
-        viewEl.hidden = false;
-      } else {
-        viewEl.hidden = true;
-      }
-    }
-    box.hidden = false;
   }
   function openForm(target, row) {
     form.querySelectorAll('input, select, textarea').forEach(function (el) { el.disabled = false; });
@@ -720,7 +749,7 @@ $pv2Doc = static function (array $row): string {
       fillSub('', '');
     }
     refreshLocation(row || { location_type: 'Dalam Negeri' }, target);
-    refreshStoredDoc(row);
+    resetPv2DocFromRow(row || null);
     syncConditional();
     syncDeleteZone(target, row);
     backdrop.classList.add('is-open');
@@ -790,6 +819,18 @@ $pv2Doc = static function (array $row): string {
     }
   }
   form.addEventListener('submit', function () {
+    var fileInput = document.getElementById('pv2File');
+  var removeInput = document.getElementById('pv2RemoveDocument');
+    if (removeInput) {
+      removeInput.value = (pv2DocState.removeStored && pv2DocState.pending.length === 0) ? '1' : '';
+    }
+    if (fileInput && pv2DocState.pending.length > 0 && typeof DataTransfer !== 'undefined') {
+      try {
+        var dt = new DataTransfer();
+        dt.items.add(pv2DocState.pending[pv2DocState.pending.length - 1]);
+        fileInput.files = dt.files;
+      } catch (err) { /* biarkan input asli */ }
+    }
     if (window.GigPv2LocationPicker && pv2LocState) {
       ['location_type', 'province', 'city', 'district', 'village', 'country', 'foreign_city'].forEach(function (key) {
         form.querySelectorAll('[data-gig-loc="' + key + '"]').forEach(function (input) {
@@ -808,27 +849,39 @@ $pv2Doc = static function (array $row): string {
   });
   var currentBox = form.querySelector('[data-field="is_current"]');
   if (currentBox) currentBox.addEventListener('change', syncConditional);
-  var storedDocRemoveBtn = document.getElementById('pv2StoredDocRemove');
-  if (storedDocRemoveBtn) {
-    storedDocRemoveBtn.addEventListener('click', function () {
-      var removeInput = document.getElementById('pv2RemoveDocument');
-      var box = document.getElementById('pv2StoredDoc');
-      var fileInput = document.getElementById('pv2File');
-      if (removeInput) removeInput.value = '1';
-      if (box) box.hidden = true;
-      if (fileInput) fileInput.value = '';
-    });
-  }
   var pv2FileInput = document.getElementById('pv2File');
   if (pv2FileInput) {
     pv2FileInput.addEventListener('change', function () {
-      if (!pv2FileInput.files || !pv2FileInput.files.length) {
+      var file = pv2FileInput.files && pv2FileInput.files[0];
+      if (!file) return;
+      pv2DocState.pending.push(file);
+      pv2FileInput.value = '';
+      renderPv2DocList();
+    });
+  }
+  var pv2DocList = document.getElementById('pv2DocList');
+  if (pv2DocList) {
+    pv2DocList.addEventListener('click', function (event) {
+      var btn = event.target.closest('[data-pv2-doc-remove]');
+      if (btn) {
+        var kind = btn.getAttribute('data-pv2-doc-remove');
+        if (kind === 'stored') {
+          pv2DocState.removeStored = true;
+        } else if (kind === 'pending') {
+          var idx = parseInt(btn.getAttribute('data-pv2-doc-index'), 10);
+          if (!isNaN(idx)) pv2DocState.pending.splice(idx, 1);
+        }
+        renderPv2DocList();
         return;
       }
-      var removeInput = document.getElementById('pv2RemoveDocument');
-      var box = document.getElementById('pv2StoredDoc');
-      if (removeInput) removeInput.value = '0';
-      if (box) box.hidden = true;
+      var dl = event.target.closest('[data-pv2-doc-download]');
+      if (dl) {
+        var pIdx = parseInt(dl.getAttribute('data-pv2-doc-download'), 10);
+        var pendingFile = pv2DocState.pending[pIdx];
+        if (pendingFile && window.URL && URL.createObjectURL) {
+          window.open(URL.createObjectURL(pendingFile), '_blank', 'noopener');
+        }
+      }
     });
   }
   document.querySelectorAll('[data-pv2-add]').forEach(function (btn) {

@@ -651,35 +651,33 @@ gig_profile_v2_location_picker_assets();
   .pp2-mini-link.danger {
     color: #dc2626;
   }
-  .pp2-doc-remove-x {
-    flex-shrink: 0;
-    width: 26px;
-    height: 26px;
-    margin: 0 0 0 4px;
-    padding: 0;
-    border: 1px solid #fecaca;
+  .pp2-doc-attached-label {
+    margin: 0 0 8px;
+    font-size: 0.76rem;
+    font-weight: 600;
+    color: #64748b;
+  }
+  .pp2-doc-icon-btn {
+    border: none;
+    background: transparent;
+    width: 32px;
+    height: 32px;
     border-radius: 8px;
-    background: #fff;
-    color: #dc2626;
-    font-size: 1.05rem;
-    line-height: 1;
-    cursor: pointer;
-  }
-  .pp2-doc-remove-x:hover {
-    background: #fef2f2;
-  }
-  .pp2-existing-file-main {
     display: inline-flex;
     align-items: center;
-    gap: 2px;
-    min-width: 0;
-    flex: 1;
-    overflow: hidden;
+    justify-content: center;
+    cursor: pointer;
+    color: #475569;
+    padding: 0;
+    text-decoration: none;
   }
-  .pp2-existing-file-main > span:last-of-type {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+  .pp2-doc-icon-btn:hover {
+    background: #f1f5f9;
+    color: #0f172a;
+  }
+  .pp2-doc-icon-btn.danger:hover {
+    background: #fef2f2;
+    color: #b42318;
   }
   .pp2-dropzone {
     display: flex;
@@ -1810,7 +1808,8 @@ gig_profile_v2_location_picker_assets();
         issueMonth: '', issueYear: '',
         expiryMonth: '', expiryYear: '',
         hasExpiry: false,
-        documentName: '', documentSize: 0
+        documentName: '', documentSize: 0, documentPath: '',
+        pendingDocList: [], removeStoredDoc: false
       };
     }
     if (key === 'achievement') {
@@ -1886,7 +1885,9 @@ gig_profile_v2_location_picker_assets();
       edit: '<svg width="' + s + '" height="' + s + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>',
       refresh: '<svg width="' + s + '" height="' + s + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>',
       check: '<svg width="' + s + '" height="' + s + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8"><polyline points="20 6 9 17 4 12"/></svg>',
-      file: '<svg width="' + s + '" height="' + s + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>'
+      file: '<svg width="' + s + '" height="' + s + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>',
+      download: '<svg width="' + s + '" height="' + s + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>',
+      close: '<svg width="' + s + '" height="' + s + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>'
     };
     return map[name] || map.layers;
   }
@@ -2099,13 +2100,12 @@ gig_profile_v2_location_picker_assets();
     if (docName) {
       var sizeLabel = docSize ? ' (' + (docSize >= 1048576 ? (docSize / 1048576).toFixed(2) + ' MB' : Math.round(docSize / 1024) + ' KB') + ')' : '';
       html += '<div class="pp2-existing-file">' +
-        '<span class="pp2-existing-file-main">' +
-          iconSvg('file', 15) +
-          '<span>' + esc(docName) + esc(sizeLabel) + '</span>' +
-          '<button type="button" class="pp2-doc-remove-x" id="pp2RemoveDocBtn" aria-label="Hapus dokumen">&times;</button>' +
+        '<span style="display:inline-flex;align-items:center;gap:6px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' +
+          iconSvg('file', 15) + ' <span>' + esc(docName) + esc(sizeLabel) + '</span>' +
         '</span>' +
         '<span class="pp2-existing-file-actions">' +
           '<button type="button" class="pp2-mini-link" id="pp2PreviewDocBtn">Lihat</button>' +
+          '<button type="button" class="pp2-mini-link danger" id="pp2RemoveDocBtn">Hapus</button>' +
         '</span>' +
       '</div>';
     }
@@ -2119,6 +2119,46 @@ gig_profile_v2_location_picker_assets();
     if (hint) {
       html += '<div class="pp2-field-hint">' + esc(hint) + '</div>';
     }
+    html += '</div>';
+    return html;
+  }
+
+  function renderCertificationDocsHtml(d, hint) {
+    d.pendingDocList = Array.isArray(d.pendingDocList) ? d.pendingDocList : [];
+  if (d.removeStoredDoc == null) d.removeStoredDoc = false;
+    var rows = [];
+    if (d.documentName && !d.removeStoredDoc) {
+      rows.push({ kind: 'stored', name: d.documentName, path: d.documentPath || '' });
+    }
+    d.pendingDocList.forEach(function (item, index) {
+      rows.push({ kind: 'pending', name: item.name, index: index });
+    });
+    var html = '<div class="pp2-field">' +
+      '<label class="pp2-label">Dokumen Sertifikasi <span class="pp2-opt">(opsional)</span></label>';
+    if (rows.length) {
+      html += '<p class="pp2-doc-attached-label">Dokumen-dokumen yang sudah terlampir</p>' +
+        '<div id="pp2CertDocList">';
+      rows.forEach(function (row) {
+        var download = row.path
+          ? '<a class="pp2-doc-icon-btn" href="' + esc(row.path) + '" target="_blank" rel="noopener" aria-label="Unduh dokumen">' + iconSvg('download', 18) + '</a>'
+          : '<button type="button" class="pp2-doc-icon-btn" data-pp2-cert-doc-dl="' + row.index + '" aria-label="Lihat dokumen">' + iconSvg('download', 18) + '</button>';
+        html += '<div class="pp2-existing-file">' +
+          '<span style="display:inline-flex;align-items:center;gap:6px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;">' +
+            '<span>' + esc(row.name) + '</span>' +
+          '</span>' +
+          '<span class="pp2-existing-file-actions">' +
+            download +
+            '<button type="button" class="pp2-doc-icon-btn danger" data-pp2-cert-doc-rm="' + row.kind + '" data-pp2-cert-doc-idx="' + (row.index == null ? '' : row.index) + '" aria-label="Hapus dokumen">' + iconSvg('close', 18) + '</button>' +
+          '</span></div>';
+      });
+      html += '</div>';
+    }
+    html += '<label class="pp2-dropzone" for="pp2CertFile">' +
+        '<span class="pp2-dropzone-text">Klik untuk meng-upload file kesini</span>' +
+        '<span class="pp2-upload-btn">Upload</span>' +
+      '</label>' +
+      '<input type="file" id="pp2CertFile" style="display:none;" />';
+    if (hint) html += '<div class="pp2-field-hint">' + esc(hint) + '</div>';
     html += '</div>';
     return html;
   }
@@ -2504,7 +2544,7 @@ gig_profile_v2_location_picker_assets();
           '<div class="pp2-inner-sub">Lengkapi tanggal dimulai, tanggal berakhir (opsional), dan dokumen sertifikasi.</div>' +
           buildMonthYearHtml('Tanggal dimulai', 'pp2CertIssueM', 'pp2CertIssueY', d.issueMonth, d.issueYear, true, false, false) +
           buildMonthYearHtml('Tanggal berakhir (opsional)', 'pp2CertExpM', 'pp2CertExpY', d.expiryMonth, d.expiryYear, false, false, false) +
-          renderFileUploadHtml('Dokumen Sertifikasi', 'pp2CertFile', d.documentName, d.documentSize, liveMode ? 'Berkas diunggah ke profil. JPG, JPEG, PNG, atau PDF, maksimal 5 MB.' : 'Format: JPG/JPEG/PNG/PDF, maksimal 5 MB (Simulasi lokal, tidak diunggah ke server).', true) +
+          renderCertificationDocsHtml(d, liveMode ? 'Berkas diunggah ke profil. JPG, JPEG, PNG, atau PDF, maksimal 5 MB.' : 'Format: JPG/JPEG/PNG/PDF, maksimal 5 MB (Simulasi lokal, tidak diunggah ke server).') +
         '</div>';
       }
     } else if (key === 'achievement') {
@@ -2834,8 +2874,20 @@ gig_profile_v2_location_picker_assets();
         else if (value !== undefined && value !== null && typeof value !== 'object') fields[field] = value;
       });
       if (keyLive === 'skills') fields.skills = JSON.stringify(draftLive.items || []);
-      var file = state.pendingFiles && state.pendingFiles[keyLive] ? state.pendingFiles[keyLive] : null;
-      if (draftLive.removeDocument && !file) fields.remove_document = '1';
+      var file = null;
+      if (keyLive === 'certification') {
+        if (draftLive.removeStoredDoc && (!draftLive.pendingDocList || !draftLive.pendingDocList.length)) {
+          fields.remove_document = '1';
+        }
+        if (draftLive.pendingDocList && draftLive.pendingDocList.length) {
+          file = draftLive.pendingDocList[draftLive.pendingDocList.length - 1].file;
+        }
+      } else if (!draftLive.documentName) {
+        fields.remove_document = '1';
+      }
+      if (!file) {
+        file = state.pendingFiles && state.pendingFiles[keyLive] ? state.pendingFiles[keyLive] : null;
+      }
       postLive(fields, file).then(function (resp) {
         if (resp && resp.status === 'success') {
           finishLiveSuccess(resp);
@@ -3427,15 +3479,52 @@ gig_profile_v2_location_picker_assets();
         }
 
         state.pendingFiles = state.pendingFiles || {};
-        state.pendingFiles[state.activeTarget] = file;
-        d.documentName = file.name;
-        d.documentSize = file.size;
-        d.removeDocument = false;
+        if (fid === 'pp2CertFile') {
+          d.pendingDocList = Array.isArray(d.pendingDocList) ? d.pendingDocList : [];
+          d.pendingDocList.push({ name: file.name, size: file.size, file: file });
+          state.pendingFiles[state.activeTarget] = d.pendingDocList[d.pendingDocList.length - 1].file;
+          fInput.value = '';
+        } else {
+          state.pendingFiles[state.activeTarget] = file;
+          d.documentName = file.name;
+          d.documentSize = file.size;
+        }
         state.formError = '';
         logAction((liveMode ? 'Dokumen siap diunggah: ' : 'Simulasi unggah lokal: ') + file.name + ' (' + Math.round(file.size / 1024) + ' KB)');
         renderAll();
       });
     });
+
+    var certDocList = document.getElementById('pp2CertDocList');
+    if (certDocList) {
+      certDocList.addEventListener('click', function (event) {
+        var rm = event.target.closest('[data-pp2-cert-doc-rm]');
+        if (rm) {
+          var kind = rm.getAttribute('data-pp2-cert-doc-rm');
+          if (kind === 'stored') {
+            d.removeStoredDoc = true;
+          } else if (kind === 'pending') {
+            var idx = parseInt(rm.getAttribute('data-pp2-cert-doc-idx'), 10);
+            if (!isNaN(idx) && Array.isArray(d.pendingDocList)) d.pendingDocList.splice(idx, 1);
+            if (d.pendingDocList && d.pendingDocList.length) {
+              state.pendingFiles = state.pendingFiles || {};
+              state.pendingFiles.certification = d.pendingDocList[d.pendingDocList.length - 1].file;
+            } else if (state.pendingFiles) {
+              delete state.pendingFiles.certification;
+            }
+          }
+          renderAll();
+          return;
+        }
+        var dl = event.target.closest('[data-pp2-cert-doc-dl]');
+        if (dl) {
+          var pIdx = parseInt(dl.getAttribute('data-pp2-cert-doc-dl'), 10);
+          if (!isNaN(pIdx) && d.pendingDocList && d.pendingDocList[pIdx] && d.pendingDocList[pIdx].file) {
+            window.open(URL.createObjectURL(d.pendingDocList[pIdx].file), '_blank', 'noopener');
+          }
+        }
+      });
+    }
 
     var previewDocBtn = document.getElementById('pp2PreviewDocBtn');
     if (previewDocBtn) {
@@ -3457,8 +3546,6 @@ gig_profile_v2_location_picker_assets();
       removeDocBtn.addEventListener('click', function () {
         d.documentName = '';
         d.documentSize = 0;
-        d.documentPath = '';
-        d.removeDocument = true;
         if (state.pendingFiles) delete state.pendingFiles[state.activeTarget];
         renderAll();
       });
