@@ -2573,7 +2573,6 @@ declare(strict_types=1);
       var leftMeta = '<span class="pp2-footer-meta">' + state.step + ' dari ' + totalSteps + '</span>';
       var rightBtns = '';
 
-      var showRandomOnForm = state.step === 1 && !state.isEditingExisting && state.activeMode === 'new' && key !== 'education';
       if (state.step === 1) {
         if (state.isEditingExisting || key === 'education' || cfg.isHistoryChoice) {
           rightBtns += '<button type="button" class="pp2-btn pp2-btn-ghost" id="pp2CancelFormBtn">Batal</button>';
@@ -2587,7 +2586,7 @@ declare(strict_types=1);
         rightBtns += '<button type="button" class="pp2-btn pp2-btn-primary" id="pp2SaveFormBtn">' + iconSvg('save', 15) + ' ' + (state.isEditingExisting ? 'Simpan Perubahan' : 'Simpan Jawaban') + '</button>';
       }
 
-      footerEl.innerHTML = (showRandomOnForm ? randomButtonHtml() : '') + leftMeta + '<div class="pp2-footer-right">' + rightBtns + '</div>';
+      footerEl.innerHTML = leftMeta + '<div class="pp2-footer-right">' + rightBtns + '</div>';
     } else {
       // Single-step forms: marital_status, language, skills
       if (state.isEditingExisting) {
