@@ -45,12 +45,22 @@ $pv2Json = static function (array $row): string {
 
 $pv2PencilIcon = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"></path><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"></path></svg>';
 
-$pv2Actions = static function (string $target, array $row) use ($pv2Json, $pv2PencilIcon): string {
+$pv2LegacyEditableTargets = [
+    'education', 'training', 'work_experience',
+    'certification', 'achievement', 'language',
+];
+
+$pv2Actions = static function (string $target, array $row) use ($pv2Json, $pv2PencilIcon, $pv2LegacyEditableTargets): string {
     $id = (int)($row['id'] ?? 0);
     $legacyKey = trim((string)($row['legacy_key'] ?? ''));
-    $canCompleteLegacy = $id <= 0
-        && $legacyKey !== ''
-        && in_array($target, ['education', 'training', 'work_experience'], true);
+    $canCompleteLegacy = false;
+    if ($id <= 0) {
+        if ($legacyKey !== '' && in_array($target, $pv2LegacyEditableTargets, true)) {
+            $canCompleteLegacy = true;
+        } elseif (!empty($row['needs_completion']) && in_array($target, ['certification', 'achievement', 'language'], true)) {
+            $canCompleteLegacy = true;
+        }
+    }
     if ($id <= 0 && !$canCompleteLegacy) {
         return '';
     }
@@ -288,6 +298,7 @@ $pv2Doc = static function (array $row): string {
             <?php if (!empty($row['score_value'])): ?><div class="exp-period">Nilai <?php echo htmlspecialchars((string)$row['score_value'], ENT_QUOTES, 'UTF-8'); ?></div><?php endif; ?>
             <?php if (!empty($row['issue_year'])): ?><div class="exp-period">Dikeluarkan <?php echo htmlspecialchars(trim((string)($row['issue_month'] ?? '') . ' ' . (string)$row['issue_year']), ENT_QUOTES, 'UTF-8'); ?><?php if (!empty($row['has_expiry']) && !empty($row['expiry_year'])): ?>, berlaku sampai <?php echo htmlspecialchars(trim((string)($row['expiry_month'] ?? '') . ' ' . (string)$row['expiry_year']), ENT_QUOTES, 'UTF-8'); ?><?php endif; ?></div><?php endif; ?>
             <?php echo $pv2Doc($row); ?>
+            <?php $pv2Gap($row); ?>
           </div>
         </li>
       <?php endforeach; ?>
@@ -318,6 +329,7 @@ $pv2Doc = static function (array $row): string {
             <?php if (!empty($row['issue_year'])): ?><div class="exp-period"><?php echo htmlspecialchars(trim((string)($row['issue_month'] ?? '') . ' ' . (string)$row['issue_year']), ENT_QUOTES, 'UTF-8'); ?></div><?php endif; ?>
             <?php if (!empty($row['description'])): ?><p class="training-desc"><?php echo htmlspecialchars((string)$row['description'], ENT_QUOTES, 'UTF-8'); ?></p><?php endif; ?>
             <?php echo $pv2Doc($row); ?>
+            <?php $pv2Gap($row); ?>
           </div>
         </li>
       <?php endforeach; ?>
@@ -362,6 +374,7 @@ $pv2Doc = static function (array $row): string {
           <div class="language-info">
             <div class="language-name"><?php echo htmlspecialchars((string)($row['language_name'] ?? ''), ENT_QUOTES, 'UTF-8'); ?></div>
             <div class="language-level"><?php echo htmlspecialchars((string)($row['language_level'] ?? ''), ENT_QUOTES, 'UTF-8'); ?></div>
+            <?php $pv2Gap($row); ?>
           </div>
         </li>
       <?php endforeach; ?>
