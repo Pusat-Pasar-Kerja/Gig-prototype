@@ -382,13 +382,33 @@ function gig_profiling_v2_question_text_map(PDO $pdo): array
     return $map;
 }
 
-function gig_profiling_v2_validate_question_input(string $target, string $questionNew, string $questionVerify, string $inputType): ?string
+function gig_profiling_v2_input_type_for_target(string $target): string
+{
+    $map = gig_profiling_v2_target_default_input_types();
+
+    return $map[$target] ?? 'text';
+}
+
+function gig_profiling_v2_options_json_for_target(string $target): ?string
+{
+    if ($target === 'marital_status') {
+        return json_encode(gig_profile_v2_marital_options(), JSON_UNESCAPED_UNICODE);
+    }
+
+    return null;
+}
+
+function gig_profiling_v2_validate_question_input(string $target, string $questionNew, string $questionVerify, ?string $inputTypeFromRequest = null): ?string
 {
     if (!array_key_exists($target, gig_profiling_v2_target_labels())) {
         return 'Target data profil tidak valid.';
     }
     if ($questionNew === '' || $questionVerify === '') {
         return 'Teks Pertanyaan Baru dan Verifikasi wajib diisi.';
+    }
+    $inputType = gig_profiling_v2_input_type_for_target($target);
+    if ($inputTypeFromRequest !== null && $inputTypeFromRequest !== '' && $inputTypeFromRequest !== $inputType) {
+        return 'Tipe formulir pop-up ditetapkan otomatis oleh target data profil V2.';
     }
     if (!gig_profiling_v2_is_valid_input_for_target($target, $inputType)) {
         return 'Tipe input tidak kompatibel dengan target yang dipilih.';

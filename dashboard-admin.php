@@ -136,8 +136,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         $targetColumn   = trim((string)($_POST['target_column'] ?? ''));
         $questionNew    = trim((string)($_POST['question_new'] ?? ''));
         $questionVerify = trim((string)($_POST['question_verify'] ?? ''));
-        $inputType      = trim((string)($_POST['input_type'] ?? 'text'));
-        $optionsRaw     = trim((string)($_POST['options_csv'] ?? ''));
+        $inputTypeRequest = trim((string)($_POST['input_type'] ?? ''));
 
         if (!$categoryId || $categoryId <= 0) {
             $flash = 'Silakan pilih kategori pertanyaan dari dropdown.';
@@ -145,22 +144,13 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         } elseif (!array_key_exists($targetColumn, $allowedProfilingColumns)) {
             $flash = 'Target data profil V2 tidak valid.';
             $flashType = 'error';
-        } elseif ($validationError = gig_profiling_v2_validate_question_input($targetColumn, $questionNew, $questionVerify, $inputType)) {
+        } elseif ($validationError = gig_profiling_v2_validate_question_input($targetColumn, $questionNew, $questionVerify, $inputTypeRequest !== '' ? $inputTypeRequest : null)) {
             $flash = $validationError;
             $flashType = 'error';
         } else {
             gig_profiling_v2_ensure_question_columns($pdo);
-            $optionsJson = null;
-            if ($inputType === 'select') {
-                if ($targetColumn === 'marital_status') {
-                    $optionsJson = json_encode(gig_profile_v2_marital_options(), JSON_UNESCAPED_UNICODE);
-                } elseif ($optionsRaw !== '') {
-                    $optsArray = array_values(array_filter(array_map('trim', explode(',', $optionsRaw)), static fn($v) => $v !== ''));
-                    if ($optsArray !== []) {
-                        $optionsJson = json_encode($optsArray, JSON_UNESCAPED_UNICODE);
-                    }
-                }
-            }
+            $inputType = gig_profiling_v2_input_type_for_target($targetColumn);
+            $optionsJson = gig_profiling_v2_options_json_for_target($targetColumn);
             try {
                 $sqlInsert = "
                     INSERT INTO `profiling_questions`

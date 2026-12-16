@@ -25,9 +25,7 @@ $totalColumns = 8;
 
 $ppSettings = gig_profiling_get_settings($pdo);
 $ppV2TargetLabels = gig_profiling_v2_target_labels();
-$ppV2InputLabels = gig_profiling_v2_input_type_labels();
 $ppV2TargetCategories = gig_profiling_v2_target_default_categories();
-$ppV2TargetInputTypes = gig_profiling_v2_target_default_input_types();
 $ppV2TargetKeysSql = implode("','", array_map(static fn(string $k): string => str_replace("'", "''", $k), gig_profiling_v2_target_keys()));
 
 // Helper lokal untuk membangun URL tab Progressive Profiling
@@ -1030,7 +1028,7 @@ $ppEvaluateUserMetrics = static function (array $userRow) use ($pdo, $ppSettings
           </span>
           <div>
             <h2 class="pp-card-title">Tambah Pertanyaan Profiling Baru</h2>
-            <p class="pp-card-desc">Buat pertanyaan baru untuk melengkapi atau memverifikasi data profil pengguna.</p>
+            <p class="pp-card-desc">Buat pertanyaan baru untuk melengkapi atau memverifikasi data profil pengguna. Formulir pop-up mengikuti target V2 (tidak perlu memilih tipe input).</p>
           </div>
         </div>
       </div>
@@ -1063,6 +1061,7 @@ $ppEvaluateUserMetrics = static function (array $userRow) use ($pdo, $ppSettings
                 </option>
               <?php endforeach; ?>
             </select>
+            <div class="pp-form-hint" style="margin-top:6px;">Pilih target — kategori default akan disarankan; formulir pop-up V2 ditetapkan otomatis.</div>
           </div>
         </div>
 
@@ -1075,25 +1074,7 @@ $ppEvaluateUserMetrics = static function (array $userRow) use ($pdo, $ppSettings
         <div class="pp-form-group">
           <label class="pp-form-label" for="question_verify">Teks Pertanyaan Verifikasi (question_verify) <span class="pp-req">*</span></label>
           <textarea name="question_verify" id="question_verify" rows="2" class="pp-form-control" placeholder="Contoh: Apakah tingkat kemahiran Bahasa Inggris Anda masih di level {value}?" required></textarea>
-          <div class="pp-form-hint">Muncul apabila kolom target sudah terisi. Gunakan placeholder <code class="pp-code">{value}</code> untuk menyisipkan nilai saat ini.</div>
-        </div>
-
-        <div class="pp-form-row">
-          <div class="pp-form-group">
-            <label class="pp-form-label" for="input_type">Tipe Input di Pop-up <span class="pp-req">*</span></label>
-            <select name="input_type" id="input_type" class="pp-form-control" required>
-              <?php foreach ($ppV2InputLabels as $typeKey => $typeLabel): ?>
-                <option value="<?php echo htmlspecialchars($typeKey, ENT_QUOTES, 'UTF-8'); ?>">
-                  <?php echo htmlspecialchars($typeLabel, ENT_QUOTES, 'UTF-8'); ?>
-                </option>
-              <?php endforeach; ?>
-            </select>
-          </div>
-
-          <div class="pp-form-group" id="ppOptionsGroup" style="display:none;">
-            <label class="pp-form-label" for="options_csv">Opsi Dropdown (Pisahkan dengan koma)</label>
-            <input type="text" name="options_csv" id="options_csv" class="pp-form-control" placeholder="Pemula, Menengah, Mahir" />
-          </div>
+          <div class="pp-form-hint">Muncul apabila kolom target sudah terisi. Gunakan placeholder <code class="pp-code">{value}</code> untuk menyisipkan nilai saat ini. Untuk Bahasa, wajib memuat <code class="pp-code">{language}</code> dan <code class="pp-code">{value}</code>.</div>
         </div>
 
         <div style="margin-top:auto;padding-top:4px;">
@@ -1190,7 +1171,6 @@ $ppEvaluateUserMetrics = static function (array $userRow) use ($pdo, $ppSettings
             <th style="width:155px;">Target Data Profil</th>
             <th style="min-width:210px;">Pertanyaan Baru (question_new)</th>
             <th style="min-width:210px;">Pertanyaan Verifikasi (question_verify)</th>
-            <th style="width:95px;">Tipe Input</th>
             <th style="width:95px;">Status</th>
             <th style="width:165px;">Aksi</th>
           </tr>
@@ -1198,7 +1178,7 @@ $ppEvaluateUserMetrics = static function (array $userRow) use ($pdo, $ppSettings
         <tbody>
           <?php if ($pagedQuestions === []): ?>
             <tr>
-              <td colspan="8">
+              <td colspan="7">
                 <div class="empty-state" style="margin:12px;">
                   <?php echo $totalQuestionsAll === 0 ? 'Belum ada pertanyaan profiling yang terdaftar.' : 'Tidak ada pertanyaan yang cocok dengan filter pencarian.'; ?>
                 </div>
@@ -1212,7 +1192,6 @@ $ppEvaluateUserMetrics = static function (array $userRow) use ($pdo, $ppSettings
               <td style="font-size:0.8rem;"><?php echo htmlspecialchars((string)($ppV2TargetLabels[$q['target_column']] ?? $q['target_column']), ENT_QUOTES, 'UTF-8'); ?></td>
               <td style="font-size:0.83rem;"><?php echo htmlspecialchars((string)$q['question_new'], ENT_QUOTES, 'UTF-8'); ?></td>
               <td style="font-size:0.83rem;"><?php echo htmlspecialchars((string)$q['question_verify'], ENT_QUOTES, 'UTF-8'); ?></td>
-              <td><code class="pp-code"><?php echo htmlspecialchars((string)$q['input_type'], ENT_QUOTES, 'UTF-8'); ?></code></td>
               <td>
                 <?php if (!empty($q['is_active'])): ?>
                   <span class="pp-chip pp-chip-active">Aktif</span>
@@ -1302,36 +1281,16 @@ $ppEvaluateUserMetrics = static function (array $userRow) use ($pdo, $ppSettings
     foreach ($profilingCategories as $catRow) {
         $ppCategoryIdByName[(string)$catRow['name']] = (int)$catRow['id'];
     }
-    $ppV2AllowedInputs = [];
-    foreach (gig_profiling_v2_target_keys() as $ppTk) {
-        $ppV2AllowedInputs[$ppTk] = gig_profiling_v2_input_types_for_target($ppTk);
-    }
   ?>
   <script>
     (function () {
       var meta = {
         categories: <?php echo json_encode($ppV2TargetCategories, JSON_UNESCAPED_UNICODE); ?>,
-        inputTypes: <?php echo json_encode($ppV2TargetInputTypes, JSON_UNESCAPED_UNICODE); ?>,
-        categoryIds: <?php echo json_encode($ppCategoryIdByName, JSON_UNESCAPED_UNICODE); ?>,
-        allowedInputs: <?php echo json_encode($ppV2AllowedInputs, JSON_UNESCAPED_UNICODE); ?>
+        categoryIds: <?php echo json_encode($ppCategoryIdByName, JSON_UNESCAPED_UNICODE); ?>
       };
       var targetSel = document.getElementById('target_column');
       var categorySel = document.getElementById('category_id');
-      var inputSel = document.getElementById('input_type');
-      var optionsGroup = document.getElementById('ppOptionsGroup');
-      if (!targetSel || !categorySel || !inputSel) return;
-
-      function refreshInputOptions(target) {
-        var allowed = meta.allowedInputs[target] || [];
-        Array.prototype.forEach.call(inputSel.options, function (opt) {
-          var ok = allowed.length === 0 || allowed.indexOf(opt.value) !== -1;
-          opt.disabled = !ok;
-          opt.hidden = !ok;
-        });
-        if (optionsGroup) {
-          optionsGroup.style.display = inputSel.value === 'select' ? 'block' : 'none';
-        }
-      }
+      if (!targetSel || !categorySel) return;
 
       function applyTargetDefaults() {
         var target = targetSel.value;
@@ -1342,18 +1301,9 @@ $ppEvaluateUserMetrics = static function (array $userRow) use ($pdo, $ppSettings
         if (meta.categoryIds[catName]) {
           categorySel.value = String(meta.categoryIds[catName]);
         }
-        if (meta.inputTypes[target]) {
-          inputSel.value = meta.inputTypes[target];
-        }
-        refreshInputOptions(target);
       }
 
       targetSel.addEventListener('change', applyTargetDefaults);
-      inputSel.addEventListener('change', function () {
-        if (optionsGroup) {
-          optionsGroup.style.display = inputSel.value === 'select' ? 'block' : 'none';
-        }
-      });
       applyTargetDefaults();
     })();
   </script>
