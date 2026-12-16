@@ -39,6 +39,23 @@ $pv2YearSelect = static function (string $name): string {
     return $html . '</select>';
 };
 
+$pv2MonthYearField = static function (
+    string $label,
+    string $monthName,
+    string $yearName,
+    bool $yearAsSelect = false,
+) use ($pv2MonthSelect, $pv2YearSelect): string {
+    $yearNameEsc = htmlspecialchars($yearName, ENT_QUOTES, 'UTF-8');
+    $yearControl = $yearAsSelect
+      ? $pv2YearSelect($yearName)
+      : '<input class="pv2-control pv2-period-year" type="number" min="1960" max="2035" name="'
+        . $yearNameEsc . '" data-field="' . $yearNameEsc . '" placeholder="Tahun" inputmode="numeric" />';
+    return '<div class="pv2-field pv2-field-period">'
+        . '<label>' . htmlspecialchars($label, ENT_QUOTES, 'UTF-8') . '</label>'
+        . '<div class="pv2-period-pair">' . $pv2MonthSelect($monthName) . $yearControl . '</div>'
+        . '</div>';
+};
+
 $pv2Json = static function (array $row): string {
     return htmlspecialchars(json_encode($row, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP), ENT_QUOTES, 'UTF-8');
 };
@@ -163,6 +180,11 @@ $pv2Doc = static function (array $row): string {
   .pv2-dialog p { margin: 0 0 14px; color: #64748b; font-size: 0.84rem; }
   .pv2-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
   .pv2-field { display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; }
+  .pv2-field-period .pv2-period-pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; align-items: stretch; width: 100%; }
+  .pv2-field-period .pv2-period-pair .pv2-control { width: 100%; min-width: 0; margin: 0; box-sizing: border-box; }
+  .pv2-field-period .pv2-period-year { -moz-appearance: textfield; }
+  .pv2-field-period .pv2-period-year::-webkit-outer-spin-button,
+  .pv2-field-period .pv2-period-year::-webkit-inner-spin-button { margin: 0; -webkit-appearance: none; }
   .pv2-field.full { grid-column: 1 / -1; }
   .pv2-field label { font-size: 0.78rem; font-weight: 700; color: #0f172a; }
   .pv2-control, .pv2-dialog textarea { width: 100%; border: 1px solid #cbd5e1; border-radius: 10px; padding: 10px 12px; font: inherit; }
@@ -449,23 +471,23 @@ $pv2Doc = static function (array $row): string {
         <div class="pv2-field"><label>Sub kejuruan</label>
           <select class="pv2-control" name="sub_kejuruan" id="pv2SubKejuruan" data-field="sub_kejuruan"><option value="">-- Pilih Sub Kejuruan --</option></select>
         </div>
-        <div class="pv2-grid">
-          <div class="pv2-field"><label>Tanggal mulai</label><?php echo $pv2MonthSelect('start_month'); ?><input class="pv2-control" type="number" min="1960" max="2035" name="start_year" data-field="start_year" placeholder="Tahun" /></div>
-          <div class="pv2-field"><label>Tanggal berakhir</label><?php echo $pv2MonthSelect('end_month'); ?><input class="pv2-control" type="number" min="1960" max="2035" name="end_year" data-field="end_year" placeholder="Tahun" /></div>
-        </div>
+        <?php echo $pv2MonthYearField('Tanggal mulai', 'start_month', 'start_year'); ?>
+        <?php echo $pv2MonthYearField('Tanggal berakhir', 'end_month', 'end_year'); ?>
       </div>
       <div data-pv2-panel="certification" hidden>
         <div class="pv2-field"><label>Program sertifikasi</label><input class="pv2-control" name="program_name" data-field="program_name" /></div>
         <div class="pv2-field"><label>Lembaga sertifikasi</label><input class="pv2-control" name="issuer_name" data-field="issuer_name" /></div>
         <div class="pv2-field"><label>Nilai (opsional)</label><input class="pv2-control" name="score_value" data-field="score_value" inputmode="decimal" /></div>
-        <div class="pv2-field"><label>Tanggal dikeluarkan</label><?php echo $pv2MonthSelect('issue_month'); ?><input class="pv2-control" type="number" min="1960" max="2035" name="issue_year" data-field="issue_year" placeholder="Tahun" /></div>
+        <?php echo $pv2MonthYearField('Tanggal dikeluarkan', 'issue_month', 'issue_year'); ?>
         <label class="pv2-check"><input type="checkbox" name="has_expiry" value="1" data-field="has_expiry" /> Sertifikasi memiliki masa berlaku</label>
-        <div class="pv2-field" id="pv2CertExpiry"><label>Tanggal berakhir</label><?php echo $pv2MonthSelect('expiry_month'); ?><input class="pv2-control" type="number" min="1960" max="2035" name="expiry_year" data-field="expiry_year" placeholder="Tahun" /></div>
+        <div id="pv2CertExpiry">
+          <?php echo $pv2MonthYearField('Tanggal berakhir', 'expiry_month', 'expiry_year'); ?>
+        </div>
       </div>
       <div data-pv2-panel="achievement" hidden>
         <div class="pv2-field"><label>Nama pencapaian</label><input class="pv2-control" name="title_name" data-field="title_name" /></div>
         <div class="pv2-field"><label>Penerbit/penyelenggara</label><input class="pv2-control" name="issuer_name" data-field="issuer_name" /></div>
-        <div class="pv2-field"><label>Tanggal pencapaian</label><?php echo $pv2MonthSelect('issue_month'); ?><?php echo $pv2YearSelect('issue_year'); ?></div>
+        <?php echo $pv2MonthYearField('Tanggal pencapaian', 'issue_month', 'issue_year', true); ?>
       </div>
 
       <div data-pv2-panel="location" hidden>
