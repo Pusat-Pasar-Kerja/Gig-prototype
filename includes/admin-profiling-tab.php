@@ -1304,7 +1304,7 @@ $ppEvaluateUserMetrics = static function (array $userRow) use ($pdo, $ppSettings
         <div class="pp-form-group">
           <label class="pp-form-label" for="question_verify">Teks Pertanyaan Verifikasi (question_verify) <span class="pp-req">*</span></label>
           <textarea name="question_verify" id="question_verify" rows="2" class="pp-form-control" placeholder="Contoh: Apakah tingkat kemahiran Bahasa Inggris Anda masih di level {value}?" required></textarea>
-          <div class="pp-form-hint">Muncul apabila kolom target sudah terisi. Gunakan placeholder <code class="pp-code">{value}</code> untuk menyisipkan nilai saat ini. Untuk Bahasa, wajib memuat <code class="pp-code">{language}</code> dan <code class="pp-code">{value}</code>.</div>
+          <div class="pp-form-hint">Pertanyaan ditampilkan ketika target profil sudah memiliki data. Gunakan <code class="pp-code">{value}</code> untuk menampilkan nilai profil yang sedang diverifikasi. Khusus target Bahasa, gunakan <code class="pp-code">{language}</code> untuk nama bahasa dan <code class="pp-code">{value}</code> untuk tingkat kemahirannya. Nilai tersebut diambil secara otomatis dari Profil SIAPKerja pengguna.</div>
         </div>
 
         <div style="margin-top:auto;padding-top:4px;">
@@ -1778,8 +1778,9 @@ $ppEvaluateUserMetrics = static function (array $userRow) use ($pdo, $ppSettings
                 $colKey = (string)$targetRow['key'];
                 $friendlyLabel = (string)$targetRow['label'];
                 $val = (string)$targetRow['value'];
-                $isEmpty = $val === '—';
                 $modeLabel = (string)$targetRow['mode'];
+                $isEmpty = $modeLabel === 'NEW' || $val === '' || $val === '—' || $val === 'Belum ada data';
+                $displayVal = $isEmpty ? 'Belum ada data' : $val;
                 $searchHaystack = strtolower($colKey . ' ' . $friendlyLabel . ' ' . $modeLabel . ' ' . ($isEmpty ? 'new kosong' : 'verify ' . $val));
               ?>
               <tr data-search="<?php echo htmlspecialchars($searchHaystack, ENT_QUOTES, 'UTF-8'); ?>">
@@ -1792,9 +1793,9 @@ $ppEvaluateUserMetrics = static function (array $userRow) use ($pdo, $ppSettings
                 </td>
                 <td>
                   <?php if ($isEmpty): ?>
-                    <span class="pp-empty-val">&mdash;</span>
+                    <span class="pp-empty-val"><?php echo htmlspecialchars($displayVal, ENT_QUOTES, 'UTF-8'); ?></span>
                   <?php else: ?>
-                    <span class="pp-val-text"><?php echo htmlspecialchars($val, ENT_QUOTES, 'UTF-8'); ?></span>
+                    <span class="pp-val-text"><?php echo htmlspecialchars($displayVal, ENT_QUOTES, 'UTF-8'); ?></span>
                   <?php endif; ?>
                 </td>
                 <td>

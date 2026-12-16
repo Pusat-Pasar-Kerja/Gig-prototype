@@ -631,7 +631,7 @@ function gig_profile_v2_admin_target_snapshot(?PDO $pdo, int $userId, array $use
             $rows[] = [
                 'key' => $item['key'],
                 'label' => $item['label'],
-                'value' => '—',
+                'value' => 'Belum ada data',
                 'mode' => 'NEW',
                 'note' => 'Data Profil V2 belum tersedia di database.',
             ];
@@ -640,45 +640,20 @@ function gig_profile_v2_admin_target_snapshot(?PDO $pdo, int $userId, array $use
     }
     require_once __DIR__ . '/profile-v2-nudge.php';
     $state = gig_profile_v2_state($pdo, $userId);
-    $valid = $state['valid'] ?? [];
+    $adminValues = gig_profile_v2_target_admin_values($state['valid'] ?? []);
     foreach (gig_profiling_v2_detail_target_order() as $item) {
         $key = $item['key'];
-        $hasValid = !empty($valid[$key]);
-        $value = '—';
-        if ($key === 'marital_status') {
-            $value = trim((string)($state['profile']['marital_status'] ?? '')) ?: '—';
-        } elseif ($key === 'skills') {
-            $skills = $state['profile']['skills'] ?? [];
-            $names = [];
-            foreach ($skills as $skillRow) {
-                $n = trim((string)($skillRow['skill_name'] ?? $skillRow ?? ''));
-                if ($n !== '') {
-                    $names[] = $n;
-                }
-            }
-            $value = $names !== [] ? implode(', ', $names) : '—';
-        } else {
-            $list = $state['profile'][$key] ?? [];
-            if (is_array($list) && $list !== []) {
-                $summaries = [];
-                foreach ($list as $row) {
-                    if (!is_array($row)) {
-                        continue;
-                    }
-                    $s = gig_profile_v2_summary($key, $row);
-                    if ($s !== '') {
-                        $summaries[] = $s;
-                    }
-                }
-                $value = $summaries !== [] ? implode(' · ', array_slice($summaries, 0, 3)) : '—';
-            }
-        }
+        $snapshot = $adminValues[$key] ?? [
+            'value' => 'Belum ada data',
+            'mode' => 'NEW',
+            'note' => 'Belum ada data valid pada target ini.',
+        ];
         $rows[] = [
             'key' => $key,
             'label' => $item['label'],
-            'value' => $value,
-            'mode' => $hasValid ? 'VERIFY' : 'NEW',
-            'note' => $hasValid ? 'Target memiliki minimal satu data valid.' : 'Belum ada data valid pada target ini.',
+            'value' => (string)$snapshot['value'],
+            'mode' => (string)$snapshot['mode'],
+            'note' => (string)$snapshot['note'],
         ];
     }
     return $rows;

@@ -334,19 +334,221 @@ function gig_profile_v2_widget_profile(array $validRows): array
     return $profile;
 }
 
-function gig_profile_v2_summary(string $target, array $row): string
+function gig_profile_v2_row_field(array $row, string ...$keys): string
 {
-    $text = static fn(string $key): string => trim((string)($row[$key] ?? ''));
+    foreach ($keys as $key) {
+        $value = trim((string)($row[$key] ?? ''));
+        if ($value !== '') {
+            return $value;
+        }
+    }
+    return '';
+}
+
+function gig_profile_v2_entry_period_suffix(array $row): string
+{
+    $startYear = gig_profile_v2_row_field($row, 'start_year', 'startYear', 'issue_year', 'issueYear');
+    $endYear = gig_profile_v2_row_field($row, 'end_year', 'endYear', 'expiry_year', 'expiryYear');
+    if ($startYear === '' && $endYear === '') {
+        return '';
+    }
+    if ($startYear !== '' && $endYear !== '') {
+        return $startYear . '–' . $endYear;
+    }
+    return $startYear !== '' ? $startYear : $endYear;
+}
+
+function gig_profile_v2_entry_display(string $target, array $row): string
+{
     return match ($target) {
-        'marital_status' => $text('marital_value'),
-        'skills' => $text('skill_name'),
-        'language' => $text('language_level'),
-        'education' => $text('school_name'),
-        'training', 'certification' => $text('program_name'),
-        'achievement' => $text('title_name'),
-        'work_experience' => trim($text('job_title') . ($text('company_name') !== '' ? ' - ' . $text('company_name') : '')),
+        'marital_status' => gig_profile_v2_row_field($row, 'marital_value'),
+        'skills' => gig_profile_v2_row_field($row, 'skill_name'),
+        'language' => (static function (array $row): string {
+            $name = gig_profile_v2_row_field($row, 'language_name', 'language');
+            $level = gig_profile_v2_row_field($row, 'language_level', 'level');
+            if ($name === '' && $level === '') {
+                return '';
+            }
+            if ($name !== '' && $level !== '') {
+                return $name . ' — ' . $level;
+            }
+            return $name !== '' ? $name : $level;
+        })($row),
+        'education' => (static function (array $row): string {
+            $level = gig_profile_v2_row_field($row, 'edu_level', 'level');
+            $major = gig_profile_v2_row_field($row, 'major_name', 'major');
+            $school = gig_profile_v2_row_field($row, 'school_name', 'school');
+            $head = $level;
+            if ($major !== '') {
+                $head = $head !== '' ? $head . ' — ' . $major : $major;
+            }
+            $line = $head;
+            if ($school !== '') {
+                $line = $line !== '' ? $line . ', ' . $school : $school;
+            }
+            $period = gig_profile_v2_entry_period_suffix($row);
+            if ($period !== '') {
+                $line = $line !== '' ? $line . ', ' . $period : $period;
+            }
+            return $line;
+        })($row),
+        'training' => (static function (array $row): string {
+            $program = gig_profile_v2_row_field($row, 'program_name', 'program');
+            $issuer = gig_profile_v2_row_field($row, 'issuer_name', 'issuer', 'provider');
+            if ($program === '' && $issuer === '') {
+                return '';
+            }
+            if ($program !== '' && $issuer !== '') {
+                return $program . ' — ' . $issuer;
+            }
+            return $program !== '' ? $program : $issuer;
+        })($row),
+        'certification' => (static function (array $row): string {
+            $program = gig_profile_v2_row_field($row, 'program_name', 'program');
+            $issuer = gig_profile_v2_row_field($row, 'issuer_name', 'issuer', 'provider');
+            if ($program === '' && $issuer === '') {
+                return '';
+            }
+            $line = $program !== '' && $issuer !== '' ? $program . ' — ' . $issuer : ($program !== '' ? $program : $issuer);
+            $period = gig_profile_v2_entry_period_suffix($row);
+            return $period !== '' ? $line . ', ' . $period : $line;
+        })($row),
+        'achievement' => (static function (array $row): string {
+            $title = gig_profile_v2_row_field($row, 'title_name', 'title');
+            $issuer = gig_profile_v2_row_field($row, 'issuer_name', 'issuer');
+            if ($title === '' && $issuer === '') {
+                return '';
+            }
+            if ($title !== '' && $issuer !== '') {
+                return $title . ' — ' . $issuer;
+            }
+            return $title !== '' ? $title : $issuer;
+        })($row),
+        'work_experience' => (static function (array $row): string {
+            $job = gig_profile_v2_row_field($row, 'job_title', 'jobTitle');
+            $company = gig_profile_v2_row_field($row, 'company_name', 'company');
+            if ($job === '' && $company === '') {
+                return '';
+            }
+            $line = $job;
+            if ($company !== '') {
+                $line = $line !== '' ? $line . ' — ' . $company : $company;
+            }
+            $period = gig_profile_v2_entry_period_suffix($row);
+            if ($period !== '') {
+                $line = $line !== '' ? $line . ', ' . $period : $period;
+            }
+            return $line;
+        })($row),
         default => '',
     };
+}
+
+function gig_profile_v2_verify_substitutions(string $target, array $row, array $skillNames = []): ?array
+{
+    if ($target === 'language') {
+        $language = gig_profile_v2_row_field($row, 'language_name', 'language');
+        $value = gig_profile_v2_row_field($row, 'language_level', 'level');
+        if ($language === '' || $value === '') {
+            return null;
+        }
+        return ['language' => $language, 'value' => $value];
+    }
+    if ($target === 'skills') {
+        $names = [];
+        foreach ($skillNames as $name) {
+            $trimmed = trim((string)$name);
+            if ($trimmed !== '') {
+                $names[] = $trimmed;
+            }
+        }
+        if ($names === []) {
+            $single = gig_profile_v2_row_field($row, 'skill_name');
+            if ($single !== '') {
+                $names[] = $single;
+            }
+        }
+        return $names !== [] ? ['value' => implode(', ', $names)] : null;
+    }
+    if ($target === 'marital_status') {
+        $value = gig_profile_v2_row_field($row, 'marital_value');
+        return $value !== '' ? ['value' => $value] : null;
+    }
+    $value = gig_profile_v2_entry_display($target, $row);
+    return $value !== '' ? ['value' => $value] : null;
+}
+
+function gig_profile_v2_render_verify_question(string $template, string $target, array $row, array $skillNames = []): ?string
+{
+    $subs = gig_profile_v2_verify_substitutions($target, $row, $skillNames);
+    if ($subs === null) {
+        return null;
+    }
+    $text = $template;
+    if ($target === 'language') {
+        $text = str_replace(['{language}', '{value}'], [$subs['language'], $subs['value']], $text);
+    } else {
+        $text = str_replace('{value}', $subs['value'], $text);
+    }
+    if (str_contains($text, '{language}') || str_contains($text, '{value}')) {
+        return null;
+    }
+    return $text;
+}
+
+function gig_profile_v2_target_admin_values(array $validRows): array
+{
+    $out = [];
+    foreach (gig_profile_v2_targets() as $target) {
+        $rows = $validRows[$target] ?? [];
+        if ($rows === []) {
+            $out[$target] = [
+                'value' => 'Belum ada data',
+                'mode' => 'NEW',
+                'note' => 'Belum ada data valid pada target ini.',
+            ];
+            continue;
+        }
+        if ($target === 'skills') {
+            $names = [];
+            foreach ($rows as $row) {
+                if (!is_array($row)) {
+                    continue;
+                }
+                $name = gig_profile_v2_entry_display('skills', $row);
+                if ($name !== '') {
+                    $names[] = $name;
+                }
+            }
+            $value = $names !== [] ? implode(', ', $names) : 'Belum ada data';
+        } else {
+            $lines = [];
+            foreach ($rows as $row) {
+                if (!is_array($row)) {
+                    continue;
+                }
+                $line = gig_profile_v2_entry_display($target, $row);
+                if ($line !== '') {
+                    $lines[] = $line;
+                }
+            }
+            $value = $lines !== [] ? implode(' · ', $lines) : 'Belum ada data';
+        }
+        $out[$target] = [
+            'value' => $value,
+            'mode' => 'VERIFY',
+            'note' => 'Target memiliki minimal satu data valid.',
+        ];
+    }
+    return $out;
+}
+
+function gig_profile_v2_summary(string $target, array $row): string
+{
+    if ($target === 'language') {
+        return gig_profile_v2_row_field($row, 'language_level', 'level');
+    }
+    return gig_profile_v2_entry_display($target, $row);
 }
 
 function gig_profile_v2_active_snoozes(PDO $pdo, int $userId): array
@@ -427,20 +629,11 @@ function gig_profile_v2_question_payload(PDO $pdo, string $target, string $mode,
     if ($mode === 'verify' && $row !== null) {
         $entryId = (int)$row['id'];
         $sourceRef = gig_profile_v2_source_ref($target, $entryId);
-        if ($target === 'language') {
-            $lang = trim((string)($row['language_name'] ?? ''));
-            $lvl = trim((string)($row['language_level'] ?? ''));
-            $text = str_replace(
-                ['{language}', '{value}'],
-                [$lang !== '' ? $lang : '-', $lvl !== '' ? $lvl : '-'],
-                $text
-            );
-        } elseif ($target === 'skills') {
-            $text = str_replace('{value}', $skillNames !== [] ? implode(', ', $skillNames) : '-', $text);
-        } else {
-            $summary = gig_profile_v2_summary($target, $row) ?: '';
-            $text = str_replace('{value}', $summary !== '' ? $summary : '-', $text);
+        $rendered = gig_profile_v2_render_verify_question($text, $target, $row, $skillNames);
+        if ($rendered === null) {
+            return [];
         }
+        $text = $rendered;
     }
     $questionNewTpl = (string)($questionDbRow['question_new'] ?? $catalog[$target]['new'] ?? '');
     $questionVerifyTpl = (string)($questionDbRow['question_verify'] ?? $catalog[$target]['verify'] ?? '');

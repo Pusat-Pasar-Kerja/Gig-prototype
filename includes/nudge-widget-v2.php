@@ -1560,17 +1560,36 @@ gig_profile_v2_location_picker_assets();
     return idx;
   }
 
-  function formatEntrySummaryText(key, entry) {
-    if (!entry) return '-';
-    if (key === 'certification') return entry.program || 'Sertifikasi';
-    if (key === 'achievement') return entry.title || 'Pencapaian';
-    if (key === 'language') return entry.level || '-';
-    if (key === 'education') return entry.school || 'Pendidikan';
-    if (key === 'training') return entry.program || 'Pelatihan';
-    if (key === 'work_experience') {
-      return entry.jobTitle ? (entry.jobTitle + (entry.company ? ' - ' + entry.company : '')) : 'Pengalaman Kerja';
+  function joinParts() {
+    var parts = [];
+  for (var i = 0; i < arguments.length; i++) {
+      var p = arguments[i];
+      if (p && String(p).trim() !== '') parts.push(String(p).trim());
     }
-    return '-';
+    return parts.join(' — ');
+  }
+
+  function formatEntrySummaryText(key, entry) {
+    if (!entry) return '';
+    if (key === 'certification') return joinParts(entry.program, entry.issuer);
+    if (key === 'achievement') return joinParts(entry.title, entry.issuer);
+    if (key === 'language') return entry.language && entry.level ? (entry.language + ' — ' + entry.level) : (entry.language || entry.level || '');
+    if (key === 'education') {
+      var eduHead = joinParts(entry.level, entry.major);
+      var line = eduHead;
+      if (entry.school) line = line ? (line + ', ' + entry.school) : entry.school;
+      var period = entry.startYear && entry.endYear ? (entry.startYear + '–' + entry.endYear) : (entry.startYear || entry.endYear || '');
+      if (period) line = line ? (line + ', ' + period) : period;
+      return line;
+    }
+    if (key === 'training') return joinParts(entry.program, entry.provider || entry.issuer);
+    if (key === 'work_experience') {
+      var work = joinParts(entry.jobTitle, entry.company);
+      var wPeriod = entry.startYear && entry.endYear ? (entry.startYear + '–' + entry.endYear) : (entry.startYear || entry.endYear || '');
+      if (wPeriod) work = work ? (work + ', ' + wPeriod) : wPeriod;
+      return work;
+    }
+    return '';
   }
 
   function questionTemplatesForKey(key) {
@@ -1599,23 +1618,27 @@ gig_profile_v2_location_picker_assets();
       }
     }
     if (key === 'marital_status') {
-      return verifyTpl.replace('{value}', state.profile.marital_status || '-');
+      var maritalVal = (state.profile.marital_status || '').trim();
+      return maritalVal ? verifyTpl.replace('{value}', maritalVal) : verifyTpl;
     }
     if (key === 'skills') {
       var list = state.profile.skills || [];
-      return verifyTpl.replace('{value}', list.join(', ') || '-');
+      var skillText = list.join(', ').trim();
+      return skillText ? verifyTpl.replace('{value}', skillText) : verifyTpl;
     }
     if (key === 'language') {
       var lList = state.profile.language || [];
       var lEntry = lList[getSelectedVerifyEntryIndex('language')] || {};
-      return verifyTpl
-        .replace('{language}', lEntry.language || '-')
-        .replace('{value}', lEntry.level || '-');
+      var langName = (lEntry.language || '').trim();
+      var langLevel = (lEntry.level || '').trim();
+      if (!langName || !langLevel) return verifyTpl;
+      return verifyTpl.replace('{language}', langName).replace('{value}', langLevel);
     }
     var arr = state.profile[key] || [];
     var idx = getSelectedVerifyEntryIndex(key);
     var entry = arr[idx];
-    return verifyTpl.replace('{value}', formatEntrySummaryText(key, entry));
+    var summary = formatEntrySummaryText(key, entry);
+    return summary ? verifyTpl.replace('{value}', summary) : verifyTpl;
   }
 
   function liveRecordRef(key) {
