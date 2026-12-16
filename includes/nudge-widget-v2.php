@@ -653,21 +653,33 @@ gig_profile_v2_location_picker_assets();
   }
   .pp2-doc-remove-x {
     flex-shrink: 0;
-    width: 28px;
-    height: 28px;
-    margin: 0;
+    width: 26px;
+    height: 26px;
+    margin: 0 0 0 4px;
     padding: 0;
-    border: none;
+    border: 1px solid #fecaca;
     border-radius: 8px;
-    background: transparent;
-    color: #64748b;
-    font-size: 1.25rem;
+    background: #fff;
+    color: #dc2626;
+    font-size: 1.05rem;
     line-height: 1;
     cursor: pointer;
   }
   .pp2-doc-remove-x:hover {
-    background: #fee2e2;
-    color: #b42318;
+    background: #fef2f2;
+  }
+  .pp2-existing-file-main {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    min-width: 0;
+    flex: 1;
+    overflow: hidden;
+  }
+  .pp2-existing-file-main > span:last-of-type {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
   .pp2-dropzone {
     display: flex;
@@ -2081,25 +2093,21 @@ gig_profile_v2_location_picker_assets();
   }
 
   function renderFileUploadHtml(label, fileId, docName, docSize, hint, optional) {
-    var certStyle = fileId === 'pp2CertFile';
     var html = '<div class="pp2-field">' +
       '<label class="pp2-label">' + esc(label) + (optional ? ' <span class="pp2-opt">(opsional)</span>' : '') + '</label>';
 
     if (docName) {
       var sizeLabel = docSize ? ' (' + (docSize >= 1048576 ? (docSize / 1048576).toFixed(2) + ' MB' : Math.round(docSize / 1024) + ' KB') + ')' : '';
       html += '<div class="pp2-existing-file">' +
-        '<span style="display:inline-flex;align-items:center;gap:6px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;">' +
-          iconSvg('file', 15) + ' <span>' + esc(docName) + esc(sizeLabel) + '</span>' +
-        '</span>';
-      if (certStyle) {
-        html += '<button type="button" class="pp2-doc-remove-x" id="pp2RemoveDocBtn" aria-label="Hapus dokumen">&times;</button>';
-      } else {
-        html += '<span class="pp2-existing-file-actions">' +
+        '<span class="pp2-existing-file-main">' +
+          iconSvg('file', 15) +
+          '<span>' + esc(docName) + esc(sizeLabel) + '</span>' +
+          '<button type="button" class="pp2-doc-remove-x" id="pp2RemoveDocBtn" aria-label="Hapus dokumen">&times;</button>' +
+        '</span>' +
+        '<span class="pp2-existing-file-actions">' +
           '<button type="button" class="pp2-mini-link" id="pp2PreviewDocBtn">Lihat</button>' +
-          '<button type="button" class="pp2-mini-link danger" id="pp2RemoveDocBtn">Hapus</button>' +
-        '</span>';
-      }
-      html += '</div>';
+        '</span>' +
+      '</div>';
     }
 
     html += '<label class="pp2-dropzone" for="' + fileId + '">' +
@@ -2826,8 +2834,8 @@ gig_profile_v2_location_picker_assets();
         else if (value !== undefined && value !== null && typeof value !== 'object') fields[field] = value;
       });
       if (keyLive === 'skills') fields.skills = JSON.stringify(draftLive.items || []);
-      if (!draftLive.documentName) fields.remove_document = '1';
       var file = state.pendingFiles && state.pendingFiles[keyLive] ? state.pendingFiles[keyLive] : null;
+      if (draftLive.removeDocument && !file) fields.remove_document = '1';
       postLive(fields, file).then(function (resp) {
         if (resp && resp.status === 'success') {
           finishLiveSuccess(resp);
@@ -3422,6 +3430,7 @@ gig_profile_v2_location_picker_assets();
         state.pendingFiles[state.activeTarget] = file;
         d.documentName = file.name;
         d.documentSize = file.size;
+        d.removeDocument = false;
         state.formError = '';
         logAction((liveMode ? 'Dokumen siap diunggah: ' : 'Simulasi unggah lokal: ') + file.name + ' (' + Math.round(file.size / 1024) + ' KB)');
         renderAll();
@@ -3448,6 +3457,8 @@ gig_profile_v2_location_picker_assets();
       removeDocBtn.addEventListener('click', function () {
         d.documentName = '';
         d.documentSize = 0;
+        d.documentPath = '';
+        d.removeDocument = true;
         if (state.pendingFiles) delete state.pendingFiles[state.activeTarget];
         renderAll();
       });
