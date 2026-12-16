@@ -640,9 +640,11 @@ $ppEvaluateUserMetrics = static function (array $userRow) use ($pdo, $ppSettings
   .pp-questions-table td:first-child {
     padding-left: 14px;
   }
-  .pp-questions-table th:last-child,
-  .pp-questions-table td:last-child {
-    padding-right: 14px;
+  .pp-questions-table th.pp-q-actions-head,
+  .pp-questions-table td.pp-q-actions-cell {
+    padding-left: 0.5rem;
+    padding-right: max(1.125rem, 1.4em);
+    box-sizing: border-box;
   }
   .pp-questions-table th {
     white-space: normal;
@@ -681,54 +683,65 @@ $ppEvaluateUserMetrics = static function (array $userRow) use ($pdo, $ppSettings
     overflow-wrap: break-word;
     white-space: normal;
   }
-  .pp-questions-table th.pp-q-actions-head,
   .pp-questions-table td.pp-q-actions-cell {
     overflow: visible;
-    padding-right: 16px;
   }
   .pp-questions-table .pp-q-actions {
-    display: flex;
+    display: inline-flex;
     flex-wrap: nowrap;
     align-items: center;
-    gap: 12px;
-    width: 100%;
-    min-width: 0;
+    justify-content: flex-start;
+    gap: 0.55em;
+    max-width: 100%;
+    vertical-align: middle;
   }
   .pp-questions-table .pp-q-actions form {
     flex: 0 0 auto;
     margin: 0;
+    display: inline-flex;
   }
   .pp-questions-table .pp-q-actions .pp-btn-sm {
-    padding: 5px 8px;
+    padding: 0.4em 0.65em;
     font-size: 0.72rem;
-    gap: 4px;
-    max-width: 100%;
-    flex-shrink: 0;
+    gap: 0.35em;
+    flex: 0 0 auto;
   }
   .pp-questions-table .pp-q-actions .pp-btn-icon-danger {
-    flex-shrink: 0;
-    box-sizing: border-box;
-    min-width: 36px;
-    min-height: 36px;
-    width: 36px;
-    height: 36px;
+    flex: 0 0 auto;
+    width: 1.85em;
+    height: 1.85em;
+    min-width: 1.85em;
+    min-height: 1.85em;
   }
   @media (max-width: 1280px) {
-    .pp-questions-table th,
-    .pp-questions-table td {
+    .pp-questions-table th:not(.pp-q-actions-head),
+    .pp-questions-table td:not(.pp-q-actions-cell) {
       padding-left: 8px;
       padding-right: 8px;
     }
     .pp-questions-table th.pp-q-actions-head,
     .pp-questions-table td.pp-q-actions-cell {
-      padding-right: 16px;
-    }
-    .pp-questions-table .pp-q-actions {
-      gap: 10px;
+      padding-right: max(1rem, 1.25em);
     }
     .pp-questions-table .pp-q-actions .pp-btn-sm {
-      padding: 5px 6px;
+      padding: 0.38em 0.55em;
       font-size: 0.7rem;
+    }
+  }
+  @media (min-width: 901px) and (max-width: 1180px) {
+    .pp-questions-table .pp-q-actions .pp-btn-action-label {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+    .pp-questions-table .pp-q-actions .pp-btn-sm {
+      padding: 0.45em;
     }
   }
   .verify-table-wrap.pp-questions-wrap {
@@ -833,11 +846,12 @@ $ppEvaluateUserMetrics = static function (array $userRow) use ($pdo, $ppSettings
     .pp-questions-table td:nth-child(5)::before { content: 'Pertanyaan Verifikasi'; }
     .pp-questions-table td:nth-child(6)::before { content: 'Status'; }
     .pp-questions-table td:nth-child(7)::before { content: 'Aksi'; }
-    .pp-questions-table .pp-q-actions {
-      gap: 12px;
-    }
     .pp-questions-table td.pp-q-actions-cell {
-      padding-right: 0;
+      padding-right: 1rem;
+      padding-top: 6px;
+    }
+    .pp-questions-table td.pp-q-actions-cell .pp-q-actions {
+      gap: 0.65em;
     }
   }
 
@@ -1384,10 +1398,10 @@ $ppEvaluateUserMetrics = static function (array $userRow) use ($pdo, $ppSettings
           <col style="width:4%;" />
           <col style="width:13%;" />
           <col style="width:14%;" />
-          <col style="width:24.5%;" />
-          <col style="width:24.5%;" />
+          <col style="width:21.5%;" />
+          <col style="width:21.5%;" />
           <col style="width:7%;" />
-          <col style="width:13%;" />
+          <col class="pp-q-col-actions" style="width:19%;" />
         </colgroup>
         <thead>
           <tr>
@@ -1397,7 +1411,7 @@ $ppEvaluateUserMetrics = static function (array $userRow) use ($pdo, $ppSettings
             <th>Pertanyaan Baru (question_new)</th>
             <th>Pertanyaan Verifikasi (question_verify)</th>
             <th>Status</th>
-            <th class="pp-q-actions-head">Aksi</th>
+            <th class="pp-q-actions-head" scope="col">Aksi</th>
           </tr>
         </thead>
         <tbody>
@@ -1444,10 +1458,10 @@ $ppEvaluateUserMetrics = static function (array $userRow) use ($pdo, $ppSettings
                     >
                       <?php if (!empty($q['is_active'])): ?>
                         <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="10" y1="15" x2="10" y2="9"/><line x1="14" y1="15" x2="14" y2="9"/></svg>
-                        Nonaktifkan
+                        <span class="pp-btn-action-label">Nonaktifkan</span>
                       <?php else: ?>
                         <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polygon points="5 3 19 12 5 21 5 3"/></svg>
-                        Aktifkan
+                        <span class="pp-btn-action-label">Aktifkan</span>
                       <?php endif; ?>
                     </button>
                   </form>
