@@ -1676,12 +1676,6 @@ $ppEvaluateUserMetrics = static function (array $userRow) use ($pdo, $ppSettings
       $detailUserId   = (int)$detailUserRow['id'];
       $pctBadgeClass  = $detailMetrics['percent'] >= 80 ? 'pp-chip-pct-high' : 'pp-chip-pct-mid';
       $detailTargets  = gig_profile_v2_admin_target_snapshot($pdo, $detailUserId, $detailUserRow);
-      $detailClearBackupCount = 0;
-      foreach ($detailTargets as $tr) {
-          if (!empty($tr['clear_backup_id'])) {
-              $detailClearBackupCount++;
-          }
-      }
       $detailTestUser = gig_profiling_is_test_user_row($detailUserRow);
     ?>
 
@@ -1735,25 +1729,7 @@ $ppEvaluateUserMetrics = static function (array $userRow) use ($pdo, $ppSettings
                 Reset Jatah Hari Ini
               </button>
             </form>
-            <?php if ($detailClearBackupCount > 0): ?>
-              <form
-                method="POST"
-                action="dashboard-admin.php?tab=profiling"
-                style="margin:0;"
-                onsubmit="return confirm('Pulihkan <?php echo (int)$detailClearBackupCount; ?> cadangan Set NULL? Data profil akan dikembalikan dari cadangan terakhir per target.');"
-              >
-                <input type="hidden" name="tab" value="profiling" />
-                <input type="hidden" name="action" value="restore_clear_backup_all" />
-                <input type="hidden" name="user_id" value="<?php echo $detailUserId; ?>" />
-                <input type="hidden" name="return_subtab" value="users" />
-                <input type="hidden" name="return_view" value="detail" />
-                <input type="hidden" name="return_user_id" value="<?php echo $detailUserId; ?>" />
-                <button type="submit" class="pp-btn-sm" title="Kembalikan semua target dari cadangan Set NULL">
-                  Pulihkan Semua Cadangan (<?php echo (int)$detailClearBackupCount; ?>)
-                </button>
-              </form>
-            <?php endif; ?>
-            <span class="pp-reset-caption">Set NULL mengosongkan data profil prototipe (dengan cadangan DB). Hanya akun pengujian.</span>
+            <span class="pp-reset-caption">Set NULL mengosongkan target pada profil pengujian. Hanya akun dummy yang diizinkan.</span>
           </div>
         <?php endif; ?>
       </div>
@@ -1803,7 +1779,6 @@ $ppEvaluateUserMetrics = static function (array $userRow) use ($pdo, $ppSettings
                 $friendlyLabel = (string)$targetRow['label'];
                 $val = (string)$targetRow['value'];
                 $modeLabel = (string)$targetRow['mode'];
-                $clearBackupId = (int)($targetRow['clear_backup_id'] ?? 0);
                 $isEmpty = $modeLabel === 'NEW' || $val === '' || $val === '—' || $val === 'Belum ada data';
                 $displayVal = $isEmpty ? 'Belum ada data' : $val;
                 $searchHaystack = strtolower($colKey . ' ' . $friendlyLabel . ' ' . $modeLabel . ' ' . ($isEmpty ? 'new kosong' : 'verify ' . $val));
@@ -1835,30 +1810,14 @@ $ppEvaluateUserMetrics = static function (array $userRow) use ($pdo, $ppSettings
                 </td>
                 <?php if ($detailTestUser): ?>
                   <td>
-                    <?php if ($clearBackupId > 0): ?>
-                      <form
-                        method="POST"
-                        action="dashboard-admin.php?tab=profiling"
-                        style="display:inline;margin:0;"
-                        onsubmit="return confirm('Pulihkan cadangan #<?php echo $clearBackupId; ?> untuk <?php echo htmlspecialchars($friendlyLabel, ENT_QUOTES, 'UTF-8'); ?>? Data saat ini pada target ini akan diganti isi cadangan.');"
-                      >
-                        <input type="hidden" name="tab" value="profiling" />
-                        <input type="hidden" name="action" value="restore_clear_backup" />
-                        <input type="hidden" name="user_id" value="<?php echo $detailUserId; ?>" />
-                        <input type="hidden" name="column_name" value="<?php echo htmlspecialchars($colKey, ENT_QUOTES, 'UTF-8'); ?>" />
-                        <input type="hidden" name="return_subtab" value="users" />
-                        <input type="hidden" name="return_view" value="detail" />
-                        <input type="hidden" name="return_user_id" value="<?php echo $detailUserId; ?>" />
-                        <button type="submit" class="pp-btn-sm" title="Kembalikan data dari cadangan Set NULL">Pulihkan Cadangan</button>
-                      </form>
-                    <?php elseif ($isEmpty || $modeLabel === 'NEW'): ?>
+                    <?php if ($isEmpty || $modeLabel === 'NEW'): ?>
                       <span class="pp-sim-ready">Siap Ditanyakan</span>
                     <?php else: ?>
                       <form
                         method="POST"
                         action="dashboard-admin.php?tab=profiling"
                         style="display:inline;margin:0;"
-                        onsubmit="return confirm('Hapus semua data <?php echo htmlspecialchars($friendlyLabel, ENT_QUOTES, 'UTF-8'); ?> dari profil pengujian ini? Tindakan tidak dapat dibatalkan kecuali lewat Pulihkan Cadangan. Cadangan otomatis dibuat sebelum penghapusan.');"
+                        onsubmit="return confirm('Kosongkan semua data <?php echo htmlspecialchars($friendlyLabel, ENT_QUOTES, 'UTF-8'); ?> pada profil pengujian ini? Target akan menjadi NEW dan siap ditanyakan lewat Pop-up.');"
                       >
                         <input type="hidden" name="tab" value="profiling" />
                         <input type="hidden" name="action" value="clear_user_column" />
@@ -1867,7 +1826,7 @@ $ppEvaluateUserMetrics = static function (array $userRow) use ($pdo, $ppSettings
                         <input type="hidden" name="return_subtab" value="users" />
                         <input type="hidden" name="return_view" value="detail" />
                         <input type="hidden" name="return_user_id" value="<?php echo $detailUserId; ?>" />
-                        <button type="submit" class="pp-btn-sm danger" title="Kosongkan target di profil (akun pengujian, dengan cadangan)">Set NULL</button>
+                        <button type="submit" class="pp-btn-sm danger" title="Kosongkan target di profil pengujian">Set NULL</button>
                       </form>
                     <?php endif; ?>
                   </td>

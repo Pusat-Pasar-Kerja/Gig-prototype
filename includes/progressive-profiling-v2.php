@@ -639,7 +639,6 @@ function gig_profile_v2_admin_target_snapshot(?PDO $pdo, int $userId, array $use
         return $rows;
     }
     require_once __DIR__ . '/profile-v2-nudge.php';
-    $pendingBackups = gig_profile_v2_test_clear_pending_backups($pdo, $userId);
     $state = gig_profile_v2_state($pdo, $userId);
     $adminValues = gig_profile_v2_target_admin_values($state['valid'] ?? []);
     foreach (gig_profiling_v2_detail_target_order() as $item) {
@@ -655,7 +654,6 @@ function gig_profile_v2_admin_target_snapshot(?PDO $pdo, int $userId, array $use
             'value' => (string)$snapshot['value'],
             'mode' => (string)$snapshot['mode'],
             'note' => (string)$snapshot['note'],
-            'clear_backup_id' => (int)($pendingBackups[$key] ?? 0),
         ];
     }
     return $rows;
@@ -903,7 +901,7 @@ function gig_profile_v2_test_clear_profile_target(PDO $pdo, int $userId, string 
         return 'Set NULL gagal: ' . $e->getMessage();
     }
 
-    return 'Set NULL untuk "' . $label . '" berhasil. Data dikosongkan di profil; cadangan #' . $backupId . ' tersimpan untuk pemulihan.';
+    return 'Set NULL untuk "' . $label . '" berhasil. Target dikosongkan pada profil pengujian.';
 }
 
 function gig_profile_v2_test_restore_clear_backup(PDO $pdo, int $userId, string $target, array $userRow): string
