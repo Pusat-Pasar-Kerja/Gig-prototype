@@ -259,6 +259,40 @@ function gig_profile_v2_row_public(array $row): array
     return $row;
 }
 
+function gig_profile_v2_prune_incomplete_certifications(PDO $pdo, int $userId): void
+{
+    if ($userId <= 0 || !gig_profile_v2_ready($pdo)) {
+        return;
+    }
+    try {
+        $stmt = $pdo->prepare("
+            SELECT `id`, `document_path`
+            FROM `profile_v2_records`
+            WHERE `user_id` = :uid
+              AND `target_key` = 'certification'
+              AND TRIM(COALESCE(`program_name`, '')) <> ''
+              AND TRIM(COALESCE(`issuer_name`, '')) = ''
+              AND TRIM(COALESCE(`issue_month`, '')) = ''
+              AND TRIM(COALESCE(`issue_year`, '')) = ''
+        ");
+        $stmt->execute([':uid' => $userId]);
+        foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
+            $id = (int)($row['id'] ?? 0);
+            if ($id <= 0) {
+                continue;
+            }
+            $path = isset($row['document_path']) ? (string)$row['document_path'] : '';
+            $del = $pdo->prepare('DELETE FROM `profile_v2_records` WHERE `id` = :id AND `user_id` = :uid');
+            $del->execute([':id' => $id, ':uid' => $userId]);
+            if ($path !== '') {
+                gig_profile_v2_unlink($path);
+            }
+        }
+    } catch (Throwable $e) {
+        return;
+    }
+}
+
 function gig_profile_v2_load(?PDO $pdo, int $userId, ?array $legacyUser): array
 {
     $empty = gig_profile_v2_empty();
@@ -275,6 +309,7 @@ function gig_profile_v2_load(?PDO $pdo, int $userId, ?array $legacyUser): array
 
     $view = $empty;
     $view['ready'] = true;
+    gig_profile_v2_prune_incomplete_certifications($pdo, $userId);
     $stmt = $pdo->prepare('SELECT * FROM `profile_v2_records` WHERE `user_id` = :uid ORDER BY `id` ASC');
     $stmt->execute([':uid' => $userId]);
     foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
@@ -367,6 +402,9 @@ function gig_profile_v2_merge_legacy(array $view, ?array $user): array
         }
         foreach ($legacy[$key] ?? [] as $row) {
             if (!is_array($row)) {
+                continue;
+            }
+            if ($target === 'certification' && gig_profile_v2_text($row, 'issuer_name') === '') {
                 continue;
             }
             $identity = gig_profile_v2_history_identity($target, $row);
@@ -619,13 +657,17 @@ function gig_profile_v2_legacy_view(?array $user): array
     $cert = trim((string)($user['certification_name'] ?? ''));
     if ($cert !== '') {
         $parts = array_map('trim', explode('-', $cert, 2));
-        $view['certifications'][] = [
-            'id' => 0,
-            'target_key' => 'certification',
-            'program_name' => $parts[0] ?? $cert,
-            'issuer_name' => $parts[1] ?? '',
-            'legacy_key' => 'cert',
-        ];
+        $certProgram = $parts[0] ?? $cert;
+        $certIssuer = $parts[1] ?? '';
+        if ($certProgram !== '' && $certIssuer !== '') {
+            $view['certifications'][] = [
+                'id' => 0,
+                'target_key' => 'certification',
+                'program_name' => $certProgram,
+                'issuer_name' => $certIssuer,
+                'legacy_key' => 'cert',
+            ];
+        }
     }
 
     $ach = trim((string)($user['achievement_name'] ?? ''));

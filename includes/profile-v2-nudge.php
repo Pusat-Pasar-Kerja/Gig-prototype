@@ -630,21 +630,10 @@ function gig_profile_v2_align_display(array $view): array
                 continue;
             }
             $row['target_key'] = (string)($row['target_key'] ?? $target);
+            unset($row['needs_completion'], $row['completion_note']);
             if (gig_profile_v2_record_is_valid($row)) {
                 $shown[] = $row;
-                continue;
             }
-            $label = gig_profile_v2_legacy_label($target, $row);
-            if ($label === '') {
-                continue;
-            }
-            $row['needs_completion'] = true;
-            $row['completion_note'] = (string)(gig_profile_v2_validate(
-                $target,
-                gig_profile_v2_input_from_row($row),
-                ['error' => UPLOAD_ERR_NO_FILE]
-            ) ?? '');
-            $shown[] = $row;
         }
         $view[$key] = $shown;
     }
