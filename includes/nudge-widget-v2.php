@@ -9,6 +9,11 @@
  */
 declare(strict_types=1);
 
+$pp2DisableWidget = $pp2DisableWidget ?? false;
+if (!empty($pp2DisableWidget)) {
+    return;
+}
+
 require_once __DIR__ . '/profile-v2-location-picker.php';
 gig_profile_v2_location_picker_assets();
 ?>
@@ -938,7 +943,7 @@ gig_profile_v2_location_picker_assets();
 </style>
 
 <!-- FAB Lengkapi Profil (V2). Mode live tidak menampilkan preset 7/8. -->
-<button type="button" class="pp2-fab" id="pp2FabBtn" title="Buka Pop-up Progressive Profiling">
+<button type="button" class="pp2-fab" id="pp2FabBtn" title="Buka pertanyaan pelengkapan profil">
   <span>✨ Lengkapi Profil</span>
   <span class="pp2-fab-pct" id="pp2FabPct"><?php echo !empty($pp2LiveMode) ? '0%' : '88%'; ?></span>
 </button>
@@ -973,7 +978,13 @@ gig_profile_v2_location_picker_assets();
 </aside>
 
 <?php if (!empty($pp2LiveMode)): ?>
-<script>window.PP2_LIVE = { enabled: true };</script>
+<script>
+window.PP2_LIVE = {
+  enabled: true,
+  autoPopupHome: <?php echo !empty($pp2AutoPopupHome) ? 'true' : 'false'; ?>,
+  autoDelayMs: <?php echo (int)($pp2AutoDelayMs ?? 3000); ?>
+};
+</script>
 <?php endif; ?>
 <script>
 (function () {
@@ -1517,6 +1528,7 @@ gig_profile_v2_location_picker_assets();
     screen: 'question', // 'question' | 'form' | 'thanks'
     activeTarget: liveMode ? 'marital_status' : 'work_experience',
     serverQuestion: null,
+    liveCanAutoShow: false,
     thanksMessage: '',
     activeMode: 'new', // 'new' | 'verify'
     isEditingExisting: false,
@@ -2898,7 +2910,7 @@ gig_profile_v2_location_picker_assets();
     state.formError = '';
     state.isOpen = true;
     clearActiveDraft();
-    logAction(resp.message || 'Jawaban V2 tersimpan');
+    logAction(resp.message || 'Jawaban tersimpan ke profil');
     renderAll();
     if (document.querySelector('.profile-shell')) {
       window.setTimeout(function () { window.location.reload(); }, 700);
@@ -3777,33 +3789,110 @@ gig_profile_v2_location_picker_assets();
     }
   };
 
+  var liveAutoTimer = null;
+  var livePageActive = true;
+  var userEngaged = false;
+
+  function cancelAutoPopup() {
+    if (liveAutoTimer) {
+      clearTimeout(liveAutoTimer);
+      liveAutoTimer = null;
+    }
+  }
+
+  function markUserEngaged() {
+    if (userEngaged) return;
+    userEngaged = true;
+    cancelAutoPopup();
+  }
+
+  function bindAutoPopupGuards() {
+    if (!window.PP2_LIVE || !window.PP2_LIVE.autoPopupHome) return;
+    var opts = { capture: true, passive: true };
+    ['keydown', 'mousedown', 'touchstart', 'wheel'].forEach(function (ev) {
+      document.addEventListener(ev, markUserEngaged, opts);
+    });
+    document.addEventListener('input', function (e) {
+      var t = e.target;
+      if (t && t.matches && t.matches('input, textarea, select, [contenteditable="true"]')) {
+        markUserEngaged();
+      }
+    }, opts);
+    window.addEventListener('pagehide', function () {
+      livePageActive = false;
+      cancelAutoPopup();
+    });
+    document.addEventListener('visibilitychange', function () {
+      if (document.visibilityState === 'hidden') {
+        livePageActive = false;
+        cancelAutoPopup();
+      }
+    });
+  }
+
+  function commitAutoShow() {
+    if (!livePageActive || userEngaged || state.quotaReached || !state.serverQuestion) {
+      return Promise.resolve();
+    }
+    return fetch('get_nudge.php?scope=v2&trigger=auto', { credentials: 'same-origin', cache: 'no-store' })
+      .then(function (res) { return res.json(); })
+      .then(function (data) {
+        if (!data || userEngaged || !livePageActive) return;
+        applyLivePayload(data);
+        if (data.storage_ready && data.schedule && data.schedule.should_auto_show && data.data) {
+          state.isOpen = true;
+          state.liveCanAutoShow = false;
+          logAction('Pop-up otomatis ditampilkan');
+        }
+        renderAll();
+      });
+  }
+
+  function scheduleAutoPopup() {
+    if (!window.PP2_LIVE || !window.PP2_LIVE.autoPopupHome) return;
+    if (!state.liveCanAutoShow || state.quotaReached || !state.serverQuestion || userEngaged) return;
+    var delay = Math.max(0, Number(window.PP2_LIVE.autoDelayMs || 3000));
+    cancelAutoPopup();
+    liveAutoTimer = setTimeout(function () {
+      liveAutoTimer = null;
+      if (userEngaged || !livePageActive || !state.liveCanAutoShow) return;
+      commitAutoShow();
+    }, delay);
+  }
+
   function bootLive() {
-    fetch('get_nudge.php?scope=v2&trigger=auto', { credentials: 'same-origin', cache: 'no-store' })
+    fetch('get_nudge.php?scope=v2&trigger=preload', { credentials: 'same-origin', cache: 'no-store' })
       .then(function (res) { return res.json(); })
       .then(function (data) {
         if (!data || data.status === 'unauthenticated') {
           state.isOpen = false;
           state.showFab = false;
+          state.liveCanAutoShow = false;
           renderAll();
           return;
         }
         applyLivePayload(data);
+        state.isOpen = false;
         if (data.status === 'completed_today' || state.quotaReached) {
-          state.isOpen = false;
           state.showFab = false;
-        } else if (data.storage_ready && data.schedule && data.schedule.should_auto_show && data.data) {
-          state.isOpen = true;
+          state.liveCanAutoShow = false;
         } else {
-          state.isOpen = false;
+          state.liveCanAutoShow = Boolean(
+            data.storage_ready && data.schedule && data.schedule.should_auto_show && data.data
+          );
         }
         logAction(data.status === 'storage_pending'
-          ? 'Pop-up V2 menunggu penerapan penyimpanan profil'
-          : 'Pop-up V2 memakai data profil yang sama dengan halaman Profil');
+          ? 'Menunggu penyimpanan profil terstruktur'
+          : 'Data pop-up diselaraskan dengan halaman Profil');
         renderAll();
+        if (state.liveCanAutoShow) {
+          scheduleAutoPopup();
+        }
       })
       .catch(function () {
         state.isOpen = false;
         state.showFab = false;
+        state.liveCanAutoShow = false;
         renderAll();
       });
   }
@@ -3811,7 +3900,12 @@ gig_profile_v2_location_picker_assets();
   // Inisialisasi awal
   if (liveMode) {
     state.isOpen = false;
-    bootLive();
+    bindAutoPopupGuards();
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', bootLive, { once: true });
+    } else {
+      bootLive();
+    }
   } else {
     logAction('Preview V2 siap (Pengalaman Kerja - question_new, 7/8 terisi)');
     renderAll();

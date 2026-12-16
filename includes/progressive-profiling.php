@@ -613,6 +613,18 @@ function gig_profiling_evaluate_schedule(array $userData, array $settings): arra
         ];
     }
 
+    if ($shownToday >= 1) {
+        return [
+            'should_auto_show'     => false,
+            'quota_reached'        => false,
+            'reason'               => 'Pop-up otomatis sudah ditampilkan hari ini. Gunakan tombol Lengkapi Profil jika ingin melanjutkan.',
+            'next_available_label' => 'Besok (' . date('d M Y, 00:00', strtotime('tomorrow')) . ')',
+            'shown_today'          => $shownToday,
+            'answered_today'       => $answeredToday,
+            'max_per_show'         => $maxPerShow,
+        ];
+    }
+
     return [
         'should_auto_show'     => true,
         'quota_reached'        => false,

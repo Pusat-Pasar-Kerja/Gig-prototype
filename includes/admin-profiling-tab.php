@@ -1078,7 +1078,7 @@ $ppEvaluateUserMetrics = static function (array $userRow) use ($pdo, $ppSettings
   <div class="pp-top-actions">
     <a href="get_nudge.php?scope=v2" target="_blank" class="pp-btn-outline">
       <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
-      Cek JSON get_nudge.php
+      Cek respons pertanyaan aktif
     </a>
     <a href="profil.php" class="pp-btn-outline">
       <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
@@ -1258,7 +1258,7 @@ $ppEvaluateUserMetrics = static function (array $userRow) use ($pdo, $ppSettings
           </span>
           <div>
             <h2 class="pp-card-title">Tambah Pertanyaan Profiling Baru</h2>
-            <p class="pp-card-desc">Buat pertanyaan baru untuk melengkapi atau memverifikasi data profil pengguna. Formulir pop-up mengikuti target V2 (tidak perlu memilih tipe input).</p>
+            <p class="pp-card-desc">Buat pertanyaan baru untuk melengkapi atau memverifikasi data profil pengguna. Formulir pengisian disesuaikan secara otomatis dengan data profil yang dipilih.</p>
           </div>
         </div>
       </div>
@@ -1291,14 +1291,14 @@ $ppEvaluateUserMetrics = static function (array $userRow) use ($pdo, $ppSettings
                 </option>
               <?php endforeach; ?>
             </select>
-            <div class="pp-form-hint" style="margin-top:6px;">Pilih target — kategori default akan disarankan; formulir pop-up V2 ditetapkan otomatis.</div>
+            <div class="pp-form-hint" style="margin-top:6px;">Pilih target — kategori default akan disarankan dan jenis formulir pengisian ditetapkan otomatis.</div>
           </div>
         </div>
 
         <div class="pp-form-group">
           <label class="pp-form-label" for="question_new">Teks Pertanyaan Baru (question_new) <span class="pp-req">*</span></label>
           <textarea name="question_new" id="question_new" rows="2" class="pp-form-control" placeholder="Contoh: Apa tingkat kemahiran Bahasa Inggris Anda saat ini?" required></textarea>
-          <div class="pp-form-hint">Muncul untuk target Profil V2 yang belum memiliki data valid.</div>
+          <div class="pp-form-hint">Pertanyaan ditampilkan ketika data profil yang dipilih belum terisi.</div>
         </div>
 
         <div class="pp-form-group">
@@ -1362,7 +1362,7 @@ $ppEvaluateUserMetrics = static function (array $userRow) use ($pdo, $ppSettings
         </span>
         <div>
           <h2 class="pp-card-title">Daftar Pertanyaan (Total: <?php echo (int)$totalQuestionsAll; ?>)</h2>
-          <p class="pp-card-desc">Katalog Progressive Profiling V2 (20 data per halaman). Pertanyaan aktif dipilih oleh <code class="pp-code">get_nudge.php?scope=v2</code>.</p>
+          <p class="pp-card-desc">Katalog pertanyaan profil SIAPKerja (20 data per halaman). Pertanyaan aktif dipilih sesuai kebutuhan kelengkapan pengguna.</p>
         </div>
       </div>
 
@@ -1744,7 +1744,7 @@ $ppEvaluateUserMetrics = static function (array $userRow) use ($pdo, $ppSettings
           </span>
           <div>
             <h2 class="pp-card-title">Status Data Profil SIAPKerja</h2>
-            <p class="pp-card-desc">Delapan target data Profil V2 SIAPKerja, mode pertanyaan (NEW/VERIFY), dan keterangan kelengkapan.</p>
+            <p class="pp-card-desc">Delapan target data profil SIAPKerja, mode pertanyaan (NEW/VERIFY), dan keterangan kelengkapan.</p>
           </div>
         </div>
 
@@ -1822,9 +1822,9 @@ $ppEvaluateUserMetrics = static function (array $userRow) use ($pdo, $ppSettings
                         <button type="submit" class="pp-btn-sm danger" title="Kosongkan status perkawinan untuk uji question_new">Set NULL</button>
                       </form>
                     <?php elseif ($isEmpty): ?>
-                      <span class="pp-sim-ready">Siap ditanyakan</span>
+                      <span class="pp-sim-ready">Siap Ditanyakan</span>
                     <?php else: ?>
-                      <span class="pp-sim-ready">Data V2</span>
+                      <span class="pp-sim-muted" aria-hidden="true">&nbsp;</span>
                     <?php endif; ?>
                   </td>
                 <?php endif; ?>
@@ -1915,7 +1915,7 @@ $ppEvaluateUserMetrics = static function (array $userRow) use ($pdo, $ppSettings
         </span>
         <div>
           <h2 class="pp-card-title">Daftar Pengguna SIAPKerja</h2>
-          <p class="pp-card-desc">Kelengkapan profil berdasarkan <?php echo (int)$totalColumns; ?> target data Profil V2 SIAPKerja (sama dengan Pop-up dan halaman Profil).</p>
+          <p class="pp-card-desc">Kelengkapan profil berdasarkan delapan target data SIAPKerja (selaras dengan pop-up dan halaman Profil).</p>
         </div>
       </div>
 

@@ -1520,7 +1520,7 @@ $gigProfileHref = ($resolvedRole === 'employer')
               <div class="biodata-sheet-label">Status</div>
               <div class="biodata-sheet-value pv2-marital-value"><?php echo htmlspecialchars($profile['marital_status'] !== '' ? $profile['marital_status'] : 'Belum diisi', ENT_QUOTES, 'UTF-8'); ?><button type="button" class="btn-edit-item pv2-inline-edit" id="pv2MaritalEdit" data-id="<?php echo (int)($profileV2['marital_id'] ?? 0); ?>" data-value="<?php echo htmlspecialchars((string)$profile['marital_status'], ENT_QUOTES, 'UTF-8'); ?>" title="Ubah status perkawinan" aria-label="Ubah status perkawinan"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"></path><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"></path></svg></button></div>
               <?php if (!empty($profileV2['pending_legacy']['marital_status'])): ?>
-                <p class="pv2-legacy-note">Nilai ini belum termasuk pilihan formulir V2, jadi status perkawinan belum dihitung lengkap.</p>
+                <p class="pv2-legacy-note">Nilai ini belum termasuk pilihan formulir resmi, jadi status perkawinan belum dihitung lengkap.</p>
               <?php endif; ?>
             </div>
 
@@ -1630,6 +1630,5 @@ $gigProfileHref = ($resolvedRole === 'employer')
 
     window.initProfileInteractions();
   </script>
-  <?php $pp2LiveMode = true; require __DIR__ . '/includes/nudge-widget-v2.php'; ?>
 </body>
 </html>

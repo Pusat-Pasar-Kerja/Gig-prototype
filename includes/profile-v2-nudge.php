@@ -1297,6 +1297,8 @@ function gig_profile_v2_nudge_get(PDO $pdo): void
                 ");
                 $mark->execute([':id' => $userId]);
                 $_SESSION['pp_nudge_shown_session'] = true;
+                $user = gig_profile_v2_load_user($pdo, $userId) ?? $user;
+                $schedule = gig_profiling_evaluate_schedule($user, $settings);
             }
         }
     }
@@ -1315,7 +1317,7 @@ function gig_profile_v2_nudge_get(PDO $pdo): void
         'storage_ready' => $state['ready'],
         'message' => $state['ready']
             ? ''
-            : 'Penyimpanan Profil V2 belum diterapkan. Data belum disimpan.',
+            : 'Penyimpanan profil terstruktur belum aktif. Data belum disimpan.',
         'completion' => $state['completion'],
         'profile' => $state['profile'],
         'snoozed' => $state['snoozed'],

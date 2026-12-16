@@ -139,7 +139,7 @@ $pv2Note = static function (string $target) use ($pv2Pending): void {
     if ($items === []) {
         return;
     }
-    echo '<p class="pv2-legacy-note">Data tersimpan belum memenuhi field wajib formulir V2, jadi target ini belum dihitung lengkap: '
+    echo '<p class="pv2-legacy-note">Data tersimpan belum memenuhi field wajib formulir, jadi target ini belum dihitung lengkap: '
         . htmlspecialchars(implode('; ', $items), ENT_QUOTES, 'UTF-8') . '.</p>';
 };
 
@@ -230,7 +230,7 @@ $pv2Doc = static function (array $row): string {
 </style>
 
 <?php if (!$pv2Ready): ?>
-  <div class="pv2-banner">Penyimpanan terstruktur delapan formulir V2 belum diterapkan di database. Tampilan di bawah memakai data kolom profil yang sudah ada, tanpa preset. Tambah, ubah, dan hapus akan menyimpan data setelah migrasi manual dijalankan.</div>
+  <div class="pv2-banner">Penyimpanan terstruktur delapan formulir profil belum aktif di database. Tampilan di bawah memakai data kolom profil yang sudah ada. Tambah, ubah, dan hapus akan menyimpan data setelah migrasi manual dijalankan.</div>
 <?php endif; ?>
 <?php if ($pv2Msg !== ''): ?>
   <div class="pv2-flash"><?php echo htmlspecialchars($pv2Msg, ENT_QUOTES, 'UTF-8'); ?></div>
@@ -443,7 +443,7 @@ $pv2Doc = static function (array $row): string {
 <div class="pv2-backdrop" id="pv2Backdrop">
   <div class="pv2-dialog" role="dialog" aria-modal="true" aria-labelledby="pv2Title">
     <h3 id="pv2Title">Data profil</h3>
-    <p id="pv2Hint">Field mengikuti formulir Progressive Profiling V2. Riwayat lama yang dilengkapi disimpan pada data yang sama.</p>
+    <p id="pv2Hint">Field mengikuti formulir pelengkapan profil SIAPKerja. Riwayat lama yang dilengkapi disimpan pada data yang sama.</p>
     <form method="post" enctype="multipart/form-data" id="pv2Form">
       <input type="hidden" name="profile_v2_action" value="save" />
       <input type="hidden" name="target_key" id="pv2Target" value="" />
@@ -713,7 +713,7 @@ $pv2Doc = static function (array $row): string {
     if (hint) {
       hint.textContent = completing
         ? 'Field yang sudah tersimpan tetap dipakai. Isi bagian yang masih kosong. Menyimpan memperbarui riwayat ini, bukan membuat riwayat baru.'
-        : 'Field mengikuti formulir Progressive Profiling V2. Riwayat lama yang dilengkapi disimpan pada data yang sama.';
+        : 'Field mengikuti formulir pelengkapan profil SIAPKerja. Riwayat lama yang dilengkapi disimpan pada data yang sama.';
     }
     document.querySelectorAll('[data-pv2-panel]').forEach(function (panel) {
       panel.hidden = panelsFor(target).indexOf(panel.getAttribute('data-pv2-panel')) === -1;
