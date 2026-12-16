@@ -321,6 +321,9 @@ function gig_profile_v2_history_identity(string $target, array $row): string
         'education' => $part('school_name') . '|' . $part('edu_level') . '|' . $part('major_name'),
         'training' => $part('program_name') . '|' . $part('issuer_name'),
         'work_experience' => $part('job_title') . '|' . $part('company_name'),
+        'language' => $part('language_name'),
+        'certification' => $part('program_name') . '|' . $part('issuer_name'),
+        'achievement' => $part('title_name') . '|' . $part('issuer_name'),
         default => '',
     };
     return trim($identity, '|') === '' ? '' : $identity;
@@ -335,12 +338,13 @@ function gig_profile_v2_merge_legacy(array $view, ?array $user): array
             $view['marital_unmapped'] = true;
         }
     }
-    foreach (['skills', 'languages', 'certifications', 'achievements'] as $key) {
-        if (empty($view[$key]) && !empty($legacy[$key])) {
-            $view[$key] = $legacy[$key];
-        }
+    if (empty($view['skills']) && !empty($legacy['skills'])) {
+        $view['skills'] = $legacy['skills'];
     }
     $histories = [
+        'languages' => 'language',
+        'certifications' => 'certification',
+        'achievements' => 'achievement',
         'educations' => 'education',
         'trainings' => 'training',
         'experiences' => 'work_experience',

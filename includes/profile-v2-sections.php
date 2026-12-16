@@ -59,6 +59,12 @@ $pv2Actions = static function (string $target, array $row) use ($pv2Json, $pv2Pe
             $canCompleteLegacy = true;
         } elseif (!empty($row['needs_completion']) && in_array($target, ['certification', 'achievement', 'language'], true)) {
             $canCompleteLegacy = true;
+        } elseif ($target === 'language' && trim((string)($row['language_name'] ?? '')) !== '') {
+            $canCompleteLegacy = true;
+        } elseif ($target === 'certification' && trim((string)($row['program_name'] ?? '')) !== '') {
+            $canCompleteLegacy = true;
+        } elseif ($target === 'achievement' && trim((string)($row['title_name'] ?? '')) !== '') {
+            $canCompleteLegacy = true;
         }
     }
     if ($id <= 0 && !$canCompleteLegacy) {
@@ -141,7 +147,8 @@ $pv2Doc = static function (array $row): string {
   .pv2-card-edit:focus-visible { background-color: #f1f5f9; color: #0f172a; outline: none; box-shadow: 0 0 0 2px #dbeafe; }
   .skill-pill.pv2-skill-card { position: relative; padding-right: 30px; min-height: 28px; height: auto; padding-top: 4px; padding-bottom: 4px; }
   .skill-pill .pv2-card-edit { top: 50%; right: 2px; margin: 0; transform: translateY(-50%); width: 28px; height: 28px; }
-  .language-item.pv2-record-card { position: relative; padding-right: 44px; }
+  .language-item.pv2-record-card { position: relative; padding-right: 44px; min-height: 36px; }
+  .language-item.pv2-record-card > .language-info { flex: 1; min-width: 0; padding-right: 4px; }
   .pv2-delete-zone { margin-top: 20px; padding-top: 16px; border-top: 1px solid #fee2e2; }
   .pv2-delete-zone[hidden] { display: none !important; }
   .pv2-delete-hint { margin: 0 0 10px; font-size: 0.8rem; color: #64748b; }
