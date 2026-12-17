@@ -612,7 +612,7 @@ $testimonials = [
                     <div>
                       <h3>Admin Progressive Profiling</h3>
                       <p>Kelola kategori dan pertanyaan Profile Completion Nudge (New &amp; Verify).</p>
-                      <a href="dashboard-admin.php?tab=profiling" class="dasbor-card-btn">Kelola Pertanyaan</a>
+                      <a href="dashboard-admin.php?tab=profiling&amp;subtab=settings" class="dasbor-card-btn">Kelola Pertanyaan</a>
                     </div>
                   </div>
                 </article>
@@ -897,7 +897,12 @@ $testimonials = [
     })();
   </script>
   <?php if ($isLoggedIn): ?>
-    <?php require __DIR__ . '/includes/nudge-widget.php'; ?>
+    <?php
+      $pp2LiveMode = true;
+      $pp2AutoPopupHome = true;
+      $pp2AutoDelayMs = 3000;
+      require __DIR__ . '/includes/nudge-widget-v2.php';
+    ?>
   <?php endif; ?>
 </body>
 </html>

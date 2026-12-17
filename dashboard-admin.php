@@ -7,12 +7,13 @@ require_once __DIR__ . '/includes/project-vacancies.php';
 require_once __DIR__ . '/includes/vacancy-store.php';
 require_once __DIR__ . '/includes/project-offers.php';
 require_once __DIR__ . '/includes/progressive-profiling.php';
+require_once __DIR__ . '/includes/progressive-profiling-v2.php';
 
 $pdo = gig_db();
 if ($pdo !== null) {
     gig_profiling_ensure_schema($pdo);
 }
-$allowedProfilingColumns = gig_profiling_allowed_columns();
+$allowedProfilingColumns = gig_profiling_admin_target_columns();
 
 $flash = '';
 $flashType = 'success';
@@ -135,35 +136,27 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         $targetColumn   = trim((string)($_POST['target_column'] ?? ''));
         $questionNew    = trim((string)($_POST['question_new'] ?? ''));
         $questionVerify = trim((string)($_POST['question_verify'] ?? ''));
-        $inputType      = trim((string)($_POST['input_type'] ?? 'text'));
-        $optionsRaw     = trim((string)($_POST['options_csv'] ?? ''));
+        $inputTypeRequest = trim((string)($_POST['input_type'] ?? ''));
 
         if (!$categoryId || $categoryId <= 0) {
             $flash = 'Silakan pilih kategori pertanyaan dari dropdown.';
             $flashType = 'error';
         } elseif (!array_key_exists($targetColumn, $allowedProfilingColumns)) {
-            $flash = 'Target kolom pada tabel users tidak valid.';
+            $flash = 'Target data profil V2 tidak valid.';
             $flashType = 'error';
-        } elseif ($questionNew === '' || $questionVerify === '') {
-            $flash = 'Teks Pertanyaan Baru (question_new) dan Pertanyaan Verifikasi (question_verify) wajib diisi.';
-            $flashType = 'error';
-        } elseif (!in_array($inputType, ['text', 'select', 'tel', 'url'], true)) {
-            $flash = 'Tipe input tidak valid.';
+        } elseif ($validationError = gig_profiling_v2_validate_question_input($targetColumn, $questionNew, $questionVerify, $inputTypeRequest !== '' ? $inputTypeRequest : null)) {
+            $flash = $validationError;
             $flashType = 'error';
         } else {
-            $optionsJson = null;
-            if ($inputType === 'select' && $optionsRaw !== '') {
-                $optsArray = array_values(array_filter(array_map('trim', explode(',', $optionsRaw)), static fn($v) => $v !== ''));
-                if (!empty($optsArray)) {
-                    $optionsJson = json_encode($optsArray, JSON_UNESCAPED_UNICODE);
-                }
-            }
+            gig_profiling_v2_ensure_question_columns($pdo);
+            $inputType = gig_profiling_v2_input_type_for_target($targetColumn);
+            $optionsJson = gig_profiling_v2_options_json_for_target($targetColumn);
             try {
                 $sqlInsert = "
                     INSERT INTO `profiling_questions`
-                        (`category_id`, `target_column`, `question_new`, `question_verify`, `input_type`, `options_json`, `is_active`)
+                        (`category_id`, `target_column`, `question_new`, `question_verify`, `input_type`, `options_json`, `is_active`, `is_v2`, `is_catalog_default`)
                     VALUES
-                        (:category_id, :target_column, :question_new, :question_verify, :input_type, :options_json, 1)
+                        (:category_id, :target_column, :question_new, :question_verify, :input_type, :options_json, 1, 1, 0)
                 ";
                 $stmtInsert = $pdo->prepare($sqlInsert);
                 $stmtInsert->execute([
@@ -208,40 +201,66 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         }
     } elseif ($action === 'delete_question' && $pdo !== null) {
         $redirectTab = 'profiling';
-        $qId = filter_input(INPUT_POST, 'question_id', FILTER_VALIDATE_INT);
-        if ($qId) {
-            $stmtDel = $pdo->prepare('DELETE FROM `profiling_questions` WHERE `id` = :id');
-            $stmtDel->execute([':id' => $qId]);
-            $flash = 'Pertanyaan berhasil dihapus.';
-            $flashType = 'success';
+        if (!gig_profiling_admin_verify_csrf((string)($_POST['pp_csrf'] ?? ''))) {
+            $flash = 'Sesi tidak valid. Muat ulang halaman Admin lalu coba lagi.';
+            $flashType = 'error';
+        } else {
+            $qId = filter_input(INPUT_POST, 'question_id', FILTER_VALIDATE_INT);
+            if ($qId && gig_profiling_v2_archive_question($pdo, (int)$qId)) {
+                $flash = 'Pertanyaan diarsipkan dan tidak lagi digunakan pada Progressive Profiling.';
+                $flashType = 'success';
+            } else {
+                $flash = 'Gagal menghapus pertanyaan atau data tidak ditemukan.';
+                $flashType = 'error';
+            }
         }
     } elseif ($action === 'toggle_question' && $pdo !== null) {
         $redirectTab = 'profiling';
-        $qId = filter_input(INPUT_POST, 'question_id', FILTER_VALIDATE_INT);
-        if ($qId) {
-            $stmtTog = $pdo->prepare('UPDATE `profiling_questions` SET `is_active` = IF(`is_active` = 1, 0, 1) WHERE `id` = :id');
-            $stmtTog->execute([':id' => $qId]);
-            $flash = 'Status aktif pertanyaan berhasil diperbarui.';
-            $flashType = 'success';
+        if (!gig_profiling_admin_verify_csrf((string)($_POST['pp_csrf'] ?? ''))) {
+            $flash = 'Sesi tidak valid. Muat ulang halaman Admin lalu coba lagi.';
+            $flashType = 'error';
+        } else {
+            $qId = filter_input(INPUT_POST, 'question_id', FILTER_VALIDATE_INT);
+            if ($qId && gig_profiling_v2_toggle_question_active($pdo, (int)$qId)) {
+                $flash = 'Status aktif pertanyaan berhasil diperbarui.';
+                $flashType = 'success';
+            } else {
+                $flash = 'Gagal memperbarui status pertanyaan.';
+                $flashType = 'error';
+            }
         }
     } elseif ($action === 'clear_user_column' && $pdo !== null) {
         $redirectTab = 'profiling';
         $uId = filter_input(INPUT_POST, 'user_id', FILTER_VALIDATE_INT);
         $col = trim((string)($_POST['column_name'] ?? ''));
-        if ($uId && array_key_exists($col, $allowedProfilingColumns)) {
-            $stmtClear = $pdo->prepare("UPDATE `users` SET `{$col}` = NULL WHERE `id` = :id");
-            $stmtClear->execute([':id' => $uId]);
-            $flash = "Kolom '{$col}' pada User #{$uId} berhasil dikosongkan (NULL) -> Sekarang akan memicu question_new!";
-            $flashType = 'success';
+        $stmtUser = $uId
+            ? $pdo->prepare('SELECT * FROM `users` WHERE `id` = :id LIMIT 1')
+            : null;
+        if ($stmtUser !== null) {
+            $stmtUser->execute([':id' => $uId]);
+            $userRow = $stmtUser->fetch(PDO::FETCH_ASSOC);
+        } else {
+            $userRow = false;
+        }
+        if ($uId && $col !== '' && is_array($userRow) && in_array($col, gig_profiling_v2_target_keys(), true)) {
+            $result = gig_profile_v2_simulation_clear_target($pdo, (int)$uId, $col, $userRow);
+            $flash = $result;
+            $flashType = str_starts_with($result, 'Set NULL untuk') || str_contains($result, 'berhasil dipulihkan')
+                ? 'success'
+                : 'error';
+        } elseif ($uId && $col !== '') {
+            $flash = 'Target tidak dikenali atau tidak didukung.';
+            $flashType = 'error';
         }
     } elseif ($action === 'save_profiling_settings' && $pdo !== null) {
         $redirectTab = 'profiling';
         $ok = gig_profiling_save_settings([
             'is_enabled'             => !empty($_POST['is_enabled']) ? 1 : 0,
-            'frequency_mode'         => (string)($_POST['frequency_mode'] ?? 'once_per_day'),
-            'interval_hours'         => (int)($_POST['interval_hours'] ?? 24),
-            'max_questions_per_show' => (int)($_POST['max_questions_per_show'] ?? 1),
+            'frequency_mode'         => 'once_per_day',
+            'interval_hours'         => 24,
+            'max_questions_per_show' => 1,
             'show_fab_button'        => !empty($_POST['show_fab_button']) ? 1 : 0,
+            'lock_v2_daily_quota'    => 1,
         ], $pdo);
         $flash = $ok
             ? 'Pengaturan frekuensi kemunculan pop-up Progressive Profiling berhasil disimpan!'
@@ -250,10 +269,18 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
     } elseif ($action === 'reset_nudge_cooldown' && $pdo !== null) {
         $redirectTab = 'profiling';
         $targetUserId = filter_input(INPUT_POST, 'user_id', FILTER_VALIDATE_INT);
-        $ok = gig_profiling_reset_user_cooldown($targetUserId ? (int)$targetUserId : null, $pdo);
+        $ok = false;
+        if ($targetUserId) {
+            $stmtU = $pdo->prepare('SELECT * FROM `users` WHERE `id` = :id LIMIT 1');
+            $stmtU->execute([':id' => (int)$targetUserId]);
+            $uRow = $stmtU->fetch(PDO::FETCH_ASSOC);
+            if (is_array($uRow) && gig_profiling_is_test_user_row($uRow)) {
+                $ok = gig_profiling_reset_user_cooldown((int)$targetUserId, $pdo);
+            }
+        }
         $flash = $ok
             ? 'Batas kemunculan harian (cooldown) berhasil di-reset! Pop-up akan langsung muncul kembali saat user membuka halaman.'
-            : 'Gagal me-reset status kemunculan harian.';
+            : 'Gagal me-reset status kemunculan harian (hanya akun pengujian).';
         $flashType = $ok ? 'success' : 'error';
     } elseif ($action === 'toggle_employer_special_access') {
         require_once __DIR__ . '/includes/feature-access.php';
@@ -515,15 +542,17 @@ require __DIR__ . '/includes/admin-layout-start.php';
           $mainHeading = 'Progressive Profiling SIAPKerja';
       }
     ?>
+    <?php if ($tab !== 'profiling'): ?>
     <div class="admin-page-head">
       <h1><?php echo htmlspecialchars($mainHeading, ENT_QUOTES, 'UTF-8'); ?></h1>
     </div>
+    <?php endif; ?>
 
     <?php if ($flash !== ''): ?>
       <div class="flash <?php echo htmlspecialchars($flashType, ENT_QUOTES, 'UTF-8'); ?>"><?php echo htmlspecialchars($flash, ENT_QUOTES, 'UTF-8'); ?></div>
     <?php endif; ?>
 
-    <?php if ($tab !== 'employers'): ?>
+    <?php if ($tab !== 'employers' && $tab !== 'profiling'): ?>
     <nav class="admin-subtabs" aria-label="Tab dashboard admin">
       <a href="?tab=verification" class="<?php echo $tab === 'verification' ? 'active' : ''; ?>">Verifikasi</a>
       <a href="?tab=workers" class="<?php echo $tab === 'workers' ? 'active' : ''; ?>">Gig Worker<?php $wQueue = (int)$metrics['workers_pending'] + (int)$metrics['worker_profile_edits_pending']; echo $wQueue > 0 ? ' (' . $wQueue . ')' : ''; ?></a>

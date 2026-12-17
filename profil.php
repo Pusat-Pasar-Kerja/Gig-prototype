@@ -233,15 +233,6 @@ foreach ($normalizedSkills as $skItem) {
         $skills[] = $sName;
     }
 }
-if ($isTessa) {
-    foreach (['UI/UX Design', 'Figma Design', 'Design System', 'UI/UX Prototyping', 'Wireframing', 'Usability Testing', 'HTML/CSS', 'Design Tokens', 'Interaction Design', 'User Research'] as $extraSkill) {
-        if (!in_array($extraSkill, $skills, true)) {
-            $skills[] = $extraSkill;
-        }
-    }
-} elseif (empty($skills)) {
-    $skills = ['Komunikasi Profesional', 'Manajemen Proyek', 'Microsoft Office', 'Kolaborasi Tim', 'Problem Solving'];
-}
 
 // --- Pelatihan, Pendidikan, Sertifikasi, Pencapaian, Bahasa per profil user ---
 $presetDetails = [
@@ -250,7 +241,8 @@ $presetDetails = [
             [
                 'title'             => 'Advanced Design System & UI/UX Accessibility',
                 'verified'          => true,
-                'category'          => 'DESAIN ANTARMUKA & PENGALAMAN PENGGUNA (UI/UX)',
+                'category'          => 'Teknologi Informasi dan Komunikasi',
+                'sub_kejuruan'      => 'Desain Antarmuka (UI/UX)',
                 'provider'          => 'Balai Besar Pelatihan Vokasi dan Produktivitas (BBPVP) Kemnaker RI',
                 'period'            => 'Mei 2024 - Juni 2024',
                 'description'       => 'Pelatihan intensif perancangan sistem desain berskala enterprise, pembuatan komponen interaktif berbasis Figma variables, serta audit aksesibilitas standar WCAG 2.1 untuk platform layanan publik.',
@@ -259,7 +251,7 @@ $presetDetails = [
             [
                 'title'             => 'UX Research & Usability Testing Bootcamp',
                 'verified'          => true,
-                'category'          => 'TEKNOLOGI INFORMASI DAN KOMUNIKASI',
+                'category'          => 'Teknologi Informasi dan Komunikasi',
                 'provider'          => 'Digital Talent Scholarship (DTS) Kominfo & Kemnaker',
                 'period'            => 'Agustus 2023 - September 2023',
                 'description'       => 'Program pelatihan metodologi riset pengguna, penyusunan user persona, pemetaan customer journey, dan evaluasi ketergunaan prototipe bersama partisipan nyata.',
@@ -270,40 +262,16 @@ $presetDetails = [
             [
                 'school'            => 'Universitas Indonesia',
                 'verified'          => true,
-                'degree'            => 'S1 - Ilmu Komputer / Sistem Informasi',
+                'degree'            => 'S1',
+                'major'             => 'Ilmu Komputer / Sistem Informasi',
                 'gpa'               => '3.78',
                 'period'            => '2018 - 2022',
                 'location'          => 'Pondok Cina, Beji, KOTA DEPOK, JAWA BARAT',
                 'certificate_label' => 'Ijasah Pendidikan',
             ],
         ],
-        'certifications' => [
-            [
-                'title'             => 'BNSP Certified UI/UX Designer',
-                'verified'          => true,
-                'issuer'            => 'Badan Nasional Sertifikasi Profesi (BNSP)',
-                'period'            => 'Berlaku: Jan 2025 - Jan 2028',
-                'credential_id'     => 'No. Reg: TIK.UIUX.02948.2025',
-                'certificate_label' => 'Sertifikat Kompetensi BNSP',
-            ],
-            [
-                'title'             => 'Google UX Design Professional Certificate',
-                'verified'          => true,
-                'issuer'            => 'Google Career Certificates',
-                'period'            => 'Diterbitkan: Oktober 2024',
-                'credential_id'     => 'ID Kredensial: GUX-2024-883920',
-                'certificate_label' => 'Sertifikat Google UX',
-            ],
-        ],
-        'achievements' => [
-            [
-                'title'       => 'Desainer Terbaik Proyek Transformasi Digital KarirHub',
-                'verified'    => true,
-                'issuer'      => 'Pusat Pasar Kerja — Kementerian Ketenagakerjaan RI',
-                'year'        => '2026',
-                'description' => 'Penghargaan atas kontribusi perancangan ulang antarmuka dan Design System v2 pada ekosistem layanan pencari kerja dan pemberi kerja KarirHub.',
-            ],
-        ],
+        'certifications' => [],
+        'achievements' => [],
         'languages' => [
             ['name' => 'Bahasa Indonesia', 'level' => 'Tingkat Fasih atau Bahasa Ahli'],
             ['name' => 'English (Bahasa Inggris)', 'level' => 'Tingkat Menengah - Mahir (Professional Working Proficiency)'],
@@ -314,7 +282,7 @@ $presetDetails = [
             [
                 'title'             => 'Cloud Native Backend & RESTful API Architecture',
                 'verified'          => true,
-                'category'          => 'TEKNOLOGI INFORMASI DAN KOMUNIKASI',
+                'category'          => 'Teknologi Informasi dan Komunikasi',
                 'provider'          => 'AWS Skill Builder & Kemnaker RI',
                 'period'            => 'Maret 2024 - April 2024',
                 'description'       => 'Pelatihan arsitektur backend berkinerja tinggi, pengamanan endpoint API, integrasi webhook pembayaran, serta pengujian beban (load testing).',
@@ -325,7 +293,8 @@ $presetDetails = [
             [
                 'school'            => 'Institut Teknologi Bandung',
                 'verified'          => true,
-                'degree'            => 'S1 - Teknik Informatika',
+                'degree'            => 'S1',
+                'major'             => 'Teknik Informatika',
                 'gpa'               => '3.68',
                 'period'            => '2017 - 2021',
                 'location'          => 'Coblong, KOTA BANDUNG, JAWA BARAT',
@@ -353,7 +322,8 @@ $presetDetails = [
             [
                 'title'             => 'Digital Marketing & Copywriting Konversi Tinggi',
                 'verified'          => true,
-                'category'          => 'PEMASARAN DIGITAL DAN KOMUNIKASI',
+                'category'          => 'Bisnis dan Manajemen',
+                'sub_kejuruan'      => 'Pemasaran Digital',
                 'provider'          => 'BBPVP Bekasi — Kemnaker RI',
                 'period'            => 'Februari 2024 - Maret 2024',
                 'description'       => 'Pelatihan penyusunan strategi konten media sosial, penulisan copywriting persuasif, serta optimasi kampanye digital lintas kanal.',
@@ -364,7 +334,8 @@ $presetDetails = [
             [
                 'school'            => 'Universitas Airlangga',
                 'verified'          => true,
-                'degree'            => 'S1 - Ilmu Komunikasi',
+                'degree'            => 'S1',
+                'major'             => 'Ilmu Komunikasi',
                 'gpa'               => '3.72',
                 'period'            => '2018 - 2022',
                 'location'          => 'Gubeng, KOTA SURABAYA, JAWA TIMUR',
@@ -391,34 +362,11 @@ $presetDetails = [
 
 $detailKey = $isTessa ? 'tessa' : strtolower($workerKey);
 $activeDetails = $presetDetails[$detailKey] ?? [
-    'trainings' => [
-        [
-            'title'             => 'Pelatihan Berbasis Kompetensi: ' . $profile['bidang'],
-            'verified'          => true,
-            'category'          => 'PENGEMBANGAN KOMPETENSI KERJA (SIAPKERJA)',
-            'provider'          => 'Balai Pelatihan Vokasi dan Produktivitas (BPVP) Kemnaker RI',
-            'period'            => 'Mei 2024 - Juni 2024',
-            'description'       => 'Program peningkatan kompetensi teknis dan kesiapan kerja profesional terintegrasi pada ekosistem SIAPkerja Kementerian Ketenagakerjaan RI.',
-            'certificate_label' => 'Sertifikat Pelatihan',
-        ],
-    ],
-    'educations' => [
-        [
-            'school'            => 'Politeknik Negeri Jakarta',
-            'verified'          => true,
-            'degree'            => 'D4 / S1 Terapan',
-            'gpa'               => '3.65',
-            'period'            => '2018 - 2022',
-            'location'          => $resolvedLocation,
-            'certificate_label' => 'Ijasah Pendidikan',
-        ],
-    ],
+    'trainings' => [],
+    'educations' => [],
     'certifications' => [],
-    'achievements'   => [],
-    'languages'      => [
-        ['name' => 'Bahasa Indonesia', 'level' => 'Tingkat Fasih atau Bahasa Ahli'],
-        ['name' => 'English (Bahasa Inggris)', 'level' => 'Tingkat Menengah'],
-    ],
+    'achievements' => [],
+    'languages' => [],
 ];
 
 $trainings      = $activeDetails['trainings'];
@@ -429,7 +377,7 @@ $languages      = $activeDetails['languages'];
 
 $profile['birth_place_date'] = 'Jakarta, 14 Mei 1998';
 $profile['gender']           = $isTessa ? 'Perempuan' : 'Laki-laki';
-$profile['marital_status']   = 'Belum Kawin';
+$profile['marital_status']   = '';
 $profile['address_ktp']      = 'Senayan, Kebayoran Baru, KOTA ADM. JAKARTA SELATAN, DKI JAKARTA - 12190';
 $profile['linkedin_url']     = '';
 $profile['expected_salary']  = '';
@@ -505,7 +453,7 @@ if ($ppPdo !== null) {
                 $trainings = [[
                     'title'             => $trTitle,
                     'verified'          => true,
-                    'category'          => 'PENGEMBANGAN KOMPETENSI KERJA (SIAPKERJA)',
+                    'category'          => '',
                     'provider'          => $trProvider,
                     'period'            => '2025',
                     'description'       => 'Program pelatihan peningkatan kompetensi teknis terverifikasi SIAPKerja.',
@@ -533,7 +481,7 @@ if ($ppPdo !== null) {
                 }
             } else {
                 $eduSchool = $dbEdu;
-                $eduDegree = $educations[0]['degree'] ?? 'Sarjana / Diploma';
+                $eduDegree = $educations[0]['degree'] ?? '';
             }
 
             if (!empty($educations)) {
@@ -597,9 +545,7 @@ if ($ppPdo !== null) {
         }
 
         // 8. Bahasa (`english_level` & `mandarin_level`)
-        $languages = [
-            ['name' => 'Bahasa Indonesia', 'level' => 'Tingkat Fasih atau Bahasa Ahli'],
-        ];
+        $languages = [];
         $dbEng = trim((string)($ppUserRow['english_level'] ?? ''));
         if ($dbEng !== '') {
             $languages[] = [
@@ -617,6 +563,21 @@ if ($ppPdo !== null) {
     }
 }
 
+require_once __DIR__ . '/includes/profile-v2.php';
+require_once __DIR__ . '/includes/profile-v2-nudge.php';
+if (!isset($ppUserRow) || !is_array($ppUserRow)) {
+    $ppUserRow = null;
+}
+$ppV2UserId = $ppPdo instanceof PDO ? gig_profile_v2_session_user_id($ppPdo) : 0;
+$ppV2Legacy = ($ppV2UserId > 0 && is_array($ppUserRow) && (int)($ppUserRow['id'] ?? 0) === $ppV2UserId) ? $ppUserRow : null;
+if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && isset($_POST['profile_v2_action'])) {
+    $pv2Result = gig_profile_v2_handle_post($ppPdo, $ppV2UserId, $_POST, $_FILES);
+    header('Location: profil.php?pv2_msg=' . rawurlencode($pv2Result));
+    exit;
+}
+$profileV2 = gig_profile_v2_align_display(gig_profile_v2_present($ppPdo, $ppV2UserId, $ppV2Legacy));
+$profile['marital_status'] = (string)($profileV2['marital_status'] ?? '');
+$pv2Msg = trim((string)($_GET['pv2_msg'] ?? ''));
 $editProfilHref = ($resolvedRole === 'employer')
     ? 'employer-profile.php'
     : ($isTessa || $workerData !== null ? 'worker-edit-profile.php' : 'worker-register.php');
@@ -1557,7 +1518,10 @@ $gigProfileHref = ($resolvedRole === 'employer')
 
             <div class="biodata-sheet-item" data-profile-field="marital_status">
               <div class="biodata-sheet-label">Status</div>
-              <div class="biodata-sheet-value"><?php echo htmlspecialchars($profile['marital_status'] !== '' ? $profile['marital_status'] : 'Belum diisi', ENT_QUOTES, 'UTF-8'); ?></div>
+              <div class="biodata-sheet-value pv2-marital-value"><?php echo htmlspecialchars($profile['marital_status'] !== '' ? $profile['marital_status'] : 'Belum diisi', ENT_QUOTES, 'UTF-8'); ?><button type="button" class="btn-edit-item pv2-inline-edit" id="pv2MaritalEdit" data-id="<?php echo (int)($profileV2['marital_id'] ?? 0); ?>" data-value="<?php echo htmlspecialchars((string)$profile['marital_status'], ENT_QUOTES, 'UTF-8'); ?>" title="Ubah status perkawinan" aria-label="Ubah status perkawinan"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"></path><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"></path></svg></button></div>
+              <?php if (!empty($profileV2['pending_legacy']['marital_status'])): ?>
+                <p class="pv2-legacy-note">Nilai ini belum termasuk pilihan formulir resmi, jadi status perkawinan belum dihitung lengkap.</p>
+              <?php endif; ?>
             </div>
 
             <div class="biodata-sheet-item" data-profile-field="phone">
@@ -1595,321 +1559,7 @@ $gigProfileHref = ($resolvedRole === 'employer')
 
     <div class="section-spacer"></div>
 
-    <!-- Pengalaman Kerja Card -->
-    <section class="<?php echo empty($experiences) ? 'certification-card' : 'experience-card'; ?>" data-profile-field="work_experience">
-      <div class="experience-header">
-        <h3 class="experience-title">Pengalaman Kerja</h3>
-        <button type="button" class="btn-add-exp" aria-label="Tambah Pengalaman Kerja" onclick="window.location.href='<?php echo htmlspecialchars($editProfilHref, ENT_QUOTES, 'UTF-8'); ?>'">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-            <line x1="12" y1="5" x2="12" y2="19"></line>
-            <line x1="5" y1="12" x2="19" y2="12"></line>
-          </svg>
-        </button>
-      </div>
-
-      <?php if (empty($experiences)): ?>
-        <div class="empty-state">
-          <img src="assets/profile-empty-sertifikasi.png" alt="Tidak ada pengalaman kerja" class="empty-state-img" />
-          <h4 class="empty-state-title">Tidak ada pengalaman kerja</h4>
-          <p class="empty-state-sub">Silahkan lengkapi data pengalaman kerja kamu melalui pop-up Progressive Profiling.</p>
-        </div>
-      <?php else: ?>
-        <ul class="experience-list">
-          <?php foreach ($experiences as $exp): ?>
-            <li class="experience-item">
-              <div class="exp-icon-box" aria-hidden="true">
-                <img src="assets/profile-briefcase-icon.png" alt="" />
-              </div>
-              <div class="exp-content">
-                <div class="exp-role-row">
-                  <span class="exp-role"><?php echo htmlspecialchars($exp['title'], ENT_QUOTES, 'UTF-8'); ?></span>
-                  <?php if (!empty($exp['verified'])): ?>
-                    <span class="verified-badge" title="Terverifikasi">
-                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">
-                        <polyline points="20 6 9 17 4 12"></polyline>
-                      </svg>
-                    </span>
-                  <?php endif; ?>
-                </div>
-                <div class="exp-company"><?php echo htmlspecialchars($exp['company'], ENT_QUOTES, 'UTF-8'); ?></div>
-                <div class="exp-period"><?php echo htmlspecialchars($exp['period'], ENT_QUOTES, 'UTF-8'); ?></div>
-                <div class="exp-location"><?php echo htmlspecialchars($exp['location'], ENT_QUOTES, 'UTF-8'); ?></div>
-                <?php if (!empty($exp['summary'])): ?>
-                  <div class="exp-summary"><?php echo htmlspecialchars($exp['summary'], ENT_QUOTES, 'UTF-8'); ?></div>
-                <?php endif; ?>
-              </div>
-            </li>
-          <?php endforeach; ?>
-        </ul>
-      <?php endif; ?>
-    </section>
-
-    <div class="section-spacer"></div>
-
-    <!-- Pelatihan Card -->
-    <section class="<?php echo empty($trainings) ? 'certification-card' : 'section-card'; ?>" data-profile-field="training_name">
-      <div class="experience-header">
-        <h3 class="experience-title">Pelatihan</h3>
-        <button type="button" class="btn-add-exp" aria-label="Tambah Pelatihan">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-            <line x1="12" y1="5" x2="12" y2="19"></line>
-            <line x1="5" y1="12" x2="19" y2="12"></line>
-          </svg>
-        </button>
-      </div>
-
-      <?php if (empty($trainings)): ?>
-        <div class="empty-state">
-          <img src="assets/profile-empty-sertifikasi.png" alt="Tidak ada pelatihan" class="empty-state-img" />
-          <h4 class="empty-state-title">Tidak ada data pelatihan</h4>
-          <p class="empty-state-sub">Silahkan lengkapi data pelatihan kamu, data pelatihan ini akan menjadi kelengkapan profilmu.</p>
-        </div>
-      <?php else: ?>
-        <ul class="experience-list">
-          <?php foreach ($trainings as $tr): ?>
-            <li class="section-item">
-              <div class="exp-icon-box" aria-hidden="true">
-                <img src="assets/profile-pelatihan-icon.png" alt="" />
-              </div>
-              <div class="exp-content">
-                <div class="exp-role-row">
-                  <span class="exp-role"><?php echo htmlspecialchars($tr['title'], ENT_QUOTES, 'UTF-8'); ?></span>
-                  <?php if (!empty($tr['verified'])): ?>
-                    <span class="verified-badge" title="Terverifikasi">
-                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">
-                        <polyline points="20 6 9 17 4 12"></polyline>
-                      </svg>
-                    </span>
-                  <?php endif; ?>
-                </div>
-                <div class="training-category"><?php echo htmlspecialchars($tr['category'], ENT_QUOTES, 'UTF-8'); ?></div>
-                <div class="training-provider"><?php echo htmlspecialchars($tr['provider'], ENT_QUOTES, 'UTF-8'); ?></div>
-                <div class="training-period"><?php echo htmlspecialchars($tr['period'], ENT_QUOTES, 'UTF-8'); ?></div>
-                <p class="training-desc"><?php echo htmlspecialchars($tr['description'], ENT_QUOTES, 'UTF-8'); ?></p>
-                <a href="#sertifikat-pelatihan" class="attachment-box">
-                  <img src="assets/profile-doc-icon.png" alt="" />
-                  <span><?php echo htmlspecialchars($tr['certificate_label'], ENT_QUOTES, 'UTF-8'); ?></span>
-                </a>
-              </div>
-            </li>
-          <?php endforeach; ?>
-        </ul>
-      <?php endif; ?>
-    </section>
-
-    <div class="section-spacer"></div>
-
-    <!-- Pendidikan Card -->
-    <section class="<?php echo empty($educations) ? 'certification-card' : 'section-card'; ?>" data-profile-field="highest_education">
-      <div class="experience-header">
-        <h3 class="experience-title">Pendidikan</h3>
-        <button type="button" class="btn-add-exp" aria-label="Tambah Pendidikan">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-            <line x1="12" y1="5" x2="12" y2="19"></line>
-            <line x1="5" y1="12" x2="19" y2="12"></line>
-          </svg>
-        </button>
-      </div>
-
-      <?php if (empty($educations)): ?>
-        <div class="empty-state">
-          <img src="assets/profile-empty-sertifikasi.png" alt="Tidak ada pendidikan" class="empty-state-img" />
-          <h4 class="empty-state-title">Tidak ada data pendidikan</h4>
-          <p class="empty-state-sub">Silahkan lengkapi data pendidikan terakhir kamu untuk melengkapi profilmu.</p>
-        </div>
-      <?php else: ?>
-        <ul class="experience-list">
-          <?php foreach ($educations as $edu): ?>
-            <li class="section-item">
-              <div class="exp-icon-box" aria-hidden="true">
-                <img src="assets/profile-pendidikan-icon.png" alt="" />
-              </div>
-              <div class="exp-content">
-                <div class="exp-role-row">
-                  <span class="exp-role"><?php echo htmlspecialchars($edu['school'], ENT_QUOTES, 'UTF-8'); ?></span>
-                  <?php if (!empty($edu['verified'])): ?>
-                    <span class="verified-badge" title="Terverifikasi">
-                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">
-                        <polyline points="20 6 9 17 4 12"></polyline>
-                      </svg>
-                    </span>
-                  <?php endif; ?>
-                </div>
-                <div class="edu-degree">
-                  <span><?php echo htmlspecialchars($edu['degree'], ENT_QUOTES, 'UTF-8'); ?></span>
-                  <span class="edu-bullet">•</span>
-                  <span><?php echo htmlspecialchars($edu['gpa'], ENT_QUOTES, 'UTF-8'); ?></span>
-                </div>
-                <div class="edu-period"><?php echo htmlspecialchars($edu['period'], ENT_QUOTES, 'UTF-8'); ?></div>
-                <div class="edu-location"><?php echo htmlspecialchars($edu['location'], ENT_QUOTES, 'UTF-8'); ?></div>
-                <a href="#ijasah-pendidikan" class="attachment-box">
-                  <img src="assets/profile-doc-icon.png" alt="" />
-                  <span><?php echo htmlspecialchars($edu['certificate_label'], ENT_QUOTES, 'UTF-8'); ?></span>
-                </a>
-              </div>
-            </li>
-          <?php endforeach; ?>
-        </ul>
-      <?php endif; ?>
-    </section>
-
-    <div class="section-spacer"></div>
-
-    <!-- Sertifikasi Card -->
-    <section class="<?php echo empty($certifications) ? 'certification-card' : 'section-card'; ?>" data-profile-field="certification_name">
-      <div class="experience-header">
-        <h3 class="experience-title">Sertifikasi</h3>
-        <button type="button" class="btn-add-exp" aria-label="Tambah Sertifikasi">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-            <line x1="12" y1="5" x2="12" y2="19"></line>
-            <line x1="5" y1="12" x2="19" y2="12"></line>
-          </svg>
-        </button>
-      </div>
-
-      <?php if (empty($certifications)): ?>
-        <div class="empty-state">
-          <img src="assets/profile-empty-sertifikasi.png" alt="Tidak ada sertifikasi" class="empty-state-img" />
-          <h4 class="empty-state-title">Tidak ada sertifikasi</h4>
-          <p class="empty-state-sub">Silahkan lengkapi data sertifikasi kamu, data sertifikasi ini akan menjadi kelengkapan profilmu.</p>
-        </div>
-      <?php else: ?>
-        <ul class="experience-list">
-          <?php foreach ($certifications as $cert): ?>
-            <li class="section-item">
-              <div class="exp-icon-box" aria-hidden="true">
-                <img src="assets/profile-pelatihan-icon.png" alt="" />
-              </div>
-              <div class="exp-content">
-                <div class="exp-role-row">
-                  <span class="exp-role"><?php echo htmlspecialchars($cert['title'], ENT_QUOTES, 'UTF-8'); ?></span>
-                  <?php if (!empty($cert['verified'])): ?>
-                    <span class="verified-badge" title="Terverifikasi">
-                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">
-                        <polyline points="20 6 9 17 4 12"></polyline>
-                      </svg>
-                    </span>
-                  <?php endif; ?>
-                </div>
-                <div class="training-category"><?php echo htmlspecialchars($cert['issuer'], ENT_QUOTES, 'UTF-8'); ?></div>
-                <div class="training-provider"><?php echo htmlspecialchars($cert['credential_id'] ?? '', ENT_QUOTES, 'UTF-8'); ?></div>
-                <div class="training-period"><?php echo htmlspecialchars($cert['period'], ENT_QUOTES, 'UTF-8'); ?></div>
-                <a href="#sertifikat-kompetensi" class="attachment-box">
-                  <img src="assets/profile-doc-icon.png" alt="" />
-                  <span><?php echo htmlspecialchars($cert['certificate_label'] ?? 'Sertifikat Kompetensi', ENT_QUOTES, 'UTF-8'); ?></span>
-                </a>
-              </div>
-            </li>
-          <?php endforeach; ?>
-        </ul>
-      <?php endif; ?>
-    </section>
-
-    <div class="section-spacer"></div>
-
-    <!-- Pencapaian Card -->
-    <section class="<?php echo empty($achievements) ? 'certification-card' : 'section-card'; ?>" data-profile-field="achievement_name">
-      <div class="experience-header">
-        <h3 class="experience-title">Pencapaian</h3>
-        <button type="button" class="btn-add-exp" aria-label="Tambah Pencapaian">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-            <line x1="12" y1="5" x2="12" y2="19"></line>
-            <line x1="5" y1="12" x2="19" y2="12"></line>
-          </svg>
-        </button>
-      </div>
-
-      <?php if (empty($achievements)): ?>
-        <div class="empty-state">
-          <img src="assets/profile-empty-sertifikasi.png" alt="Tidak ada data pencapaian" class="empty-state-img" />
-          <h4 class="empty-state-title">Tidak ada data pencapaian</h4>
-          <p class="empty-state-sub">Silahkan lengkapi data pencapaian kamu, data pencapaian ini akan menjadi kelengkapan profilmu.</p>
-        </div>
-      <?php else: ?>
-        <ul class="experience-list">
-          <?php foreach ($achievements as $ach): ?>
-            <li class="section-item">
-              <div class="exp-icon-box" aria-hidden="true">
-                <img src="assets/profile-briefcase-icon.png" alt="" />
-              </div>
-              <div class="exp-content">
-                <div class="exp-role-row">
-                  <span class="exp-role"><?php echo htmlspecialchars($ach['title'], ENT_QUOTES, 'UTF-8'); ?></span>
-                  <?php if (!empty($ach['verified'])): ?>
-                    <span class="verified-badge" title="Terverifikasi">
-                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">
-                        <polyline points="20 6 9 17 4 12"></polyline>
-                      </svg>
-                    </span>
-                  <?php endif; ?>
-                </div>
-                <div class="training-category"><?php echo htmlspecialchars($ach['issuer'], ENT_QUOTES, 'UTF-8'); ?></div>
-                <div class="training-period">Tahun <?php echo htmlspecialchars($ach['year'], ENT_QUOTES, 'UTF-8'); ?></div>
-                <p class="training-desc" style="margin-bottom:0;"><?php echo htmlspecialchars($ach['description'], ENT_QUOTES, 'UTF-8'); ?></p>
-              </div>
-            </li>
-          <?php endforeach; ?>
-        </ul>
-      <?php endif; ?>
-    </section>
-
-    <div class="section-spacer"></div>
-
-    <!-- Keahlian Card -->
-    <section class="<?php echo empty($skills) ? 'certification-card' : 'skills-card'; ?>" data-profile-field="skills_text">
-      <div class="experience-header">
-        <h3 class="experience-title">Keahlian</h3>
-        <button type="button" class="btn-add-exp" aria-label="Tambah Keahlian">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-            <line x1="12" y1="5" x2="12" y2="19"></line>
-            <line x1="5" y1="12" x2="19" y2="12"></line>
-          </svg>
-        </button>
-      </div>
-
-      <?php if (empty($skills)): ?>
-        <div class="empty-state">
-          <img src="assets/profile-empty-sertifikasi.png" alt="Tidak ada keahlian" class="empty-state-img" />
-          <h4 class="empty-state-title">Tidak ada data keahlian</h4>
-          <p class="empty-state-sub">Silahkan lengkapi daftar keahlian kamu untuk menjadi kelengkapan profilmu.</p>
-        </div>
-      <?php else: ?>
-        <div class="skills-list">
-          <?php foreach ($skills as $skill): ?>
-            <span class="skill-pill"><?php echo htmlspecialchars($skill, ENT_QUOTES, 'UTF-8'); ?></span>
-          <?php endforeach; ?>
-        </div>
-      <?php endif; ?>
-    </section>
-
-    <div class="section-spacer"></div>
-
-    <!-- Bahasa Card -->
-    <section class="language-card" data-profile-field="english_level mandarin_level">
-      <div class="experience-header">
-        <h3 class="experience-title">Bahasa</h3>
-        <button type="button" class="btn-add-exp" aria-label="Tambah Bahasa">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-            <line x1="12" y1="5" x2="12" y2="19"></line>
-            <line x1="5" y1="12" x2="19" y2="12"></line>
-          </svg>
-        </button>
-      </div>
-
-      <ul class="language-list">
-        <?php foreach ($languages as $lang): ?>
-          <li class="language-item">
-            <div class="language-info">
-              <div class="language-name"><?php echo htmlspecialchars($lang['name'], ENT_QUOTES, 'UTF-8'); ?></div>
-              <div class="language-level"><?php echo htmlspecialchars($lang['level'], ENT_QUOTES, 'UTF-8'); ?></div>
-            </div>
-            <button type="button" class="btn-edit-item" aria-label="Ubah <?php echo htmlspecialchars($lang['name'], ENT_QUOTES, 'UTF-8'); ?>">
-              <img src="assets/profile-edit-icon.png" alt="" />
-            </button>
-          </li>
-        <?php endforeach; ?>
-      </ul>
-    </section>
+    <?php require __DIR__ . '/includes/profile-v2-sections.php'; ?>
   </div>
 
   <script>
@@ -1980,6 +1630,5 @@ $gigProfileHref = ($resolvedRole === 'employer')
 
     window.initProfileInteractions();
   </script>
-  <?php require __DIR__ . '/includes/nudge-widget.php'; ?>
 </body>
 </html>

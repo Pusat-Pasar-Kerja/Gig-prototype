@@ -9,6 +9,8 @@
  */
 declare(strict_types=1);
 
+require_once __DIR__ . '/progressive-profiling-v2.php';
+
 $ppSubtab = strtolower(trim((string)($_GET['subtab'] ?? 'users')));
 if (!in_array($ppSubtab, ['users', 'settings'], true)) {
     $ppSubtab = 'users';
@@ -19,10 +21,12 @@ if (!in_array($ppView, ['list', 'detail'], true)) {
 }
 
 $ppPerPage = 20;
-$totalColumns = count($allowedProfilingColumns);
+$totalColumns = 8;
 
-$ppSettings  = gig_profiling_get_settings($pdo);
-$ppFreqModes = gig_profiling_frequency_modes();
+$ppSettings = gig_profiling_get_settings($pdo);
+$ppV2TargetLabels = gig_profiling_v2_target_labels();
+$ppV2TargetCategories = gig_profiling_v2_target_default_categories();
+$ppV2TargetKeysSql = implode("','", array_map(static fn(string $k): string => str_replace("'", "''", $k), gig_profiling_v2_target_keys()));
 
 // Helper lokal untuk membangun URL tab Progressive Profiling
 $ppUrl = static function (array $params = []): string {
@@ -35,34 +39,16 @@ $ppUrl = static function (array $params = []): string {
     return 'dashboard-admin.php?' . http_build_query($base);
 };
 
-// Helper lokal untuk mengevaluasi status pengisian profil user berdasarkan kolom whitelist
-$ppEvaluateUserMetrics = static function (array $userRow) use ($allowedProfilingColumns, $totalColumns, $ppSettings): array {
-    $filledCount = 0;
-    foreach ($allowedProfilingColumns as $colKey => $_label) {
-        $val = $userRow[$colKey] ?? null;
-        if ($val !== null && trim((string)$val) !== '') {
-            $filledCount++;
-        }
-    }
-    $pct = $totalColumns > 0 ? (int)round(($filledCount / $totalColumns) * 100) : 100;
-    $schedule = gig_profiling_evaluate_schedule($userRow, $ppSettings);
+// Metrik kelengkapan V2 (8 target) + jadwal; is_answered_today tidak bergantung pada toggle pop-up otomatis.
+$ppEvaluateUserMetrics = static function (array $userRow) use ($pdo, $ppSettings): array {
+    $metrics = gig_profile_v2_admin_user_metrics($pdo, (int)($userRow['id'] ?? 0), $userRow, $ppSettings);
+    $schedule = $metrics['schedule'] ?? gig_profiling_evaluate_schedule($userRow, $ppSettings);
     $answeredToday = (int)($schedule['answered_today'] ?? 0);
-    $isAnsweredToday = $answeredToday > 0
+    $metrics['is_answered_today'] = $answeredToday > 0
         || (!empty($schedule['quota_reached']) && ($ppSettings['frequency_mode'] ?? 'once_per_day') !== 'always');
+    $metrics['schedule'] = $schedule;
 
-    return [
-        'filled'            => $filledCount,
-        'total'             => $totalColumns,
-        'percent'           => $pct,
-        'schedule'          => $schedule,
-        'is_answered_today' => $isAnsweredToday,
-    ];
-};
-
-// Helper lokal untuk memformat label kolom profil menjadi label ramah + kode kolom
-$ppFormatColumnLabel = static function (string $colKey, string $rawLabel): string {
-    $clean = preg_replace('/\s*\(' . preg_quote($colKey, '/') . '\)\s*$/', '', $rawLabel);
-    return is_string($clean) && $clean !== '' ? $clean : $colKey;
+    return $metrics;
 };
 ?>
 
@@ -71,14 +57,43 @@ $ppFormatColumnLabel = static function (string $colKey, string $rawLabel): strin
     display: flex;
     justify-content: space-between;
     align-items: center;
-    gap: 14px;
+    gap: 16px;
     flex-wrap: wrap;
-    margin-bottom: 16px;
+    margin-bottom: 18px;
+  }
+  .pp-module-identity {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    min-width: 0;
+  }
+  .pp-module-icon {
+    width: 40px;
+    height: 40px;
+    border-radius: 12px;
+    background: #e8f1ff;
+    color: #2563eb;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+  .pp-module-copy {
+    min-width: 0;
+    padding-top: 1px;
+  }
+  .pp-module-copy h1 {
+    margin: 0;
+    font-size: 1.35rem;
+    font-weight: 800;
+    color: #0f172a;
+    letter-spacing: -0.02em;
+    line-height: 1.2;
   }
   .pp-module-sub {
-    font-size: 0.87rem;
+    font-size: 0.875rem;
     color: #64748b;
-    margin: 0;
+    margin: 4px 0 0;
     line-height: 1.45;
   }
   .pp-top-actions {
@@ -232,6 +247,86 @@ $ppFormatColumnLabel = static function (string $colKey, string $rawLabel): strin
     font-weight: 700;
     color: #64748b;
     margin-bottom: 2px;
+  }
+  .pp-setting-value {
+    display: block;
+    font-size: 0.98rem;
+    font-weight: 800;
+    color: #0f172a;
+    line-height: 1.25;
+    letter-spacing: -0.01em;
+  }
+  .pp-appearance-card {
+    width: 100%;
+    max-width: none;
+    box-sizing: border-box;
+    padding: 14px 16px;
+  }
+  .pp-appearance-card .pp-card-head {
+    margin-bottom: 10px;
+  }
+  .pp-appearance-card .pp-card-title-wrap {
+    align-items: center;
+  }
+  .pp-appearance-card .pp-card-title {
+    margin: 0;
+  }
+  .pp-appearance-card .pp-icon-badge {
+    width: 32px;
+    height: 32px;
+  }
+  .pp-appearance-card form {
+    margin: 0;
+  }
+  .pp-appearance-card .pp-settings-layout {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    min-height: 0;
+  }
+  .pp-appearance-card .pp-settings-metrics {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+  .pp-appearance-card .pp-settings-metrics .pp-setting-box {
+    flex: 1 1 180px;
+    width: auto;
+    max-width: 280px;
+    min-width: 0;
+    min-height: 0;
+    padding: 8px 12px;
+  }
+  .pp-appearance-card .pp-settings-controls {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    flex: 0 0 auto;
+    margin-left: auto;
+    min-height: 0;
+  }
+  .pp-appearance-card .pp-settings-controls .pp-checks-stack {
+    padding: 0;
+    gap: 6px;
+  }
+  .pp-appearance-card .pp-settings-divider {
+    width: 1px;
+    align-self: stretch;
+    background: #e2e8f0;
+    flex: 0 0 1px;
+  }
+  .pp-appearance-card .pp-appearance-save {
+    width: auto;
+    max-width: 196px;
+    min-height: 0;
+    align-self: stretch;
+    padding: 8px 14px;
+    line-height: 1.25;
+    white-space: normal;
+    text-align: left;
   }
   .pp-setting-select,
   .pp-setting-input {
@@ -540,8 +635,232 @@ $ppFormatColumnLabel = static function (string $colKey, string $rawLabel): strin
   .pp-table tbody tr:last-child td {
     border-bottom: none;
   }
+  .pp-questions-table {
+    table-layout: fixed;
+    width: 100%;
+  }
+  .pp-questions-table th,
+  .pp-questions-table td {
+    padding-left: 10px;
+    padding-right: 10px;
+  }
+  .pp-questions-table th:first-child,
+  .pp-questions-table td:first-child {
+    padding-left: 14px;
+  }
+  .pp-questions-table th.pp-q-actions-head,
+  .pp-questions-table td.pp-q-actions-cell {
+    padding-left: 0.5rem;
+    padding-right: max(1.125rem, 1.4em);
+    box-sizing: border-box;
+  }
+  .pp-questions-table th {
+    white-space: normal;
+    line-height: 1.35;
+    vertical-align: bottom;
+  }
   .pp-questions-table td {
     vertical-align: top;
+    overflow: hidden;
+  }
+  .pp-questions-table .pp-q-cat-cell {
+    overflow: hidden;
+  }
+  .pp-questions-table .pp-chip-cat {
+    max-width: 100%;
+    box-sizing: border-box;
+    display: inline-block;
+    white-space: normal;
+    word-wrap: break-word;
+    overflow-wrap: break-word;
+    line-height: 1.35;
+    text-align: left;
+    hyphens: auto;
+  }
+  .pp-questions-table .pp-q-text-cell {
+    font-size: 0.83rem;
+    line-height: 1.5;
+    word-wrap: break-word;
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+  .pp-questions-table .pp-q-target-cell {
+    font-size: 0.78rem;
+    line-height: 1.45;
+    word-wrap: break-word;
+    overflow-wrap: break-word;
+    white-space: normal;
+  }
+  .pp-questions-table td.pp-q-actions-cell {
+    overflow: visible;
+  }
+  .pp-questions-table .pp-q-actions {
+    display: inline-flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 0.55em;
+    max-width: 100%;
+    vertical-align: middle;
+  }
+  .pp-questions-table .pp-q-actions form {
+    flex: 0 0 auto;
+    margin: 0;
+    display: inline-flex;
+  }
+  .pp-questions-table .pp-q-actions .pp-btn-sm {
+    padding: 0.4em 0.65em;
+    font-size: 0.72rem;
+    gap: 0.35em;
+    flex: 0 0 auto;
+  }
+  .pp-questions-table .pp-q-actions .pp-btn-icon-danger {
+    flex: 0 0 auto;
+    width: 1.85em;
+    height: 1.85em;
+    min-width: 1.85em;
+    min-height: 1.85em;
+  }
+  @media (max-width: 1280px) {
+    .pp-questions-table th:not(.pp-q-actions-head),
+    .pp-questions-table td:not(.pp-q-actions-cell) {
+      padding-left: 8px;
+      padding-right: 8px;
+    }
+    .pp-questions-table th.pp-q-actions-head,
+    .pp-questions-table td.pp-q-actions-cell {
+      padding-right: max(1rem, 1.25em);
+    }
+    .pp-questions-table .pp-q-actions .pp-btn-sm {
+      padding: 0.38em 0.55em;
+      font-size: 0.7rem;
+    }
+  }
+  @media (min-width: 901px) and (max-width: 1180px) {
+    .pp-questions-table .pp-q-actions .pp-btn-action-label {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+    .pp-questions-table .pp-q-actions .pp-btn-sm {
+      padding: 0.45em;
+    }
+  }
+  .verify-table-wrap.pp-questions-wrap {
+    width: 100%;
+    max-width: 100%;
+    overflow-x: hidden;
+  }
+  .pp-confirm-modal-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 12000;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    background: rgba(15, 23, 42, 0.45);
+  }
+  .pp-confirm-modal-backdrop.is-open {
+    display: flex;
+  }
+  .pp-confirm-modal {
+    width: min(440px, 100%);
+    background: #ffffff;
+    border-radius: 14px;
+    border: 1px solid #e2e8f0;
+    box-shadow: 0 18px 44px rgba(15, 23, 42, 0.18);
+    padding: 22px 22px 18px;
+  }
+  .pp-confirm-modal h3 {
+    margin: 0 0 10px;
+    font-size: 1.05rem;
+    color: #0f172a;
+  }
+  .pp-confirm-modal p {
+    margin: 0 0 18px;
+    font-size: 0.88rem;
+    line-height: 1.55;
+    color: #475569;
+  }
+  .pp-confirm-modal-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .pp-confirm-btn-primary {
+    border: none;
+    border-radius: 10px;
+    padding: 9px 14px;
+    font-weight: 700;
+    font-size: 0.82rem;
+    cursor: pointer;
+    background: #2563eb;
+    color: #fff;
+  }
+  .pp-confirm-btn-danger {
+    background: #dc2626;
+  }
+  .pp-confirm-btn-ghost {
+    border: 1px solid #cbd5e1;
+    border-radius: 10px;
+    padding: 9px 14px;
+    font-weight: 700;
+    font-size: 0.82rem;
+    cursor: pointer;
+    background: #fff;
+    color: #334155;
+  }
+  @media (max-width: 900px) {
+    .pp-questions-table thead {
+      display: none;
+    }
+    .pp-questions-table,
+    .pp-questions-table tbody,
+    .pp-questions-table tr,
+    .pp-questions-table td {
+      display: block;
+      width: 100%;
+      overflow: visible;
+    }
+    .pp-questions-table tr {
+      padding: 14px 16px;
+      border-bottom: 1px solid #eef2f7;
+    }
+    .pp-questions-table td {
+      border: none;
+      padding: 4px 0 8px;
+    }
+    .pp-questions-table td::before {
+      display: block;
+      font-size: 0.72rem;
+      font-weight: 800;
+      color: #64748b;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      margin-bottom: 4px;
+    }
+    .pp-questions-table td:nth-child(1)::before { content: 'No'; }
+    .pp-questions-table td:nth-child(2)::before { content: 'Kategori'; }
+    .pp-questions-table td:nth-child(3)::before { content: 'Target Data Profil'; }
+    .pp-questions-table td:nth-child(4)::before { content: 'Pertanyaan Baru'; }
+    .pp-questions-table td:nth-child(5)::before { content: 'Pertanyaan Verifikasi'; }
+    .pp-questions-table td:nth-child(6)::before { content: 'Status'; }
+    .pp-questions-table td:nth-child(7)::before { content: 'Aksi'; }
+    .pp-questions-table td.pp-q-actions-cell {
+      padding-right: 1rem;
+      padding-top: 6px;
+    }
+    .pp-questions-table td.pp-q-actions-cell .pp-q-actions {
+      gap: 0.65em;
+    }
   }
 
   /* Pagination Footer */
@@ -716,6 +1035,29 @@ $ppFormatColumnLabel = static function (string $colKey, string $rawLabel): strin
       text-align: left;
     }
   }
+  @media (max-width: 1080px) {
+    .pp-appearance-card .pp-settings-layout,
+    .pp-appearance-card .pp-settings-controls {
+      flex-direction: column;
+      align-items: stretch;
+    }
+    .pp-appearance-card .pp-settings-metrics,
+    .pp-appearance-card .pp-settings-controls {
+      width: 100%;
+      margin-left: 0;
+    }
+    .pp-appearance-card .pp-settings-metrics .pp-setting-box,
+    .pp-appearance-card .pp-appearance-save {
+      max-width: none;
+      width: 100%;
+    }
+    .pp-appearance-card .pp-settings-divider {
+      width: 100%;
+      height: 1px;
+      flex-basis: auto;
+      align-self: auto;
+    }
+  }
   @media (max-width: 680px) {
     .pp-form-row {
       grid-template-columns: 1fr;
@@ -731,22 +1073,27 @@ $ppFormatColumnLabel = static function (string $colKey, string $rawLabel): strin
   }
 </style>
 
-<!-- Header Bar Aksi Cepat -->
-<div class="pp-module-top">
-  <p class="pp-module-sub">
-    Pengelolaan pertanyaan untuk mendorong kelengkapan data profil pengguna SIAPKerja di Karirhub.
-  </p>
+<header class="pp-module-top">
+  <div class="pp-module-identity">
+    <span class="pp-module-icon" aria-hidden="true">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+    </span>
+    <div class="pp-module-copy">
+      <h1>Progressive Profiling SIAPKerja</h1>
+      <p class="pp-module-sub">Pengelolaan pertanyaan untuk mendorong kelengkapan data profil pengguna SIAPKerja di Karirhub.</p>
+    </div>
+  </div>
   <div class="pp-top-actions">
-    <a href="get_nudge.php" target="_blank" class="pp-btn-outline">
+    <a href="get_nudge.php?scope=v2" target="_blank" class="pp-btn-outline">
       <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
-      Cek JSON get_nudge.php
+      Cek respons pertanyaan aktif
     </a>
     <a href="profil.php" class="pp-btn-outline">
       <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
       Lihat Pop-up di Profil SIAPKerja
     </a>
   </div>
-</div>
+</header>
 
 <!-- Sub-tabs Modul Progressive Profiling -->
 <nav class="pp-subtabs" aria-label="Sub-tab Progressive Profiling">
@@ -762,6 +1109,11 @@ $ppFormatColumnLabel = static function (string $colKey, string $rawLabel): strin
 
 <?php if ($ppSubtab === 'settings'): ?>
   <?php
+    $ppCsrfToken = gig_profiling_admin_csrf_token();
+    if ($pdo !== null) {
+        gig_profiling_v2_prune_retired_list_rows($pdo);
+    }
+
     // Query kategori & pertanyaan untuk Tab Pengaturan & Pertanyaan
     $profilingCategories = $pdo !== null
         ? $pdo->query('SELECT * FROM `profiling_categories` ORDER BY `id` ASC')->fetchAll(PDO::FETCH_ASSOC)
@@ -771,7 +1123,10 @@ $ppFormatColumnLabel = static function (string $colKey, string $rawLabel): strin
             SELECT q.*, c.`name` AS `category_name`
             FROM `profiling_questions` q
             INNER JOIN `profiling_categories` c ON c.`id` = q.`category_id`
-            ORDER BY q.`id` ASC
+            WHERE q.`is_v2` = 1
+              AND COALESCE(q.`is_archived`, 0) = 0
+              AND q.`target_column` IN ('{$ppV2TargetKeysSql}')
+            ORDER BY q.`is_catalog_default` DESC, FIELD(q.`target_column`, '{$ppV2TargetKeysSql}'), q.`id` ASC
           ")->fetchAll(PDO::FETCH_ASSOC)
         : [];
 
@@ -827,7 +1182,7 @@ $ppFormatColumnLabel = static function (string $colKey, string $rawLabel): strin
   ?>
 
   <!-- 1. PENGATURAN KEMUNCULAN POP-UP PERTANYAAN -->
-  <section class="pp-card">
+  <section class="pp-card pp-appearance-card">
     <div class="pp-card-head">
       <div class="pp-card-title-wrap">
         <span class="pp-icon-badge" aria-hidden="true">
@@ -840,7 +1195,6 @@ $ppFormatColumnLabel = static function (string $colKey, string $rawLabel): strin
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
             </span>
           </h2>
-          <p class="pp-card-desc">Atur frekuensi dan batas jumlah pertanyaan pop-up Progressive Profiling yang tampil untuk pencari kerja.</p>
         </div>
       </div>
     </div>
@@ -853,63 +1207,46 @@ $ppFormatColumnLabel = static function (string $colKey, string $rawLabel): strin
       <input type="hidden" name="q_cat" value="<?php echo htmlspecialchars($qCatFilter, ENT_QUOTES, 'UTF-8'); ?>" />
       <input type="hidden" name="q_status" value="<?php echo htmlspecialchars($qStatusFilter, ENT_QUOTES, 'UTF-8'); ?>" />
       <input type="hidden" name="q_page" value="<?php echo (int)$qPage; ?>" />
+      <input type="hidden" name="frequency_mode" value="<?php echo htmlspecialchars((string)$ppSettings['frequency_mode'], ENT_QUOTES, 'UTF-8'); ?>" />
+      <input type="hidden" name="interval_hours" value="<?php echo (int)$ppSettings['interval_hours']; ?>" />
+      <input type="hidden" name="max_questions_per_show" value="<?php echo (int)$ppSettings['max_questions_per_show']; ?>" />
 
-      <div class="pp-settings-grid">
-        <div class="pp-setting-box">
-          <span class="pp-setting-box-icon" aria-hidden="true">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
-          </span>
-          <div class="pp-setting-box-body">
-            <label class="pp-setting-box-label" for="pp_frequency_mode">Frekuensi Kemunculan</label>
-            <select name="frequency_mode" id="pp_frequency_mode" class="pp-setting-select" onchange="document.getElementById('ppIntervalHoursWrap').style.display = this.value === 'custom_interval' ? 'flex' : 'none';">
-              <?php foreach ($ppFreqModes as $mKey => $mLabel): ?>
-                <option value="<?php echo htmlspecialchars($mKey, ENT_QUOTES, 'UTF-8'); ?>" <?php echo $ppSettings['frequency_mode'] === $mKey ? 'selected' : ''; ?>>
-                  <?php echo htmlspecialchars($mLabel, ENT_QUOTES, 'UTF-8'); ?>
-                </option>
-              <?php endforeach; ?>
-            </select>
+      <div class="pp-settings-layout">
+        <div class="pp-settings-metrics">
+          <div class="pp-setting-box">
+            <span class="pp-setting-box-icon" aria-hidden="true">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+            </span>
+            <div class="pp-setting-box-body">
+              <span class="pp-setting-box-label">Frekuensi Kemunculan</span>
+              <span class="pp-setting-value">1 Kali Sehari</span>
+            </div>
+          </div>
+
+          <div class="pp-setting-box">
+            <span class="pp-setting-box-icon" aria-hidden="true">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+            </span>
+            <div class="pp-setting-box-body">
+              <span class="pp-setting-box-label">Jumlah Pertanyaan</span>
+              <span class="pp-setting-value">1 Pertanyaan</span>
+            </div>
           </div>
         </div>
 
-        <div class="pp-setting-box" id="ppIntervalHoursWrap" style="display:<?php echo $ppSettings['frequency_mode'] === 'custom_interval' ? 'flex' : 'none'; ?>;">
-          <span class="pp-setting-box-icon" aria-hidden="true">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
-          </span>
-          <div class="pp-setting-box-body">
-            <label class="pp-setting-box-label" for="pp_interval_hours">Jeda Antar Kemunculan (Jam)</label>
-            <input type="number" name="interval_hours" id="pp_interval_hours" min="1" max="720" class="pp-setting-input" value="<?php echo (int)$ppSettings['interval_hours']; ?>" />
+        <div class="pp-settings-controls">
+          <div class="pp-checks-stack">
+            <label class="pp-check-item">
+              <input type="checkbox" name="is_enabled" value="1" <?php echo !empty($ppSettings['is_enabled']) ? 'checked' : ''; ?> />
+              <span>Aktifkan Pop-up Otomatis</span>
+            </label>
+            <label class="pp-check-item">
+              <input type="checkbox" name="show_fab_button" value="1" <?php echo !empty($ppSettings['show_fab_button']) ? 'checked' : ''; ?> />
+              <span>Tampilkan Tombol Floating "Lengkapi Profil"</span>
+            </label>
           </div>
-        </div>
-
-        <div class="pp-setting-box">
-          <span class="pp-setting-box-icon" aria-hidden="true">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
-          </span>
-          <div class="pp-setting-box-body">
-            <label class="pp-setting-box-label" for="pp_max_questions">Jumlah Pertanyaan</label>
-            <select name="max_questions_per_show" id="pp_max_questions" class="pp-setting-select">
-              <?php foreach ([1 => '1 Pertanyaan / Hari (Rekomendasi)', 2 => '2 Pertanyaan per Kemunculan', 3 => '3 Pertanyaan per Kemunculan', 5 => '5 Pertanyaan per Kemunculan'] as $qNum => $qLabel): ?>
-                <option value="<?php echo $qNum; ?>" <?php echo (int)$ppSettings['max_questions_per_show'] === $qNum ? 'selected' : ''; ?>>
-                  <?php echo htmlspecialchars($qLabel, ENT_QUOTES, 'UTF-8'); ?>
-                </option>
-              <?php endforeach; ?>
-            </select>
-          </div>
-        </div>
-
-        <div class="pp-checks-stack">
-          <label class="pp-check-item">
-            <input type="checkbox" name="is_enabled" value="1" <?php echo !empty($ppSettings['is_enabled']) ? 'checked' : ''; ?> />
-            <span>Aktifkan Pop-up Otomatis</span>
-          </label>
-          <label class="pp-check-item">
-            <input type="checkbox" name="show_fab_button" value="1" <?php echo !empty($ppSettings['show_fab_button']) ? 'checked' : ''; ?> />
-            <span>Tampilkan Tombol Floating "Lengkapi Profil"</span>
-          </label>
-        </div>
-
-        <div style="display:flex;justify-content:flex-end;">
-          <button type="submit" class="pp-btn-primary" style="width:100%;">
+          <span class="pp-settings-divider" aria-hidden="true"></span>
+          <button type="submit" class="pp-btn-primary pp-appearance-save">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
             Simpan Pengaturan Kemunculan
           </button>
@@ -929,7 +1266,7 @@ $ppFormatColumnLabel = static function (string $colKey, string $rawLabel): strin
           </span>
           <div>
             <h2 class="pp-card-title">Tambah Pertanyaan Profiling Baru</h2>
-            <p class="pp-card-desc">Buat pertanyaan baru untuk melengkapi atau memverifikasi data profil pengguna.</p>
+            <p class="pp-card-desc">Buat pertanyaan baru untuk melengkapi atau memverifikasi data profil pengguna. Formulir pengisian disesuaikan secara otomatis dengan data profil yang dipilih.</p>
           </div>
         </div>
       </div>
@@ -956,42 +1293,26 @@ $ppFormatColumnLabel = static function (string $colKey, string $rawLabel): strin
             <label class="pp-form-label" for="target_column">Target Data Profil <span class="pp-req">*</span></label>
             <select name="target_column" id="target_column" class="pp-form-control" required>
               <option value="">Pilih Target Data</option>
-              <?php foreach ($allowedProfilingColumns as $colKey => $colLabel): ?>
+              <?php foreach ($ppV2TargetLabels as $colKey => $colLabel): ?>
                 <option value="<?php echo htmlspecialchars($colKey, ENT_QUOTES, 'UTF-8'); ?>">
                   <?php echo htmlspecialchars($colLabel, ENT_QUOTES, 'UTF-8'); ?>
                 </option>
               <?php endforeach; ?>
             </select>
+            <div class="pp-form-hint" style="margin-top:6px;">Pilih target — kategori default akan disarankan dan jenis formulir pengisian ditetapkan otomatis.</div>
           </div>
         </div>
 
         <div class="pp-form-group">
           <label class="pp-form-label" for="question_new">Teks Pertanyaan Baru (question_new) <span class="pp-req">*</span></label>
           <textarea name="question_new" id="question_new" rows="2" class="pp-form-control" placeholder="Contoh: Apa tingkat kemahiran Bahasa Inggris Anda saat ini?" required></textarea>
-          <div class="pp-form-hint">Muncul apabila kolom target di tabel <code class="pp-code">users</code> masih kosong (<code class="pp-code">NULL</code> / string kosong).</div>
+          <div class="pp-form-hint">Pertanyaan ditampilkan ketika data profil yang dipilih belum terisi.</div>
         </div>
 
         <div class="pp-form-group">
           <label class="pp-form-label" for="question_verify">Teks Pertanyaan Verifikasi (question_verify) <span class="pp-req">*</span></label>
           <textarea name="question_verify" id="question_verify" rows="2" class="pp-form-control" placeholder="Contoh: Apakah tingkat kemahiran Bahasa Inggris Anda masih di level {value}?" required></textarea>
-          <div class="pp-form-hint">Muncul apabila kolom target sudah terisi. Gunakan placeholder <code class="pp-code">{value}</code> untuk menyisipkan nilai saat ini.</div>
-        </div>
-
-        <div class="pp-form-row">
-          <div class="pp-form-group">
-            <label class="pp-form-label" for="input_type">Tipe Input di Pop-up <span class="pp-req">*</span></label>
-            <select name="input_type" id="input_type" class="pp-form-control" onchange="document.getElementById('ppOptionsGroup').style.display = this.value === 'select' ? 'block' : 'none';">
-              <option value="text">Text Input</option>
-              <option value="select">Dropdown Pilihan (Select)</option>
-              <option value="tel">Nomor Telepon (Tel)</option>
-              <option value="url">Tautan URL</option>
-            </select>
-          </div>
-
-          <div class="pp-form-group" id="ppOptionsGroup" style="display:none;">
-            <label class="pp-form-label" for="options_csv">Opsi Dropdown (Pisahkan dengan koma)</label>
-            <input type="text" name="options_csv" id="options_csv" class="pp-form-control" placeholder="Pemula, Menengah, Mahir" />
-          </div>
+          <div class="pp-form-hint">Pertanyaan ditampilkan ketika target profil sudah memiliki data. Gunakan <code class="pp-code">{value}</code> untuk menampilkan nilai profil yang sedang diverifikasi. Khusus target Bahasa, gunakan <code class="pp-code">{language}</code> untuk nama bahasa dan <code class="pp-code">{value}</code> untuk tingkat kemahirannya. Nilai tersebut diambil secara otomatis dari Profil SIAPKerja pengguna.</div>
         </div>
 
         <div style="margin-top:auto;padding-top:4px;">
@@ -1049,7 +1370,7 @@ $ppFormatColumnLabel = static function (string $colKey, string $rawLabel): strin
         </span>
         <div>
           <h2 class="pp-card-title">Daftar Pertanyaan (Total: <?php echo (int)$totalQuestionsAll; ?>)</h2>
-          <p class="pp-card-desc">Menampilkan daftar pertanyaan untuk Progressive Profiling (20 data per halaman). Pertanyaan aktif dipilih oleh <code class="pp-code">get_nudge.php</code>.</p>
+          <p class="pp-card-desc">Katalog pertanyaan profil SIAPKerja (20 data per halaman). Pertanyaan aktif dipilih sesuai kebutuhan kelengkapan pengguna.</p>
         </div>
       </div>
 
@@ -1079,24 +1400,32 @@ $ppFormatColumnLabel = static function (string $colKey, string $rawLabel): strin
       </form>
     </div>
 
-    <div class="verify-table-wrap" style="border-top:none;">
+    <div class="verify-table-wrap pp-questions-wrap" style="border-top:none;">
       <table class="pp-table pp-questions-table">
+        <colgroup>
+          <col style="width:4%;" />
+          <col style="width:13%;" />
+          <col style="width:14%;" />
+          <col style="width:21.5%;" />
+          <col style="width:21.5%;" />
+          <col style="width:7%;" />
+          <col class="pp-q-col-actions" style="width:19%;" />
+        </colgroup>
         <thead>
           <tr>
-            <th style="width:52px;">No</th>
-            <th style="width:140px;">Kategori</th>
-            <th style="width:155px;">Target Data Profil</th>
-            <th style="min-width:210px;">Pertanyaan Baru (question_new)</th>
-            <th style="min-width:210px;">Pertanyaan Verifikasi (question_verify)</th>
-            <th style="width:95px;">Tipe Input</th>
-            <th style="width:95px;">Status</th>
-            <th style="width:165px;">Aksi</th>
+            <th>No</th>
+            <th>Kategori</th>
+            <th>Target Data Profil</th>
+            <th>Pertanyaan Baru (question_new)</th>
+            <th>Pertanyaan Verifikasi (question_verify)</th>
+            <th>Status</th>
+            <th class="pp-q-actions-head" scope="col">Aksi</th>
           </tr>
         </thead>
         <tbody>
           <?php if ($pagedQuestions === []): ?>
             <tr>
-              <td colspan="8">
+              <td colspan="7">
                 <div class="empty-state" style="margin:12px;">
                   <?php echo $totalQuestionsAll === 0 ? 'Belum ada pertanyaan profiling yang terdaftar.' : 'Tidak ada pertanyaan yang cocok dengan filter pencarian.'; ?>
                 </div>
@@ -1106,11 +1435,10 @@ $ppFormatColumnLabel = static function (string $colKey, string $rawLabel): strin
           <?php foreach ($pagedQuestions as $idx => $q): ?>
             <tr>
               <td style="font-weight:700;color:#475569;"><?php echo (int)($qOffset + $idx + 1); ?></td>
-              <td><span class="pp-chip pp-chip-cat"><?php echo htmlspecialchars((string)$q['category_name'], ENT_QUOTES, 'UTF-8'); ?></span></td>
-              <td><code class="pp-code"><?php echo htmlspecialchars((string)$q['target_column'], ENT_QUOTES, 'UTF-8'); ?></code></td>
-              <td style="font-size:0.83rem;"><?php echo htmlspecialchars((string)$q['question_new'], ENT_QUOTES, 'UTF-8'); ?></td>
-              <td style="font-size:0.83rem;"><?php echo htmlspecialchars((string)$q['question_verify'], ENT_QUOTES, 'UTF-8'); ?></td>
-              <td><code class="pp-code"><?php echo htmlspecialchars((string)$q['input_type'], ENT_QUOTES, 'UTF-8'); ?></code></td>
+              <td class="pp-q-cat-cell"><span class="pp-chip pp-chip-cat"><?php echo htmlspecialchars((string)$q['category_name'], ENT_QUOTES, 'UTF-8'); ?></span></td>
+              <td class="pp-q-target-cell"><?php echo htmlspecialchars((string)($ppV2TargetLabels[$q['target_column']] ?? $q['target_column']), ENT_QUOTES, 'UTF-8'); ?></td>
+              <td class="pp-q-text-cell"><?php echo htmlspecialchars((string)$q['question_new'], ENT_QUOTES, 'UTF-8'); ?></td>
+              <td class="pp-q-text-cell"><?php echo htmlspecialchars((string)$q['question_verify'], ENT_QUOTES, 'UTF-8'); ?></td>
               <td>
                 <?php if (!empty($q['is_active'])): ?>
                   <span class="pp-chip pp-chip-active">Aktif</span>
@@ -1118,10 +1446,11 @@ $ppFormatColumnLabel = static function (string $colKey, string $rawLabel): strin
                   <span class="pp-chip pp-chip-inactive">Nonaktif</span>
                 <?php endif; ?>
               </td>
-              <td style="white-space:nowrap;">
-                <div style="display:inline-flex;align-items:center;gap:6px;">
-                  <form method="POST" action="dashboard-admin.php?tab=profiling" style="display:inline;margin:0;">
+              <td class="pp-q-actions-cell">
+                <div class="pp-q-actions">
+                  <form method="POST" action="dashboard-admin.php?tab=profiling" class="pp-question-confirm-form" style="display:inline;margin:0;" data-confirm="<?php echo !empty($q['is_active']) ? 'deactivate' : 'activate'; ?>">
                     <input type="hidden" name="tab" value="profiling" />
+                    <input type="hidden" name="pp_csrf" value="<?php echo htmlspecialchars($ppCsrfToken, ENT_QUOTES, 'UTF-8'); ?>" />
                     <input type="hidden" name="action" value="toggle_question" />
                     <input type="hidden" name="question_id" value="<?php echo (int)$q['id']; ?>" />
                     <input type="hidden" name="return_subtab" value="settings" />
@@ -1129,18 +1458,24 @@ $ppFormatColumnLabel = static function (string $colKey, string $rawLabel): strin
                     <input type="hidden" name="q_cat" value="<?php echo htmlspecialchars($qCatFilter, ENT_QUOTES, 'UTF-8'); ?>" />
                     <input type="hidden" name="q_status" value="<?php echo htmlspecialchars($qStatusFilter, ENT_QUOTES, 'UTF-8'); ?>" />
                     <input type="hidden" name="q_page" value="<?php echo (int)$qPage; ?>" />
-                    <button type="submit" class="pp-btn-sm">
+                    <button
+                      type="submit"
+                      class="pp-btn-sm"
+                      title="<?php echo !empty($q['is_active']) ? 'Nonaktifkan pertanyaan' : 'Aktifkan pertanyaan'; ?>"
+                      aria-label="<?php echo !empty($q['is_active']) ? 'Nonaktifkan pertanyaan' : 'Aktifkan pertanyaan'; ?>"
+                    >
                       <?php if (!empty($q['is_active'])): ?>
-                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="10" y1="15" x2="10" y2="9"/><line x1="14" y1="15" x2="14" y2="9"/></svg>
-                        Nonaktifkan
+                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="10" y1="15" x2="10" y2="9"/><line x1="14" y1="15" x2="14" y2="9"/></svg>
+                        <span class="pp-btn-action-label">Nonaktifkan</span>
                       <?php else: ?>
-                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="5 3 19 12 5 21 5 3"/></svg>
-                        Aktifkan
+                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+                        <span class="pp-btn-action-label">Aktifkan</span>
                       <?php endif; ?>
                     </button>
                   </form>
-                  <form method="POST" action="dashboard-admin.php?tab=profiling" style="display:inline;margin:0;" onsubmit="return confirm('Hapus pertanyaan ini?');">
+                  <form method="POST" action="dashboard-admin.php?tab=profiling" class="pp-question-confirm-form" style="display:inline;margin:0;" data-confirm="delete">
                     <input type="hidden" name="tab" value="profiling" />
+                    <input type="hidden" name="pp_csrf" value="<?php echo htmlspecialchars($ppCsrfToken, ENT_QUOTES, 'UTF-8'); ?>" />
                     <input type="hidden" name="action" value="delete_question" />
                     <input type="hidden" name="question_id" value="<?php echo (int)$q['id']; ?>" />
                     <input type="hidden" name="return_subtab" value="settings" />
@@ -1193,6 +1528,123 @@ $ppFormatColumnLabel = static function (string $colKey, string $rawLabel): strin
     </div>
   </section>
 
+  <div class="pp-confirm-modal-backdrop" id="ppConfirmModalBackdrop" role="dialog" aria-modal="true" aria-labelledby="ppConfirmModalTitle" aria-hidden="true">
+    <div class="pp-confirm-modal">
+      <h3 id="ppConfirmModalTitle">Konfirmasi</h3>
+      <p id="ppConfirmModalMessage"></p>
+      <div class="pp-confirm-modal-actions">
+        <button type="button" class="pp-confirm-btn-ghost" id="ppConfirmModalCancel">Batal</button>
+        <button type="button" class="pp-confirm-btn-primary" id="ppConfirmModalOk">Lanjutkan</button>
+      </div>
+    </div>
+  </div>
+
+  <?php
+    $ppCategoryIdByName = [];
+    foreach ($profilingCategories as $catRow) {
+        $ppCategoryIdByName[(string)$catRow['name']] = (int)$catRow['id'];
+    }
+  ?>
+  <script>
+    (function () {
+      var confirmCopy = {
+        delete: {
+          title: 'Hapus Pertanyaan',
+          message: 'Apakah Anda yakin ingin menghapus pertanyaan ini? Pertanyaan yang dihapus tidak akan digunakan lagi pada Progressive Profiling.',
+          ok: 'Ya, Hapus Pertanyaan',
+          danger: true
+        },
+        deactivate: {
+          title: 'Nonaktifkan Pertanyaan',
+          message: 'Apakah Anda yakin ingin menonaktifkan pertanyaan ini? Pertanyaan tidak akan ditampilkan pada Pop-up Progressive Profiling selama berstatus nonaktif.',
+          ok: 'Ya, Nonaktifkan',
+          danger: false
+        },
+        activate: {
+          title: 'Aktifkan Pertanyaan',
+          message: 'Apakah Anda yakin ingin mengaktifkan pertanyaan ini? Pertanyaan dapat kembali dipilih oleh Pop-up Progressive Profiling sesuai kondisi profil pengguna.',
+          ok: 'Ya, Aktifkan',
+          danger: false
+        }
+      };
+      var backdrop = document.getElementById('ppConfirmModalBackdrop');
+      var titleEl = document.getElementById('ppConfirmModalTitle');
+      var messageEl = document.getElementById('ppConfirmModalMessage');
+      var cancelBtn = document.getElementById('ppConfirmModalCancel');
+      var okBtn = document.getElementById('ppConfirmModalOk');
+      var pendingForm = null;
+
+      function closeModal() {
+        if (!backdrop) return;
+        backdrop.classList.remove('is-open');
+        backdrop.setAttribute('aria-hidden', 'true');
+        pendingForm = null;
+      }
+
+      function openModal(kind, form) {
+        if (!backdrop || !confirmCopy[kind]) return;
+        pendingForm = form;
+        var copy = confirmCopy[kind];
+        titleEl.textContent = copy.title;
+        messageEl.textContent = copy.message;
+        okBtn.textContent = copy.ok;
+        okBtn.classList.toggle('pp-confirm-btn-danger', !!copy.danger);
+        backdrop.classList.add('is-open');
+        backdrop.setAttribute('aria-hidden', 'false');
+      }
+
+      document.querySelectorAll('.pp-question-confirm-form').forEach(function (form) {
+        form.addEventListener('submit', function (event) {
+          event.preventDefault();
+          openModal(form.getAttribute('data-confirm') || 'delete', form);
+        });
+      });
+
+      if (cancelBtn) {
+        cancelBtn.addEventListener('click', closeModal);
+      }
+      if (backdrop) {
+        backdrop.addEventListener('click', function (event) {
+          if (event.target === backdrop) closeModal();
+        });
+      }
+      if (okBtn) {
+        okBtn.addEventListener('click', function () {
+          if (pendingForm) {
+            var submitForm = pendingForm;
+            closeModal();
+            submitForm.submit();
+          }
+        });
+      }
+    })();
+  </script>
+  <script>
+    (function () {
+      var meta = {
+        categories: <?php echo json_encode($ppV2TargetCategories, JSON_UNESCAPED_UNICODE); ?>,
+        categoryIds: <?php echo json_encode($ppCategoryIdByName, JSON_UNESCAPED_UNICODE); ?>
+      };
+      var targetSel = document.getElementById('target_column');
+      var categorySel = document.getElementById('category_id');
+      if (!targetSel || !categorySel) return;
+
+      function applyTargetDefaults() {
+        var target = targetSel.value;
+        if (!target || !meta.categories[target]) {
+          return;
+        }
+        var catName = meta.categories[target];
+        if (meta.categoryIds[catName]) {
+          categorySel.value = String(meta.categoryIds[catName]);
+        }
+      }
+
+      targetSel.addEventListener('change', applyTargetDefaults);
+      applyTargetDefaults();
+    })();
+  </script>
+
 <?php elseif ($ppSubtab === 'users' && $ppView === 'detail'): ?>
   <?php
     // =========================================================================
@@ -1231,6 +1683,8 @@ $ppFormatColumnLabel = static function (string $colKey, string $rawLabel): strin
       $detailSchedule = $detailMetrics['schedule'];
       $detailUserId   = (int)$detailUserRow['id'];
       $pctBadgeClass  = $detailMetrics['percent'] >= 80 ? 'pp-chip-pct-high' : 'pp-chip-pct-mid';
+      $detailTargets  = gig_profile_v2_admin_target_snapshot($pdo, $detailUserId, $detailUserRow);
+      $detailTestUser = gig_profiling_is_test_user_row($detailUserRow);
     ?>
 
     <!-- Card Ringkasan Pengguna & Kontrol Reset Jatah Hari Ini -->
@@ -1269,21 +1723,23 @@ $ppFormatColumnLabel = static function (string $colKey, string $rawLabel): strin
           </div>
         </div>
 
-        <div class="pp-user-reset-wrap">
-          <form method="POST" action="dashboard-admin.php?tab=profiling" style="margin:0;">
-            <input type="hidden" name="tab" value="profiling" />
-            <input type="hidden" name="action" value="reset_nudge_cooldown" />
-            <input type="hidden" name="user_id" value="<?php echo $detailUserId; ?>" />
-            <input type="hidden" name="return_subtab" value="users" />
-            <input type="hidden" name="return_view" value="detail" />
-            <input type="hidden" name="return_user_id" value="<?php echo $detailUserId; ?>" />
-            <button type="submit" class="pp-btn-primary" title="Reset agar pop-up bisa langsung muncul lagi saat dites">
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
-              Reset Jatah Hari Ini
-            </button>
-          </form>
-          <span class="pp-reset-caption">Kontrol pengujian hanya tersedia untuk akun pengujian.</span>
-        </div>
+        <?php if ($detailTestUser): ?>
+          <div class="pp-user-reset-wrap">
+            <form method="POST" action="dashboard-admin.php?tab=profiling" style="margin:0;">
+              <input type="hidden" name="tab" value="profiling" />
+              <input type="hidden" name="action" value="reset_nudge_cooldown" />
+              <input type="hidden" name="user_id" value="<?php echo $detailUserId; ?>" />
+              <input type="hidden" name="return_subtab" value="users" />
+              <input type="hidden" name="return_view" value="detail" />
+              <input type="hidden" name="return_user_id" value="<?php echo $detailUserId; ?>" />
+              <button type="submit" class="pp-btn-primary" title="Reset agar pop-up bisa langsung muncul lagi saat dites">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
+                Reset Jatah Hari Ini
+              </button>
+            </form>
+            <span class="pp-reset-caption">Set NULL mengosongkan target pada profil pengujian. Hanya akun dummy yang diizinkan.</span>
+          </div>
+        <?php endif; ?>
       </div>
     </section>
 
@@ -1296,7 +1752,7 @@ $ppFormatColumnLabel = static function (string $colKey, string $rawLabel): strin
           </span>
           <div>
             <h2 class="pp-card-title">Status Data Profil SIAPKerja</h2>
-            <p class="pp-card-desc">Menampilkan nilai profil dari <?php echo (int)$totalColumns; ?> kolom tabel <code class="pp-code">users</code>, mode pertanyaan (NEW/VERIFY), dan keterangan.</p>
+            <p class="pp-card-desc">Delapan target data profil SIAPKerja, mode pertanyaan (NEW/VERIFY), dan keterangan kelengkapan.</p>
           </div>
         </div>
 
@@ -1317,18 +1773,23 @@ $ppFormatColumnLabel = static function (string $colKey, string $rawLabel): strin
               <th style="min-width:220px;">Nilai Saat Ini</th>
               <th style="width:105px;">Mode</th>
               <th style="min-width:210px;">Keterangan</th>
-              <th style="width:155px;">Simulasi</th>
+              <?php if ($detailTestUser): ?>
+                <th style="width:155px;">Simulasi</th>
+              <?php endif; ?>
             </tr>
           </thead>
           <tbody>
             <?php $rowNo = 0; ?>
-            <?php foreach ($allowedProfilingColumns as $colKey => $colLabel): ?>
+            <?php foreach ($detailTargets as $targetRow): ?>
               <?php
                 $rowNo++;
-                $val = $detailUserRow[$colKey] ?? null;
-                $isEmpty = ($val === null || trim((string)$val) === '');
-                $friendlyLabel = $ppFormatColumnLabel($colKey, $colLabel);
-                $searchHaystack = strtolower($colKey . ' ' . $friendlyLabel . ' ' . ($isEmpty ? 'new null kosong' : 'verify ' . (string)$val));
+                $colKey = (string)$targetRow['key'];
+                $friendlyLabel = (string)$targetRow['label'];
+                $val = (string)$targetRow['value'];
+                $modeLabel = (string)$targetRow['mode'];
+                $isEmpty = $modeLabel === 'NEW' || $val === '' || $val === '—' || $val === 'Belum ada data';
+                $displayVal = $isEmpty ? 'Belum ada data' : $val;
+                $searchHaystack = strtolower($colKey . ' ' . $friendlyLabel . ' ' . $modeLabel . ' ' . ($isEmpty ? 'new kosong' : 'verify ' . $val));
               ?>
               <tr data-search="<?php echo htmlspecialchars($searchHaystack, ENT_QUOTES, 'UTF-8'); ?>">
                 <td style="font-weight:700;color:#475569;"><?php echo $rowNo; ?></td>
@@ -1340,37 +1801,44 @@ $ppFormatColumnLabel = static function (string $colKey, string $rawLabel): strin
                 </td>
                 <td>
                   <?php if ($isEmpty): ?>
-                    <span class="pp-empty-val">&mdash; <span style="font-size:0.75rem;">(NULL / Kosong)</span></span>
+                    <span class="pp-empty-val"><?php echo htmlspecialchars($displayVal, ENT_QUOTES, 'UTF-8'); ?></span>
                   <?php else: ?>
-                    <span class="pp-val-text"><?php echo htmlspecialchars((string)$val, ENT_QUOTES, 'UTF-8'); ?></span>
+                    <span class="pp-val-text"><?php echo htmlspecialchars($displayVal, ENT_QUOTES, 'UTF-8'); ?></span>
                   <?php endif; ?>
                 </td>
                 <td>
-                  <?php if ($isEmpty): ?>
+                  <?php if ($modeLabel === 'NEW'): ?>
                     <span class="pp-chip pp-chip-new">NEW</span>
                   <?php else: ?>
                     <span class="pp-chip pp-chip-verify">VERIFY</span>
                   <?php endif; ?>
                 </td>
                 <td style="font-size:0.83rem;color:#334155;">
-                  <?php echo $isEmpty ? 'Belum ada data, dapat dilengkapi.' : 'Data terisi, dapat diverifikasi.'; ?>
+                  <?php echo htmlspecialchars((string)$targetRow['note'], ENT_QUOTES, 'UTF-8'); ?>
                 </td>
-                <td>
-                  <?php if (!$isEmpty): ?>
-                    <form method="POST" action="dashboard-admin.php?tab=profiling" style="display:inline;margin:0;">
-                      <input type="hidden" name="tab" value="profiling" />
-                      <input type="hidden" name="action" value="clear_user_column" />
-                      <input type="hidden" name="user_id" value="<?php echo $detailUserId; ?>" />
-                      <input type="hidden" name="column_name" value="<?php echo htmlspecialchars($colKey, ENT_QUOTES, 'UTF-8'); ?>" />
-                      <input type="hidden" name="return_subtab" value="users" />
-                      <input type="hidden" name="return_view" value="detail" />
-                      <input type="hidden" name="return_user_id" value="<?php echo $detailUserId; ?>" />
-                      <button type="submit" class="pp-btn-sm danger" title="Kosongkan nilai untuk mengetes question_new">Set NULL</button>
-                    </form>
-                  <?php else: ?>
-                    <span class="pp-sim-ready">Siap ditanyakan</span>
-                  <?php endif; ?>
-                </td>
+                <?php if ($detailTestUser): ?>
+                  <td>
+                    <?php if ($isEmpty || $modeLabel === 'NEW'): ?>
+                      <span class="pp-sim-ready">Siap Ditanyakan</span>
+                    <?php else: ?>
+                      <form
+                        method="POST"
+                        action="dashboard-admin.php?tab=profiling"
+                        style="display:inline;margin:0;"
+                        onsubmit="return confirm('Kosongkan semua data <?php echo htmlspecialchars($friendlyLabel, ENT_QUOTES, 'UTF-8'); ?> pada profil pengujian ini? Target akan menjadi NEW dan siap ditanyakan lewat Pop-up.');"
+                      >
+                        <input type="hidden" name="tab" value="profiling" />
+                        <input type="hidden" name="action" value="clear_user_column" />
+                        <input type="hidden" name="user_id" value="<?php echo $detailUserId; ?>" />
+                        <input type="hidden" name="column_name" value="<?php echo htmlspecialchars($colKey, ENT_QUOTES, 'UTF-8'); ?>" />
+                        <input type="hidden" name="return_subtab" value="users" />
+                        <input type="hidden" name="return_view" value="detail" />
+                        <input type="hidden" name="return_user_id" value="<?php echo $detailUserId; ?>" />
+                        <button type="submit" class="pp-btn-sm danger" title="Kosongkan target di profil pengujian">Set NULL</button>
+                      </form>
+                    <?php endif; ?>
+                  </td>
+                <?php endif; ?>
               </tr>
             <?php endforeach; ?>
             <tr id="ppDetailNoMatchRow" style="display:none;">
@@ -1458,7 +1926,7 @@ $ppFormatColumnLabel = static function (string $colKey, string $rawLabel): strin
         </span>
         <div>
           <h2 class="pp-card-title">Daftar Pengguna SIAPKerja</h2>
-          <p class="pp-card-desc">Menampilkan daftar pengguna SIAPKerja dan tingkat kelengkapan profil mereka dari <?php echo (int)$totalColumns; ?> kolom profil.</p>
+          <p class="pp-card-desc">Kelengkapan profil berdasarkan delapan target data SIAPKerja (selaras dengan pop-up dan halaman Profil).</p>
         </div>
       </div>
 

@@ -337,6 +337,97 @@ foreach (['project_history','project_reviews','project_completions','project_off
 }
 
 /* ══════════════════════════════════════════════════════════════════════════════
+   9b. Tessa Profil V2 (opsional, ?tessa_profile_v2=1&token=GigPrototypeTessa2026)
+   ══════════════════════════════════════════════════════════════════════════════ */
+if (($_GET['tessa_profile_v2'] ?? '') === '1' && ($_GET['token'] ?? '') === 'GigPrototypeTessa2026') {
+    require_once __DIR__ . '/includes/profile-v2.php';
+    require_once __DIR__ . '/includes/profile-v2-nudge.php';
+    gig_profile_v2_ensure_schema($pdo);
+
+    $tessaEmail = 'theressaz@pasker.id';
+    $tessaStmt = $pdo->prepare('SELECT `id` FROM `users` WHERE LOWER(`email`) = :e LIMIT 1');
+    $tessaStmt->execute([':e' => strtolower($tessaEmail)]);
+    $tessaUserId = (int)$tessaStmt->fetchColumn();
+
+    if ($tessaUserId <= 0) {
+        log_r('Tessa Profil V2', false, 'Pengguna tidak ditemukan');
+    } else {
+        $backupDir = __DIR__ . '/data/backups';
+        if (!is_dir($backupDir)) {
+            @mkdir($backupDir, 0755, true);
+        }
+        $snapPath = $backupDir . '/tessa-profile-v2-' . date('Ymd-His') . '.json';
+        $snap = ['user_id' => $tessaUserId, 'profile_v2_records' => []];
+        $bak = $pdo->prepare('SELECT * FROM `profile_v2_records` WHERE `user_id` = :uid');
+        $bak->execute([':uid' => $tessaUserId]);
+        $snap['profile_v2_records'] = $bak->fetchAll(PDO::FETCH_ASSOC);
+        $bakOk = file_put_contents($snapPath, json_encode($snap, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT)) !== false;
+        log_r('Tessa backup profile_v2_records', $bakOk, $bakOk ? basename($snapPath) : 'gagal');
+
+        $beforeState = gig_profile_v2_state($pdo, $tessaUserId);
+        $beforeFilled = (int)($beforeState['completion']['filled'] ?? 0);
+        log_r('Tessa kelengkapan sebelum', true, $beforeFilled . '/8');
+
+        $tessaUpsert = static function (PDO $db, int $uid, string $target, array $post, string $legacyKey): void {
+            $find = $db->prepare('SELECT `id` FROM `profile_v2_records` WHERE `user_id` = :uid AND `target_key` = :tk ORDER BY `id` ASC LIMIT 1');
+            $find->execute([':uid' => $uid, ':tk' => $target]);
+            $entryId = (int)$find->fetchColumn();
+            $post['profile_v2_action'] = 'save';
+            $post['target_key'] = $target;
+            $post['entry_id'] = $entryId > 0 ? (string)$entryId : '0';
+            $post['legacy_key'] = $legacyKey;
+            $msg = gig_profile_v2_handle_post($db, $uid, $post, ['document' => ['error' => UPLOAD_ERR_NO_FILE]]);
+            $ok = str_starts_with($msg, 'Data profil berhasil') || str_starts_with($msg, 'Data profil tersimpan');
+            log_r('Tessa simpan ' . $target, $ok, $msg);
+        };
+
+        $tessaLoc = [
+            'location_type' => 'Dalam Negeri',
+            'province' => 'DKI JAKARTA',
+            'city' => 'KOTA JAKARTA PUSAT',
+            'district' => 'GAMBIR',
+            'village' => 'GAMBIR',
+        ];
+
+        $tessaUpsert($pdo, $tessaUserId, 'education', [
+            'edu_level' => 'S1',
+            'school_name' => 'Universitas Indonesia',
+            'major_name' => 'Ilmu Komputer / Sistem Informasi',
+            'start_year' => '2018',
+            'end_year' => '2022',
+        ], 'edu');
+
+        $tessaUpsert($pdo, $tessaUserId, 'training', array_merge($tessaLoc, [
+            'program_name' => 'Advanced Design System & UI/UX Accessibility',
+            'issuer_name' => 'BBPVP Kemnaker RI',
+            'kejuruan' => 'Teknologi Informasi dan Komunikasi',
+            'sub_kejuruan' => 'Desain Antarmuka (UI/UX)',
+            'start_month' => 'Mei',
+            'start_year' => '2024',
+            'end_month' => 'Juni',
+            'end_year' => '2024',
+        ]), 'trn');
+
+        $tessaUpsert($pdo, $tessaUserId, 'work_experience', array_merge($tessaLoc, [
+            'job_title' => 'Lead UI/UX Designer',
+            'company_name' => 'Redesign Dashboard KarirHub',
+            'work_type' => 'Penuh Waktu / Full-time',
+            'start_month' => 'Januari',
+            'start_year' => '2023',
+            'is_current' => '1',
+        ]), 'exp');
+
+        $afterState = gig_profile_v2_state($pdo, $tessaUserId);
+        $afterFilled = (int)($afterState['completion']['filled'] ?? 0);
+        log_r('Tessa kelengkapan sesudah', $afterFilled === 6, $afterFilled . '/8');
+
+        $cnt = $pdo->prepare('SELECT COUNT(*) FROM `profile_v2_records` WHERE `user_id` = :uid');
+        $cnt->execute([':uid' => $tessaUserId]);
+        log_r('Tessa total profile_v2_records', true, (string)$cnt->fetchColumn());
+    }
+}
+
+/* ══════════════════════════════════════════════════════════════════════════════
    10. Final row counts
    ══════════════════════════════════════════════════════════════════════════════ */
 $tables = ['project_history','project_reviews','project_completions',

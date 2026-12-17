@@ -3,10 +3,19 @@
  * PREVIEW COMPONENT ONLY: Pop-up Progressive Profiling SIAPKerja V2
  *
  * Komponen preview interaktif terpisah dari `includes/nudge-widget.php` (V1).
- * Menggunakan data simulasi 8 target di sisi klien (tanpa menulis ke database,
- * tanpa memanggil get_nudge.php / save_nudge.php, dan tanpa mengubah profil asli).
+ * Mode preview memakai data simulasi di sisi klien.
+ * Mode live ($pp2LiveMode) membaca dan menyimpan profile_v2_records
+ * lewat get_nudge.php?scope=v2 dan save_nudge.php.
  */
 declare(strict_types=1);
+
+$pp2DisableWidget = $pp2DisableWidget ?? false;
+if (!empty($pp2DisableWidget)) {
+    return;
+}
+
+require_once __DIR__ . '/profile-v2-location-picker.php';
+gig_profile_v2_location_picker_assets();
 ?>
 <style>
   /* =========================================================================
@@ -647,6 +656,34 @@ declare(strict_types=1);
   .pp2-mini-link.danger {
     color: #dc2626;
   }
+  .pp2-doc-attached-label {
+    margin: 0 0 8px;
+    font-size: 0.76rem;
+    font-weight: 600;
+    color: #64748b;
+  }
+  .pp2-doc-icon-btn {
+    border: none;
+    background: transparent;
+    width: 32px;
+    height: 32px;
+    border-radius: 8px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    color: #475569;
+    padding: 0;
+    text-decoration: none;
+  }
+  .pp2-doc-icon-btn:hover {
+    background: #f1f5f9;
+    color: #0f172a;
+  }
+  .pp2-doc-icon-btn.danger:hover {
+    background: #fef2f2;
+    color: #b42318;
+  }
   .pp2-dropzone {
     display: flex;
     align-items: center;
@@ -740,6 +777,19 @@ declare(strict_types=1);
     border: 1px solid #fecaca;
     font-size: 0.78rem;
     font-weight: 700;
+  }
+  .pp2-alert-info {
+    margin-top: 10px;
+    padding: 8px 11px;
+    border-radius: 9px;
+    background: #eff6ff;
+    color: #1e3a8a;
+    border: 1px solid #bfdbfe;
+    font-size: 0.78rem;
+    font-weight: 700;
+  }
+  .pp2-footer .pp2-btn-random {
+    flex: 1 1 100%;
   }
 
   /* Thank You Screen */
@@ -892,10 +942,10 @@ declare(strict_types=1);
   }
 </style>
 
-<!-- FAB Lengkapi Profil (V2 Preview) -->
-<button type="button" class="pp2-fab" id="pp2FabBtn" title="Buka Pop-up Progressive Profiling V2">
+<!-- FAB Lengkapi Profil (V2). Mode live tidak menampilkan preset 7/8. -->
+<button type="button" class="pp2-fab" id="pp2FabBtn" title="Buka pertanyaan pelengkapan profil">
   <span>✨ Lengkapi Profil</span>
-  <span class="pp2-fab-pct" id="pp2FabPct">88%</span>
+  <span class="pp2-fab-pct" id="pp2FabPct"><?php echo !empty($pp2LiveMode) ? '0%' : '88%'; ?></span>
 </button>
 
 <!-- Floating Pop-up Container V2 (~480px pojok kanan bawah) -->
@@ -913,11 +963,11 @@ declare(strict_types=1);
 
   <div class="pp2-top-pinned" id="pp2TopPinned">
     <div class="pp2-progress-card">
-      <span class="pp2-progress-text" id="pp2ProgressText">Profil: 7/8 terisi</span>
+      <span class="pp2-progress-text" id="pp2ProgressText">Profil: <?php echo !empty($pp2LiveMode) ? '0/8' : '7/8'; ?> terisi</span>
       <div class="pp2-progress-track">
-        <div class="pp2-progress-fill" id="pp2ProgressFill" style="width: 88%;"></div>
+        <div class="pp2-progress-fill" id="pp2ProgressFill" style="width: <?php echo !empty($pp2LiveMode) ? '0%' : '88%'; ?>;"></div>
       </div>
-      <span class="pp2-progress-pct" id="pp2ProgressPct">88%</span>
+      <span class="pp2-progress-pct" id="pp2ProgressPct"><?php echo !empty($pp2LiveMode) ? '0%' : '88%'; ?></span>
     </div>
     <div id="pp2IdentityOrStepper"></div>
   </div>
@@ -927,9 +977,20 @@ declare(strict_types=1);
   <div class="pp2-footer" id="pp2Footer"></div>
 </aside>
 
+<?php if (!empty($pp2LiveMode)): ?>
+<script>
+window.PP2_LIVE = {
+  enabled: true,
+  autoPopupHome: <?php echo !empty($pp2AutoPopupHome) ? 'true' : 'false'; ?>,
+  autoDelayMs: <?php echo (int)($pp2AutoDelayMs ?? 3000); ?>
+};
+</script>
+<?php endif; ?>
 <script>
 (function () {
   'use strict';
+
+  var liveMode = Boolean(window.PP2_LIVE && window.PP2_LIVE.enabled);
 
   // ===========================================================================
   // 1. KATALOG 8 TARGET FINAL (TEKS PERSIS SESUAI SPESIFIKASI BAGIAN E)
@@ -964,7 +1025,7 @@ declare(strict_types=1);
       category: 'Pendidikan & Pelatihan',
       targetLabel: 'Sertifikasi: Riwayat Sertifikasi',
       shortLabel: 'Sertifikasi',
-      questionNew: 'Apakah Anda memiliki sertifikasi?',
+      questionNew: 'Apakah Anda memiliki sertifikasi kompetensi yang ingin ditambahkan ke profil SIAPKerja?',
       questionVerify: 'Apakah informasi sertifikasi berikut masih sesuai: {value}?',
       inputType: 'certification_form',
       isHistoryChoice: true,
@@ -976,7 +1037,7 @@ declare(strict_types=1);
       category: 'Pendidikan & Pelatihan',
       targetLabel: 'Pencapaian: Riwayat Pencapaian',
       shortLabel: 'Pencapaian',
-      questionNew: 'Apakah Anda memiliki pencapaian atau penghargaan yang ingin dicatat pada profil SIAPKerja?',
+      questionNew: 'Apakah Anda memiliki pencapaian atau penghargaan yang ingin ditambahkan ke profil SIAPKerja?',
       questionVerify: 'Apakah informasi pencapaian berikut masih sesuai: {value}?',
       inputType: 'achievement_form',
       isHistoryChoice: true,
@@ -988,7 +1049,7 @@ declare(strict_types=1);
       category: 'Bahasa',
       targetLabel: 'Bahasa: Bahasa dan Tingkat Kemahiran',
       shortLabel: 'Bahasa',
-      questionNew: 'Bahasa apa yang Anda kuasai? Pilih bahasa dan tingkat kemahirannya untuk ditambahkan ke profil.',
+      questionNew: 'Bahasa apa yang Anda kuasai? Pilih bahasa dan tingkat kemahirannya untuk ditambahkan ke profil SIAPKerja.',
       questionVerify: 'Apakah tingkat kemahiran Anda dalam Bahasa {language} masih {value}?',
       inputType: 'language_form',
       isHistoryChoice: false,
@@ -1000,7 +1061,7 @@ declare(strict_types=1);
       category: 'Pendidikan & Pelatihan',
       targetLabel: 'Pendidikan: Riwayat Pendidikan',
       shortLabel: 'Pendidikan',
-      questionNew: 'Apa jenjang pendidikan terakhir atau yang sedang Anda tempuh? Lengkapi satu riwayat pendidikan Anda.',
+      questionNew: 'Apa jenjang pendidikan terakhir atau yang sedang Anda tempuh? Lengkapi riwayat pendidikan Anda di profil SIAPKerja.',
       questionVerify: 'Apakah informasi pendidikan berikut masih sesuai: {value}?',
       inputType: 'education_form',
       isHistoryChoice: false,
@@ -1012,7 +1073,7 @@ declare(strict_types=1);
       category: 'Pendidikan & Pelatihan',
       targetLabel: 'Pelatihan: Riwayat Pelatihan',
       shortLabel: 'Pelatihan',
-      questionNew: 'Apakah Anda pernah mengikuti pelatihan?',
+      questionNew: 'Apakah Anda pernah mengikuti pelatihan atau kursus untuk meningkatkan keterampilan? Tambahkan riwayatnya ke profil SIAPKerja.',
       questionVerify: 'Apakah informasi pelatihan berikut masih sesuai: {value}?',
       inputType: 'training_form',
       isHistoryChoice: true,
@@ -1024,7 +1085,7 @@ declare(strict_types=1);
       category: 'Keahlian & Karir',
       targetLabel: 'Pengalaman Kerja: Riwayat Pekerjaan',
       shortLabel: 'Pengalaman Kerja',
-      questionNew: 'Apakah Anda pernah bekerja dan memiliki pengalaman kerja yang dapat ditambahkan ke profil SIAPKerja?',
+      questionNew: 'Apakah Anda memiliki pengalaman kerja, baik sebelumnya maupun saat ini, yang ingin ditambahkan ke profil SIAPKerja?',
       questionVerify: 'Apakah informasi pengalaman kerja berikut masih sesuai: {value}?',
       inputType: 'work_experience_form',
       isHistoryChoice: true,
@@ -1036,7 +1097,7 @@ declare(strict_types=1);
       category: 'Keahlian & Karir',
       targetLabel: 'Keahlian: Daftar Keahlian',
       shortLabel: 'Keahlian',
-      questionNew: 'Keahlian apa saja yang Anda kuasai? Tambahkan keahlian yang relevan ke profil Anda.',
+      questionNew: 'Keahlian atau keterampilan apa saja yang Anda kuasai? Tambahkan keahlian yang relevan ke profil SIAPKerja.',
       questionVerify: 'Apakah daftar keahlian Anda masih sesuai: {value}?',
       inputType: 'multi_select_creatable',
       isHistoryChoice: false,
@@ -1450,9 +1511,9 @@ declare(strict_types=1);
 
   // State simulasi global untuk preview V2
   var state = {
-    isOpen: true,
+    isOpen: !liveMode,
     showFab: true,
-    profile: buildInitialSimProfile('7_of_8'),
+    profile: buildInitialSimProfile(liveMode ? '0_of_8' : '7_of_8'),
     snoozed: {}, // targetKey -> "Ditunda 1 bulan (Belum memiliki)"
     verifyRotation: {
       certification: 0,
@@ -1465,12 +1526,17 @@ declare(strict_types=1);
     quotaReached: false,
     answeredTodayCount: 0,
     screen: 'question', // 'question' | 'form' | 'thanks'
-    activeTarget: 'work_experience',
+    activeTarget: liveMode ? 'marital_status' : 'work_experience',
+    serverQuestion: null,
+    liveCanAutoShow: false,
+    thanksMessage: '',
     activeMode: 'new', // 'new' | 'verify'
     isEditingExisting: false,
     editingEntryIndex: 0,
     step: 1,
     formError: '',
+    switchNotice: '',
+    switchPending: false,
     drafts: {}, // draftKey -> formData
     logs: []
   };
@@ -1506,51 +1572,245 @@ declare(strict_types=1);
     return idx;
   }
 
-  function formatEntrySummaryText(key, entry) {
-    if (!entry) return '-';
-    if (key === 'certification') return entry.program || 'Sertifikasi';
-    if (key === 'achievement') return entry.title || 'Pencapaian';
-    if (key === 'language') return entry.level || '-';
-    if (key === 'education') return entry.school || 'Pendidikan';
-    if (key === 'training') return entry.program || 'Pelatihan';
-    if (key === 'work_experience') {
-      return entry.jobTitle ? (entry.jobTitle + (entry.company ? ' - ' + entry.company : '')) : 'Pengalaman Kerja';
+  function joinParts() {
+    var parts = [];
+  for (var i = 0; i < arguments.length; i++) {
+      var p = arguments[i];
+      if (p && String(p).trim() !== '') parts.push(String(p).trim());
     }
-    return '-';
+    return parts.join(' — ');
+  }
+
+  function formatEntrySummaryText(key, entry) {
+    if (!entry) return '';
+    if (key === 'certification') return joinParts(entry.program, entry.issuer);
+    if (key === 'achievement') return joinParts(entry.title, entry.issuer);
+    if (key === 'language') return entry.language && entry.level ? (entry.language + ' — ' + entry.level) : (entry.language || entry.level || '');
+    if (key === 'education') {
+      var eduHead = joinParts(entry.level, entry.major);
+      var line = eduHead;
+      if (entry.school) line = line ? (line + ', ' + entry.school) : entry.school;
+      var period = entry.startYear && entry.endYear ? (entry.startYear + '–' + entry.endYear) : (entry.startYear || entry.endYear || '');
+      if (period) line = line ? (line + ', ' + period) : period;
+      return line;
+    }
+    if (key === 'training') return joinParts(entry.program, entry.provider || entry.issuer);
+    if (key === 'work_experience') {
+      var work = joinParts(entry.jobTitle, entry.company);
+      var wPeriod = entry.startYear && entry.endYear ? (entry.startYear + '–' + entry.endYear) : (entry.startYear || entry.endYear || '');
+      if (wPeriod) work = work ? (work + ', ' + wPeriod) : wPeriod;
+      return work;
+    }
+    return '';
+  }
+
+  function questionTemplatesForKey(key) {
+    var cfg = CATALOG[key] || {};
+    var fromServer = null;
+    if (liveMode && state.serverQuestion && state.serverQuestion.target_key === key) {
+      fromServer = state.serverQuestion;
+    }
+    return {
+      questionNew: (fromServer && fromServer.question_new) ? String(fromServer.question_new) : (cfg.questionNew || ''),
+      questionVerify: (fromServer && fromServer.question_verify) ? String(fromServer.question_verify) : (cfg.questionVerify || '')
+    };
   }
 
   function getQuestionText(key, mode) {
-    var cfg = CATALOG[key];
+    var tpl = questionTemplatesForKey(key);
     if (mode === 'new') {
-      return cfg.questionNew;
+      return tpl.questionNew || (CATALOG[key] && CATALOG[key].questionNew) || '';
+    }
+    var verifyTpl = tpl.questionVerify || (CATALOG[key] && CATALOG[key].questionVerify) || '';
+    if (liveMode && state.serverQuestion && state.serverQuestion.target_key === key && state.serverQuestion.mode === 'verify' && state.serverQuestion.question_text) {
+      var srvRef = state.serverQuestion.source_ref || '';
+      var localRef = liveRecordRef(key);
+      if (srvRef !== '' && localRef !== '' && srvRef === localRef) {
+        return state.serverQuestion.question_text;
+      }
     }
     if (key === 'marital_status') {
-      return cfg.questionVerify.replace('{value}', state.profile.marital_status || '-');
+      var maritalVal = (state.profile.marital_status || '').trim();
+      return maritalVal ? verifyTpl.replace('{value}', maritalVal) : verifyTpl;
     }
     if (key === 'skills') {
       var list = state.profile.skills || [];
-      return cfg.questionVerify.replace('{value}', list.join(', ') || '-');
+      var skillText = list.join(', ').trim();
+      return skillText ? verifyTpl.replace('{value}', skillText) : verifyTpl;
     }
     if (key === 'language') {
       var lList = state.profile.language || [];
       var lEntry = lList[getSelectedVerifyEntryIndex('language')] || {};
-      return cfg.questionVerify
-        .replace('{language}', lEntry.language || '-')
-        .replace('{value}', lEntry.level || '-');
+      var langName = (lEntry.language || '').trim();
+      var langLevel = (lEntry.level || '').trim();
+      if (!langName || !langLevel) return verifyTpl;
+      return verifyTpl.replace('{language}', langName).replace('{value}', langLevel);
     }
     var arr = state.profile[key] || [];
     var idx = getSelectedVerifyEntryIndex(key);
     var entry = arr[idx];
-    return cfg.questionVerify.replace('{value}', formatEntrySummaryText(key, entry));
+    var summary = formatEntrySummaryText(key, entry);
+    return summary ? verifyTpl.replace('{value}', summary) : verifyTpl;
   }
 
-  function getCandidatesForMode(mode) {
-    return TARGET_KEYS.filter(function (k) {
-      if (mode === 'new') {
-        return !isTargetFilled(k) && !state.snoozed[k];
+  function liveRecordRef(key) {
+    if (key === 'marital_status') {
+      var maritalId = Number(state.profile.marital_id || 0);
+      return maritalId > 0 ? ('marital_status:' + maritalId) : '';
+    }
+    if (key === 'skills') {
+      var refs = Array.isArray(state.profile.skill_refs) ? state.profile.skill_refs : [];
+      var found = null;
+      refs.forEach(function (item) {
+        if (!found && Number(item && item.id) > 0) found = item;
+      });
+      return found ? ('skills:' + found.id) : '';
+    }
+    var list = state.profile[key];
+    if (!Array.isArray(list) || list.length === 0) return '';
+    var entry = list[getSelectedVerifyEntryIndex(key)] || list[0];
+    var entryId = Number(entry && entry.id || 0);
+    return entryId > 0 ? (key + ':' + entryId) : '';
+  }
+
+  function currentQuestionIdentity() {
+    if (state.activeMode === 'verify') {
+      if (state.activeTarget === 'skills') return 'verify:skills';
+      if (liveMode) {
+        var ref = (state.serverQuestion && state.serverQuestion.source_ref) || liveRecordRef(state.activeTarget);
+        return 'verify:' + (ref || state.activeTarget);
       }
-      return isTargetFilled(k);
+      return 'verify:' + state.activeTarget + ':' + getSelectedVerifyEntryIndex(state.activeTarget);
+    }
+    return 'new:' + state.activeTarget;
+  }
+
+  function profileNeedsVerification() {
+    if (!liveMode) {
+      return TARGET_KEYS.some(function (k) { return isTargetFilled(k); });
+    }
+    return TARGET_KEYS.some(function (k) { return liveRecordRef(k) !== ''; });
+  }
+
+  function questionChoices(mode) {
+    if (mode === 'new') {
+      return TARGET_KEYS.filter(function (k) {
+        return !isTargetFilled(k) && !state.snoozed[k];
+      }).map(function (k) {
+        return { key: k, sourceRef: '', identity: 'new:' + k, index: 0 };
+      });
+    }
+    if (mode !== 'verify' || !profileNeedsVerification()) return [];
+    var choices = [];
+    TARGET_KEYS.forEach(function (k) {
+      if (!isTargetFilled(k)) return;
+      if (k === 'skills') {
+        var skillRef = liveMode ? liveRecordRef(k) : '';
+        if (liveMode && skillRef === '') return;
+        choices.push({ key: k, sourceRef: skillRef, identity: 'verify:skills', index: 0 });
+        return;
+      }
+      if (k === 'marital_status') {
+        var maritalRef = liveMode ? liveRecordRef(k) : 'marital_status:preview';
+        if (liveMode && maritalRef === '') return;
+        choices.push({ key: k, sourceRef: maritalRef, identity: 'verify:' + (maritalRef || k), index: 0 });
+        return;
+      }
+      var list = state.profile[k];
+      if (!Array.isArray(list) || list.length === 0) return;
+      list.forEach(function (entry, index) {
+        var id = Number(entry && entry.id || 0);
+        if (liveMode && id <= 0) return;
+        var ref = id > 0 ? (k + ':' + id) : '';
+        choices.push({
+          key: k,
+          sourceRef: ref,
+          identity: liveMode ? ('verify:' + ref) : ('verify:' + k + ':' + index),
+          index: index
+        });
+      });
     });
+    return choices;
+  }
+
+  function alternativeChoices(mode) {
+    var current = currentQuestionIdentity();
+    return questionChoices(mode).filter(function (choice) { return choice.identity !== current; });
+  }
+
+  function noAlternativeMessage(mode) {
+    if (mode === 'verify') {
+      return 'Tidak ada riwayat lain yang dapat diverifikasi. Pertanyaan ini tetap ditampilkan.';
+    }
+    return 'Tidak ada pertanyaan lain. Target yang tersisa sudah terisi atau masih dalam penundaan Belum Memiliki.';
+  }
+
+  function renderSwitchNotice() {
+    if (!state.switchNotice) return '';
+    return '<div class="pp2-alert-info">' + esc(state.switchNotice) + '</div>';
+  }
+
+  function randomButtonHtml() {
+    return '<button type="button" class="pp2-btn pp2-btn-random" id="pp2RandomBtn">' +
+      iconSvg('shuffle', 15) + ' Pertanyaan Acak Lainnya</button>';
+  }
+
+  function shouldShowRandomButton() {
+    return state.screen === 'question';
+  }
+
+  function renderRandomFooterHtml() {
+    return shouldShowRandomButton() ? randomButtonHtml() : '';
+  }
+
+  function isSingleStepIntroTarget(key) {
+    return key === 'marital_status' || key === 'language' || key === 'skills';
+  }
+
+  function sameAsCurrentQuestion(question) {
+    if (!question || !CATALOG[question.target_key]) return false;
+    var mode = question.mode === 'verify' ? 'verify' : 'new';
+    if (mode !== state.activeMode || question.target_key !== state.activeTarget) return false;
+    if (mode === 'new' || question.target_key === 'skills') return true;
+    var currentRef = (state.serverQuestion && state.serverQuestion.source_ref) || '';
+    return String(question.source_ref || '') === String(currentRef || '');
+  }
+
+  function initialScreen(key, mode) {
+    if (mode === 'verify') return 'question';
+    if (CATALOG[key].isHistoryChoice || key === 'education' || isSingleStepIntroTarget(key)) return 'question';
+    return 'form';
+  }
+
+  function applySwitchedQuestion(question) {
+    var nextKey = question.target_key;
+    state.activeMode = question.mode === 'verify' ? 'verify' : 'new';
+    state.activeTarget = nextKey;
+    state.isEditingExisting = false;
+    state.editingEntryIndex = 0;
+    state.step = 1;
+    state.formError = '';
+    state.switchNotice = '';
+    var entryId = Number(question.entry_id || 0);
+    if (liveMode) {
+      var tpl = questionTemplatesForKey(nextKey);
+      state.serverQuestion = {
+        mode: state.activeMode,
+        target_key: nextKey,
+        source_ref: question.source_ref || null,
+        entry_id: entryId,
+        question_id: Number(question.question_id || 0),
+        question_new: question.question_new || tpl.questionNew,
+        question_verify: question.question_verify || tpl.questionVerify,
+        question_text: question.question_text || (state.activeMode === 'new' ? (question.question_new || tpl.questionNew) : '')
+      };
+    }
+    if (entryId > 0 && Array.isArray(state.profile[nextKey])) {
+      state.profile[nextKey].forEach(function (entry, index) {
+        if (String(entry.id) === String(entryId)) state.verifyRotation[nextKey] = index;
+      });
+    }
+    state.screen = initialScreen(nextKey, state.activeMode);
   }
 
   function getDraftKey() {
@@ -1604,7 +1864,8 @@ declare(strict_types=1);
         issueMonth: '', issueYear: '',
         expiryMonth: '', expiryYear: '',
         hasExpiry: false,
-        documentName: '', documentSize: 0
+        documentName: '', documentSize: 0, documentPath: '',
+        pendingDocList: [], removeStoredDoc: false
       };
     }
     if (key === 'achievement') {
@@ -1680,7 +1941,9 @@ declare(strict_types=1);
       edit: '<svg width="' + s + '" height="' + s + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>',
       refresh: '<svg width="' + s + '" height="' + s + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>',
       check: '<svg width="' + s + '" height="' + s + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8"><polyline points="20 6 9 17 4 12"/></svg>',
-      file: '<svg width="' + s + '" height="' + s + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>'
+      file: '<svg width="' + s + '" height="' + s + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>',
+      download: '<svg width="' + s + '" height="' + s + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>',
+      close: '<svg width="' + s + '" height="' + s + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>'
     };
     return map[name] || map.layers;
   }
@@ -1811,65 +2074,52 @@ declare(strict_types=1);
     }
   }
 
+  function draftToLocState(d) {
+    d = d || {};
+    return {
+      location_type: d.locationType || 'Dalam Negeri',
+      province: d.province || '',
+      city: d.city || '',
+      district: d.district || '',
+      village: d.village || '',
+      country: d.country || '',
+      foreign_city: d.foreignCity || '',
+      location_display: d.locationDisplay || ''
+    };
+  }
+
+  function applyLocStateToDraft(d, loc) {
+    d.locationType = loc.location_type || 'Dalam Negeri';
+    d.province = loc.province || '';
+    d.city = loc.city || '';
+    d.district = loc.district || '';
+    d.village = loc.village || '';
+    d.country = loc.country || '';
+    d.foreignCity = loc.foreign_city || '';
+    d.locationDisplay = loc.location_display || '';
+    updateLocationDisplay(d);
+  }
+
+  function validateDraftLocation(d, required) {
+    if (window.GigPv2LocationPicker && GigPv2LocationPicker.isForeignLegacy(draftToLocState(d))) {
+      return '';
+    }
+    if (window.GigPv2LocationPicker) {
+      return GigPv2LocationPicker.validateDomestic(draftToLocState(d), required);
+    }
+    if (!required && !d.province && !d.city && !d.district && !d.village) return '';
+    if (d.province && d.city && d.district && d.village) return '';
+    return required
+      ? 'Silakan pilih lokasi lengkap (Kelurahan/Desa, Kecamatan, Kabupaten/Kota, Provinsi).'
+      : 'Lengkapi pemilihan lokasi hingga tingkat Kelurahan/Desa, atau kosongkan lokasi.';
+  }
+
   function renderLocationFieldsHtml(d) {
-    var isDomestic = (d.locationType || 'Dalam Negeri') !== 'Luar Negeri';
-    var html = '<div class="pp2-field">' +
-      '<label class="pp2-label">Tipe Lokasi' + (state.activeTarget === 'education' ? ' <span class="pp2-opt">(opsional)</span>' : ' <span class="pp2-req">*</span>') + '</label>' +
-      '<div class="pp2-radio-pills">' +
-        '<label class="pp2-radio-pill ' + (isDomestic ? 'is-checked' : '') + '">' +
-          '<input type="radio" name="pp2_loc_type" value="Dalam Negeri" ' + (isDomestic ? 'checked' : '') + ' /> Dalam Negeri' +
-        '</label>' +
-        '<label class="pp2-radio-pill ' + (!isDomestic ? 'is-checked' : '') + '">' +
-          '<input type="radio" name="pp2_loc_type" value="Luar Negeri" ' + (!isDomestic ? 'checked' : '') + ' /> Luar Negeri' +
-        '</label>' +
-      '</div>' +
-    '</div>';
-
-    html += '<div class="pp2-field">' +
-      '<label class="pp2-label">Lokasi' + (state.activeTarget === 'education' ? ' <span class="pp2-opt">(opsional)</span>' : ' <span class="pp2-req">*</span>') +
-      '<span class="pp2-preview-tag">Data Contoh / Preview</span></label>' +
-      '<div class="pp2-loc-box">';
-
-    if (isDomestic) {
-      var provinces = Object.keys(LOCATION_DOMESTIC_PREVIEW);
-      var cities = d.province && LOCATION_DOMESTIC_PREVIEW[d.province] ? Object.keys(LOCATION_DOMESTIC_PREVIEW[d.province]) : [];
-      var districts = (d.province && d.city && LOCATION_DOMESTIC_PREVIEW[d.province] && LOCATION_DOMESTIC_PREVIEW[d.province][d.city])
-        ? Object.keys(LOCATION_DOMESTIC_PREVIEW[d.province][d.city]) : [];
-      var villages = (d.province && d.city && d.district && LOCATION_DOMESTIC_PREVIEW[d.province][d.city][d.district])
-        ? LOCATION_DOMESTIC_PREVIEW[d.province][d.city][d.district] : [];
-
-      html += '<div class="pp2-loc-grid">' +
-        '<select class="pp2-select" id="pp2LocProv"><option value="">-- Provinsi --</option>' +
-          provinces.map(function (p) { return '<option value="' + esc(p) + '"' + (d.province === p ? ' selected' : '') + '>' + esc(p) + '</option>'; }).join('') +
-        '</select>' +
-        '<select class="pp2-select" id="pp2LocCity"' + (cities.length === 0 ? ' disabled' : '') + '><option value="">-- Kab/Kota --</option>' +
-          cities.map(function (c) { return '<option value="' + esc(c) + '"' + (d.city === c ? ' selected' : '') + '>' + esc(c) + '</option>'; }).join('') +
-        '</select>' +
-        '<select class="pp2-select" id="pp2LocDist"' + (districts.length === 0 ? ' disabled' : '') + '><option value="">-- Kecamatan --</option>' +
-          districts.map(function (dist) { return '<option value="' + esc(dist) + '"' + (d.district === dist ? ' selected' : '') + '>' + esc(dist) + '</option>'; }).join('') +
-        '</select>' +
-        '<select class="pp2-select" id="pp2LocVill"' + (villages.length === 0 ? ' disabled' : '') + '><option value="">-- Kelurahan/Desa --</option>' +
-          villages.map(function (v) { return '<option value="' + esc(v) + '"' + (d.village === v ? ' selected' : '') + '>' + esc(v) + '</option>'; }).join('') +
-        '</select>' +
-      '</div>';
-    } else {
-      var countries = Object.keys(LOCATION_OVERSEAS_PREVIEW);
-      var fCities = d.country && LOCATION_OVERSEAS_PREVIEW[d.country] ? LOCATION_OVERSEAS_PREVIEW[d.country] : [];
-      html += '<div class="pp2-loc-grid">' +
-        '<select class="pp2-select" id="pp2LocCountry"><option value="">-- Negara --</option>' +
-          countries.map(function (c) { return '<option value="' + esc(c) + '"' + (d.country === c ? ' selected' : '') + '>' + esc(c) + '</option>'; }).join('') +
-        '</select>' +
-        '<select class="pp2-select" id="pp2LocForeignCity"' + (fCities.length === 0 ? ' disabled' : '') + '><option value="">-- Kota/Wilayah --</option>' +
-          fCities.map(function (fc) { return '<option value="' + esc(fc) + '"' + (d.foreignCity === fc ? ' selected' : '') + '>' + esc(fc) + '</option>'; }).join('') +
-        '</select>' +
-      '</div>';
+    var optional = state.activeTarget === 'education';
+    if (window.GigPv2LocationPicker && typeof GigPv2LocationPicker.fieldHtml === 'function') {
+      return GigPv2LocationPicker.fieldHtml('pp2LocFieldRoot', optional, false);
     }
-
-    if (d.locationDisplay) {
-      html += '<div class="pp2-loc-summary">Lokasi terpilih: <strong>' + esc(d.locationDisplay) + '</strong></div>';
-    }
-    html += '</div></div>';
-    return html;
+    return '';
   }
 
   function buildMonthYearHtml(label, monthId, yearId, monthVal, yearVal, required, disabled, useYearSelect) {
@@ -1925,6 +2175,46 @@ declare(strict_types=1);
     if (hint) {
       html += '<div class="pp2-field-hint">' + esc(hint) + '</div>';
     }
+    html += '</div>';
+    return html;
+  }
+
+  function renderCertificationDocsHtml(d, hint) {
+    d.pendingDocList = Array.isArray(d.pendingDocList) ? d.pendingDocList : [];
+  if (d.removeStoredDoc == null) d.removeStoredDoc = false;
+    var rows = [];
+    if (d.documentName && !d.removeStoredDoc) {
+      rows.push({ kind: 'stored', name: d.documentName, path: d.documentPath || '' });
+    }
+    d.pendingDocList.forEach(function (item, index) {
+      rows.push({ kind: 'pending', name: item.name, index: index });
+    });
+    var html = '<div class="pp2-field">' +
+      '<label class="pp2-label">Dokumen Sertifikasi <span class="pp2-opt">(opsional)</span></label>';
+    if (rows.length) {
+      html += '<p class="pp2-doc-attached-label">Dokumen-dokumen yang sudah terlampir</p>' +
+        '<div id="pp2CertDocList">';
+      rows.forEach(function (row) {
+        var download = row.path
+          ? '<a class="pp2-doc-icon-btn" href="' + esc(row.path) + '" target="_blank" rel="noopener" aria-label="Unduh dokumen">' + iconSvg('download', 18) + '</a>'
+          : '<button type="button" class="pp2-doc-icon-btn" data-pp2-cert-doc-dl="' + row.index + '" aria-label="Lihat dokumen">' + iconSvg('download', 18) + '</button>';
+        html += '<div class="pp2-existing-file">' +
+          '<span style="display:inline-flex;align-items:center;gap:6px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;">' +
+            '<span>' + esc(row.name) + '</span>' +
+          '</span>' +
+          '<span class="pp2-existing-file-actions">' +
+            download +
+            '<button type="button" class="pp2-doc-icon-btn danger" data-pp2-cert-doc-rm="' + row.kind + '" data-pp2-cert-doc-idx="' + (row.index == null ? '' : row.index) + '" aria-label="Hapus dokumen">' + iconSvg('close', 18) + '</button>' +
+          '</span></div>';
+      });
+      html += '</div>';
+    }
+    html += '<label class="pp2-dropzone" for="pp2CertFile">' +
+        '<span class="pp2-dropzone-text">Klik untuk meng-upload file kesini</span>' +
+        '<span class="pp2-upload-btn">Upload</span>' +
+      '</label>' +
+      '<input type="file" id="pp2CertFile" style="display:none;" />';
+    if (hint) html += '<div class="pp2-field-hint">' + esc(hint) + '</div>';
     html += '</div>';
     return html;
   }
@@ -2038,8 +2328,8 @@ declare(strict_types=1);
       var cList = state.profile.certification || [];
       var cIdx = getSelectedVerifyEntryIndex('certification');
       var c = cList[cIdx] || {};
-      var cPeriod = 'Dikeluarkan: ' + (c.issueMonth ? c.issueMonth + ' ' : '') + (c.issueYear || '-');
-      if (c.hasExpiry && (c.expiryMonth || c.expiryYear)) {
+      var cPeriod = 'Dimulai: ' + (c.issueMonth ? c.issueMonth + ' ' : '') + (c.issueYear || '-');
+      if (c.expiryMonth || c.expiryYear) {
         cPeriod += ' &bull; Berlaku s.d. ' + (c.expiryMonth ? c.expiryMonth + ' ' : '') + (c.expiryYear || '');
       }
       html += '<div class="pp2-summary-card">' +
@@ -2080,7 +2370,9 @@ declare(strict_types=1);
     var html = '';
 
     if (key === 'marital_status') {
-      html += '<p class="pp2-question">' + esc(getQuestionText(key, state.isEditingExisting ? 'verify' : 'new')) + '</p>';
+      if (state.isEditingExisting) {
+        html += '<p class="pp2-question">' + esc(getQuestionText(key, 'verify')) + '</p>';
+      }
       html += '<div class="pp2-field">' +
         '<select class="pp2-select" id="pp2MaritalSelect">' +
           '<option value="">-- Pilih Jawaban --</option>' +
@@ -2090,7 +2382,9 @@ declare(strict_types=1);
         '</select>' +
       '</div>';
     } else if (key === 'skills') {
-      html += '<p class="pp2-question">' + esc(getQuestionText(key, state.isEditingExisting ? 'verify' : 'new')) + '</p>';
+      if (state.isEditingExisting) {
+        html += '<p class="pp2-question">' + esc(getQuestionText(key, 'verify')) + '</p>';
+      }
       html += '<div class="pp2-inner-card">' +
         '<div class="pp2-inner-title">Daftar Keahlian</div>' +
         '<div class="pp2-inner-sub">Ketik keahlian lalu pilih opsi yang muncul atau tambah keahlian baru.</div>' +
@@ -2107,7 +2401,9 @@ declare(strict_types=1);
         '<button type="button" class="pp2-btn pp2-btn-secondary" id="pp2AddAnotherSkillBtn" style="width:100%;margin-top:4px;">+ Tambah Keahlian Lainnya</button>' +
       '</div>';
     } else if (key === 'language') {
-      html += '<p class="pp2-question">' + esc(getQuestionText(key, state.isEditingExisting ? 'verify' : 'new')) + '</p>';
+      if (state.isEditingExisting) {
+        html += '<p class="pp2-question">' + esc(getQuestionText(key, 'verify')) + '</p>';
+      }
       html += '<div class="pp2-inner-card">' +
         '<div class="pp2-field">' +
           '<label class="pp2-label" for="pp2LangSearch">Bahasa <span class="pp2-req">*</span> <span class="pp2-preview-tag">Data Contoh / Preview</span></label>' +
@@ -2177,7 +2473,7 @@ declare(strict_types=1);
             '<label class="pp2-label" for="pp2EduAct">Aktivitas dan kegiatan sosial <span class="pp2-opt">(opsional)</span></label>' +
             '<textarea class="pp2-textarea" id="pp2EduAct" style="min-height:58px;" placeholder="Tulis aktivitas dan kegiatan sosial Anda...">' + esc(d.activities || '') + '</textarea>' +
           '</div>' +
-          renderFileUploadHtml('Ijazah', 'pp2EduFile', d.documentName, d.documentSize, 'Simulasi lokal — berkas tidak diunggah ke server.', true) +
+          renderFileUploadHtml('Ijazah', 'pp2EduFile', d.documentName, d.documentSize, liveMode ? 'Berkas diunggah ke profil. JPG, JPEG, PNG, atau PDF, maksimal 5 MB.' : 'Simulasi lokal — berkas tidak diunggah ke server.', true) +
         '</div>';
       }
     } else if (key === 'work_experience') {
@@ -2223,7 +2519,7 @@ declare(strict_types=1);
             '<label class="pp2-label" for="pp2WorkDesc">Deskripsi <span class="pp2-opt">(opsional)</span></label>' +
             '<textarea class="pp2-textarea" id="pp2WorkDesc" placeholder="Masukkan deskripsi tanggung jawab, pencapaian, atau hal penting lainnya...">' + esc(d.description || '') + '</textarea>' +
           '</div>' +
-          renderFileUploadHtml('Bukti Riwayat Pekerjaan', 'pp2WorkFile', d.documentName, d.documentSize, 'Simulasi unggah dokumen lokal — berkas tidak dikirim ke server.', true) +
+          renderFileUploadHtml('Bukti Riwayat Pekerjaan', 'pp2WorkFile', d.documentName, d.documentSize, liveMode ? 'Berkas diunggah ke profil. JPG, JPEG, PNG, atau PDF, maksimal 5 MB.' : 'Simulasi unggah dokumen lokal — berkas tidak dikirim ke server.', true) +
         '</div>';
       }
     } else if (key === 'training') {
@@ -2277,7 +2573,7 @@ declare(strict_types=1);
             '<label class="pp2-label" for="pp2TrnDesc">Deskripsi <span class="pp2-opt">(opsional)</span></label>' +
             '<textarea class="pp2-textarea" id="pp2TrnDesc" placeholder="Tuliskan materi atau kompetensi yang dipelajari...">' + esc(d.description || '') + '</textarea>' +
           '</div>' +
-          renderFileUploadHtml('Sertifikat Pelatihan', 'pp2TrnFile', d.documentName, d.documentSize, 'Simulasi unggah lokal sesuai ketentuan SIAPKerja.', true) +
+          renderFileUploadHtml('Sertifikat Pelatihan', 'pp2TrnFile', d.documentName, d.documentSize, liveMode ? 'Berkas diunggah ke profil. JPG, JPEG, PNG, atau PDF, maksimal 5 MB.' : 'Simulasi unggah lokal sesuai ketentuan SIAPKerja.', true) +
         '</div>';
       }
     } else if (key === 'certification') {
@@ -2300,15 +2596,11 @@ declare(strict_types=1);
         '</div>';
       } else {
         html += '<div class="pp2-inner-card">' +
-          '<div class="pp2-inner-title">Masa Berlaku &amp; Dokumen</div>' +
-          '<div class="pp2-inner-sub">Lengkapi tanggal terbit, masa berlaku (jika ada), dan dokumen sertifikasi.</div>' +
-          buildMonthYearHtml('Tanggal Dikeluarkan', 'pp2CertIssueM', 'pp2CertIssueY', d.issueMonth, d.issueYear, true, false, false) +
-          '<label style="display:inline-flex;align-items:center;gap:8px;font-size:0.8rem;font-weight:700;color:#1e293b;cursor:pointer;margin-bottom:8px;">' +
-            '<input type="checkbox" id="pp2CertHasExpiry" ' + (d.hasExpiry ? 'checked' : '') + ' style="width:15px;height:15px;accent-color:#2563eb;" />' +
-            '<span>Sertifikasi memiliki masa berlaku</span>' +
-          '</label>' +
-          buildMonthYearHtml('Tanggal Berakhir (jika memiliki masa berlaku)', 'pp2CertExpM', 'pp2CertExpY', d.expiryMonth, d.expiryYear, false, !d.hasExpiry, false) +
-          renderFileUploadHtml('Dokumen Sertifikasi', 'pp2CertFile', d.documentName, d.documentSize, 'Format: JPG/JPEG/PNG/PDF, maksimal 5 MB (Simulasi lokal, tidak diunggah ke server).', true) +
+          '<div class="pp2-inner-title">Tanggal &amp; Dokumen</div>' +
+          '<div class="pp2-inner-sub">Lengkapi tanggal dimulai, tanggal berakhir (opsional), dan dokumen sertifikasi.</div>' +
+          buildMonthYearHtml('Tanggal dimulai', 'pp2CertIssueM', 'pp2CertIssueY', d.issueMonth, d.issueYear, true, false, false) +
+          buildMonthYearHtml('Tanggal berakhir (opsional)', 'pp2CertExpM', 'pp2CertExpY', d.expiryMonth, d.expiryYear, false, false, false) +
+          renderCertificationDocsHtml(d, liveMode ? 'Berkas diunggah ke profil. JPG, JPEG, PNG, atau PDF, maksimal 5 MB.' : 'Format: JPG/JPEG/PNG/PDF, maksimal 5 MB (Simulasi lokal, tidak diunggah ke server).') +
         '</div>';
       }
     } else if (key === 'achievement') {
@@ -2334,7 +2626,7 @@ declare(strict_types=1);
             '<label class="pp2-label" for="pp2AchDesc">Deskripsi <span class="pp2-opt">(opsional)</span></label>' +
             '<textarea class="pp2-textarea" id="pp2AchDesc" placeholder="Tuliskan detail pencapaian atau kontribusi Anda...">' + esc(d.description || '') + '</textarea>' +
           '</div>' +
-          renderFileUploadHtml('Dokumen', 'pp2AchFile', d.documentName, d.documentSize, 'Format: Hanya PDF, maksimal 5 MB (Simulasi lokal, opsional).', true) +
+          renderFileUploadHtml('Dokumen', 'pp2AchFile', d.documentName, d.documentSize, liveMode ? 'Berkas diunggah ke profil. Hanya PDF, maksimal 5 MB.' : 'Format: Hanya PDF, maksimal 5 MB (Simulasi lokal, opsional).', true) +
         '</div>';
       }
     }
@@ -2342,6 +2634,7 @@ declare(strict_types=1);
     if (state.formError) {
       html += '<div class="pp2-alert-err">' + esc(state.formError) + '</div>';
     }
+    html += renderSwitchNotice();
     return html;
   }
 
@@ -2355,7 +2648,7 @@ declare(strict_types=1);
         '<div class="pp2-thanks">' +
           '<div class="pp2-thanks-icon">' + iconSvg('check', 30) + '</div>' +
           '<h3 class="pp2-thanks-title">Terima kasih!</h3>' +
-          '<p class="pp2-thanks-msg">Jawaban Anda telah disimpan. Sampai jumpa di pertanyaan berikutnya.</p>' +
+          '<p class="pp2-thanks-msg">' + esc(state.thanksMessage || 'Jawaban Anda telah disimpan. Sampai jumpa di pertanyaan berikutnya.') + '</p>' +
           '<button type="button" class="pp2-btn pp2-btn-primary" id="pp2ThanksCloseBtn" style="width:100%;padding:12px 18px;font-size:0.9rem;">Tutup</button>' +
         '</div>';
       footerEl.style.display = 'none';
@@ -2366,12 +2659,28 @@ declare(strict_types=1);
 
     // Mode Verify Summary Screen
     if (state.screen === 'question' && state.activeMode === 'verify') {
-      bodyEl.innerHTML = renderVerificationSummary(key);
-      var altVerify = getCandidatesForMode('verify').filter(function (k) { return k !== key; });
-      footerEl.innerHTML =
-        '<button type="button" class="pp2-btn pp2-btn-random" id="pp2RandomBtn"' + (altVerify.length === 0 ? ' disabled title="Tidak ada target terisi lain pada mode verifikasi"' : '') + '>' +
-          iconSvg('shuffle', 15) + ' Pertanyaan Acak Lainnya' +
-        '</button>';
+      bodyEl.innerHTML = renderVerificationSummary(key) + (state.formError ? '<div class="pp2-alert-err">' + esc(state.formError) + '</div>' : '') + renderSwitchNotice();
+      footerEl.innerHTML = renderRandomFooterHtml();
+      return;
+    }
+
+    if (state.screen === 'question' && state.activeMode === 'new' && key === 'education') {
+      bodyEl.innerHTML =
+        '<p class="pp2-question">' + esc(getQuestionText(key, 'new')) + '</p>' +
+        '<button type="button" class="pp2-btn pp2-btn-primary" id="pp2EducationContinue" style="width:100%;padding:12px 18px;">Lengkapi data pendidikan</button>' +
+        (state.formError ? '<div class="pp2-alert-err">' + esc(state.formError) + '</div>' : '') +
+        renderSwitchNotice();
+      footerEl.innerHTML = renderRandomFooterHtml();
+      return;
+    }
+
+    if (state.screen === 'question' && state.activeMode === 'new' && isSingleStepIntroTarget(key)) {
+      bodyEl.innerHTML =
+        '<p class="pp2-question">' + esc(getQuestionText(key, 'new')) + '</p>' +
+        '<button type="button" class="pp2-btn pp2-btn-primary" id="pp2DirectFormContinue" style="width:100%;padding:12px 18px;">Lanjut mengisi</button>' +
+        (state.formError ? '<div class="pp2-alert-err">' + esc(state.formError) + '</div>' : '') +
+        renderSwitchNotice();
+      footerEl.innerHTML = renderRandomFooterHtml();
       return;
     }
 
@@ -2390,13 +2699,11 @@ declare(strict_types=1);
             '<span class="pp2-choice-icon">' + iconSvg('briefcaseOff', 17) + '</span>' +
             '<span class="pp2-choice-text">Belum memiliki</span>' +
           '</button>' +
-        '</div>';
+        '</div>' +
+        (state.formError ? '<div class="pp2-alert-err">' + esc(state.formError) + '</div>' : '') +
+        renderSwitchNotice();
 
-      var altNew = getCandidatesForMode('new').filter(function (k) { return k !== key; });
-      footerEl.innerHTML =
-        '<button type="button" class="pp2-btn pp2-btn-random" id="pp2RandomBtn"' + (altNew.length === 0 ? ' disabled title="Tidak ada target kosong lain pada mode melengkapi data"' : '') + '>' +
-          iconSvg('shuffle', 15) + ' Pertanyaan Acak Lainnya' +
-        '</button>';
+      footerEl.innerHTML = renderRandomFooterHtml();
       return;
     }
 
@@ -2429,12 +2736,13 @@ declare(strict_types=1);
           '<button type="button" class="pp2-btn pp2-btn-secondary" id="pp2CancelFormBtn">Batal</button>' +
           '<button type="button" class="pp2-btn pp2-btn-primary" id="pp2SaveFormBtn">' + iconSvg('save', 15) + ' Simpan Perubahan</button>';
       } else {
-        var altSingle = getCandidatesForMode('new').filter(function (k) { return k !== key; });
-        footerEl.innerHTML =
-          '<button type="button" class="pp2-btn pp2-btn-random" id="pp2RandomBtn"' + (altSingle.length === 0 ? ' disabled title="Tidak ada target kosong lain pada mode melengkapi data"' : '') + '>' +
-            iconSvg('shuffle', 15) + ' Pertanyaan Acak Lainnya' +
-          '</button>' +
-          '<button type="button" class="pp2-btn pp2-btn-primary" id="pp2SaveFormBtn">' + iconSvg('save', 15) + ' Simpan Jawaban</button>';
+        var singleFooter =
+          '<div class="pp2-footer-right"><button type="button" class="pp2-btn pp2-btn-primary" id="pp2SaveFormBtn">' + iconSvg('save', 15) + ' Simpan Jawaban</button></div>';
+        if (isSingleStepIntroTarget(key)) {
+          singleFooter =
+            '<button type="button" class="pp2-btn pp2-btn-ghost" id="pp2CancelFormBtn">Batal</button>' + singleFooter;
+        }
+        footerEl.innerHTML = singleFooter;
       }
     }
   }
@@ -2474,6 +2782,8 @@ declare(strict_types=1);
           }
         }
       } else if (state.step === 2) {
+        var eduLocErr = validateDraftLocation(d, false);
+        if (eduLocErr) return eduLocErr;
         if (!d.startYear || String(d.startYear).length !== 4) return 'Tahun mulai wajib diisi (4 digit).';
         if (!d.endYear || String(d.endYear).length !== 4) return 'Tahun selesai atau perkiraan wajib diisi (4 digit).';
         if (Number(d.endYear) < Number(d.startYear)) return 'Tahun selesai tidak boleh lebih kecil dari tahun mulai.';
@@ -2486,11 +2796,8 @@ declare(strict_types=1);
         if (!d.company || !d.company.trim()) return 'Nama perusahaan wajib diisi.';
         if (!d.workType) return 'Tipe pekerjaan wajib dipilih.';
       } else if (state.step === 2) {
-        if (d.locationType === 'Luar Negeri') {
-          if (!d.country || !d.foreignCity) return 'Silakan lengkapi lokasi luar negeri.';
-        } else {
-          if (!d.province || !d.city) return 'Silakan lengkapi minimal Provinsi dan Kab/Kota.';
-        }
+        var workLocErr = validateDraftLocation(d, true);
+        if (workLocErr) return workLocErr;
         if (!d.startMonth || !d.startYear) return 'Tanggal mulai (bulan dan tahun) wajib diisi.';
         if (!d.isCurrent && (!d.endMonth || !d.endYear)) {
           return 'Tanggal berakhir wajib diisi kecuali Anda masih bekerja.';
@@ -2505,11 +2812,8 @@ declare(strict_types=1);
         if (!d.kejuruan) return 'Kejuruan wajib dipilih.';
         if (!d.subKejuruan) return 'Sub Kejuruan wajib dipilih.';
       } else if (state.step === 2) {
-        if (d.locationType === 'Luar Negeri') {
-          if (!d.country || !d.foreignCity) return 'Silakan lengkapi lokasi luar negeri.';
-        } else {
-          if (!d.province || !d.city) return 'Silakan lengkapi minimal Provinsi dan Kab/Kota.';
-        }
+        var trnLocErr = validateDraftLocation(d, true);
+        if (trnLocErr) return trnLocErr;
         if (!d.startMonth || !d.startYear) return 'Tanggal mulai (bulan dan tahun) wajib diisi.';
         if (!d.endMonth || !d.endYear) return 'Tanggal berakhir (bulan dan tahun) wajib diisi.';
       }
@@ -2526,9 +2830,9 @@ declare(strict_types=1);
           }
         }
       } else if (state.step === 2) {
-        if (!d.issueMonth || !d.issueYear) return 'Tanggal dikeluarkan (bulan dan tahun) wajib diisi.';
-        if (d.hasExpiry && (!d.expiryMonth || !d.expiryYear)) {
-          return 'Lengkapi tanggal berakhir karena masa berlaku dicentang.';
+        if (!d.issueMonth || !d.issueYear) return 'Tanggal dimulai (bulan dan tahun) wajib diisi.';
+        if ((d.expiryMonth && !d.expiryYear) || (!d.expiryMonth && d.expiryYear)) {
+          return 'Jika diisi, tanggal berakhir (bulan dan tahun) harus lengkap.';
         }
       }
       return '';
@@ -2544,7 +2848,118 @@ declare(strict_types=1);
     return '';
   }
 
+  function postLive(fields, file) {
+    var body = new FormData();
+    Object.keys(fields).forEach(function (key) {
+      var value = fields[key];
+      if (value === undefined || value === null) return;
+      body.append(key, typeof value === 'boolean' ? (value ? '1' : '') : String(value));
+    });
+    if (file) body.append('document', file, file.name);
+    return fetch('save_nudge.php', { method: 'POST', credentials: 'same-origin', body: body })
+      .then(function (res) { return res.json(); });
+  }
+
+  function applyLivePayload(data, opts) {
+    opts = opts || {};
+    if (!data) return;
+    if (data.profile) state.profile = data.profile;
+    state.snoozed = {};
+    if (data.snoozed) {
+      Object.keys(data.snoozed).forEach(function (key) {
+        state.snoozed[key] = 'Ditunda 1 bulan (Belum memiliki)';
+      });
+    }
+    state.serverQuestion = data.data || null;
+    state.quotaReached = Boolean(data.schedule && data.schedule.quota_reached) || data.status === 'completed_today';
+    state.showFab = !data.schedule || data.schedule.show_fab_button !== false;
+    if (!state.serverQuestion) {
+      if (!opts.keepPopupOpen) {
+        state.isOpen = false;
+      }
+      state.showFab = false;
+    }
+    if (state.serverQuestion && CATALOG[state.serverQuestion.target_key]) {
+      state.activeTarget = state.serverQuestion.target_key;
+      state.activeMode = state.serverQuestion.mode === 'verify' ? 'verify' : 'new';
+      state.isEditingExisting = false;
+      state.step = 1;
+      if (state.serverQuestion.entry_id && Array.isArray(state.profile[state.activeTarget])) {
+        state.profile[state.activeTarget].forEach(function (entry, index) {
+          if (String(entry.id) === String(state.serverQuestion.entry_id)) {
+            state.verifyRotation[state.activeTarget] = index;
+          }
+        });
+      }
+      if (!state.quotaReached) {
+        state.screen = initialScreen(state.activeTarget, state.activeMode);
+      }
+    }
+  }
+
+  function finishLiveSuccess(resp) {
+    if (resp.profile) state.profile = resp.profile;
+    if (resp.snoozed) {
+      state.snoozed = {};
+      Object.keys(resp.snoozed).forEach(function (key) {
+        state.snoozed[key] = 'Ditunda 1 bulan (Belum memiliki)';
+      });
+    }
+    state.pendingFiles = {};
+    state.quotaReached = true;
+    state.answeredTodayCount += 1;
+    state.thanksMessage = resp.message || '';
+    state.screen = 'thanks';
+    state.formError = '';
+    state.isOpen = true;
+    clearActiveDraft();
+    logAction(resp.message || 'Jawaban tersimpan ke profil');
+    renderAll();
+    if (document.querySelector('.profile-shell')) {
+      window.setTimeout(function () { window.location.reload(); }, 700);
+    }
+  }
+
   function commitSimulatedSave() {
+    if (liveMode) {
+      var keyLive = state.activeTarget;
+      var draftLive = cloneDeep(getActiveDraft());
+      var fields = { scope: 'v2', action_type: 'save', target_key: keyLive };
+      if (state.isEditingExisting && draftLive.id) fields.entry_id = draftLive.id;
+      Object.keys(draftLive).forEach(function (field) {
+        if (field === 'id' || field === 'documentPath' || field === 'documentSize') return;
+        var value = draftLive[field];
+        if (typeof value === 'boolean') fields[field] = value ? '1' : '';
+        else if (value !== undefined && value !== null && typeof value !== 'object') fields[field] = value;
+      });
+      if (keyLive === 'skills') fields.skills = JSON.stringify(draftLive.items || []);
+      var file = null;
+      if (keyLive === 'certification') {
+        if (draftLive.removeStoredDoc && (!draftLive.pendingDocList || !draftLive.pendingDocList.length)) {
+          fields.remove_document = '1';
+        }
+        if (draftLive.pendingDocList && draftLive.pendingDocList.length) {
+          file = draftLive.pendingDocList[draftLive.pendingDocList.length - 1].file;
+        }
+      } else if (!draftLive.documentName) {
+        fields.remove_document = '1';
+      }
+      if (!file) {
+        file = state.pendingFiles && state.pendingFiles[keyLive] ? state.pendingFiles[keyLive] : null;
+      }
+      postLive(fields, file).then(function (resp) {
+        if (resp && resp.status === 'success') {
+          finishLiveSuccess(resp);
+          return;
+        }
+        state.formError = (resp && resp.message) ? resp.message : 'Data belum disimpan.';
+        renderAll();
+      }).catch(function () {
+        state.formError = 'Terjadi kesalahan jaringan saat menyimpan.';
+        renderAll();
+      });
+      return;
+    }
     var key = state.activeTarget;
     var d = cloneDeep(getActiveDraft());
 
@@ -2642,13 +3057,18 @@ declare(strict_types=1);
   }
 
   function updateLocationDisplay(d) {
-    if (d.locationType === 'Luar Negeri') {
-      var parts = [d.foreignCity, d.country].filter(Boolean);
-      d.locationDisplay = parts.join(', ');
-    } else {
-      var partsDom = [d.village, d.district, d.city, d.province].filter(Boolean);
-      d.locationDisplay = partsDom.join(', ');
+    if (window.GigPv2LocationPicker && GigPv2LocationPicker.isForeignLegacy(draftToLocState(d))) {
+      if (!d.locationDisplay) {
+        d.locationDisplay = GigPv2LocationPicker.formatDisplay(d.foreignCity, '', '', d.country);
+      }
+      return;
     }
+    if (window.GigPv2LocationPicker) {
+      d.locationDisplay = GigPv2LocationPicker.formatDisplay(d.village, d.district, d.city, d.province);
+      return;
+    }
+    var partsDom = [d.village, d.district, d.city, d.province].filter(Boolean);
+    d.locationDisplay = partsDom.join(', ');
   }
 
   function bindDynamicEvents() {
@@ -2656,6 +3076,30 @@ declare(strict_types=1);
     var d = state.screen === 'form' ? getActiveDraft() : null;
 
     // Choice cards (Ya, saya punya | Belum memiliki)
+    function continueFromQuestionIntro(logLabel) {
+      state.isEditingExisting = false;
+      state.step = 1;
+      state.screen = 'form';
+      state.formError = '';
+      state.switchNotice = '';
+      logAction(logLabel);
+      renderAll(true);
+    }
+
+    var educationContinue = document.getElementById('pp2EducationContinue');
+    if (educationContinue) {
+      educationContinue.addEventListener('click', function () {
+        continueFromQuestionIntro('Lanjutkan mengisi data Pendidikan');
+      });
+    }
+
+    var directFormContinue = document.getElementById('pp2DirectFormContinue');
+    if (directFormContinue) {
+      directFormContinue.addEventListener('click', function () {
+        continueFromQuestionIntro('Lanjut mengisi ' + CATALOG[key].shortLabel + ' dari layar pertanyaan');
+      });
+    }
+
     var yesBtn = document.getElementById('pp2ChoiceYes');
     if (yesBtn) {
       yesBtn.addEventListener('click', function () {
@@ -2663,6 +3107,7 @@ declare(strict_types=1);
         state.step = 1;
         state.screen = 'form';
         state.formError = '';
+        state.switchNotice = '';
         logAction('Pilih "Ya, saya punya" untuk ' + CATALOG[key].shortLabel);
         renderAll(true);
       });
@@ -2671,6 +3116,20 @@ declare(strict_types=1);
     var noBtn = document.getElementById('pp2ChoiceNo');
     if (noBtn) {
       noBtn.addEventListener('click', function () {
+        if (liveMode) {
+          postLive({ scope: 'v2', action_type: 'snooze', target_key: key }).then(function (resp) {
+            if (resp && resp.status === 'success') {
+              finishLiveSuccess(resp);
+              return;
+            }
+            state.formError = (resp && resp.message) ? resp.message : 'Penundaan belum disimpan.';
+            renderAll();
+          }).catch(function () {
+            state.formError = 'Terjadi kesalahan jaringan saat menyimpan.';
+            renderAll();
+          });
+          return;
+        }
         state.snoozed[key] = 'Ditunda 1 bulan (Belum memiliki)';
         clearActiveDraft();
         state.quotaReached = true;
@@ -2685,6 +3144,25 @@ declare(strict_types=1);
     var verifyOkBtn = document.getElementById('pp2VerifyOkBtn');
     if (verifyOkBtn) {
       verifyOkBtn.addEventListener('click', function () {
+        if (liveMode) {
+          postLive({
+            scope: 'v2',
+            action_type: 'verify_ok',
+            target_key: key,
+            source_ref: state.serverQuestion ? (state.serverQuestion.source_ref || '') : ''
+          }).then(function (resp) {
+            if (resp && resp.status === 'success') {
+              finishLiveSuccess(resp);
+              return;
+            }
+            state.formError = (resp && resp.message) ? resp.message : 'Konfirmasi belum disimpan.';
+            renderAll();
+          }).catch(function () {
+            state.formError = 'Terjadi kesalahan jaringan saat menyimpan.';
+            renderAll();
+          });
+          return;
+        }
         if (CATALOG[key].isArrayHistory && Array.isArray(state.profile[key]) && state.profile[key].length > 1) {
           state.verifyRotation[key] = ((state.verifyRotation[key] || 0) + 1) % state.profile[key].length;
         }
@@ -2723,16 +3201,70 @@ declare(strict_types=1);
     var randomBtn = document.getElementById('pp2RandomBtn');
     if (randomBtn) {
       randomBtn.addEventListener('click', function () {
-        var cands = getCandidatesForMode(state.activeMode).filter(function (k) { return k !== state.activeTarget; });
-        if (cands.length === 0) return;
-        var nextKey = cands[Math.floor(Math.random() * cands.length)];
-        state.activeTarget = nextKey;
-        state.isEditingExisting = false;
-        state.step = 1;
-        state.formError = '';
-        state.screen = (state.activeMode === 'new' && !CATALOG[nextKey].isHistoryChoice) ? 'form' : 'question';
-        logAction('Pertanyaan Acak Lainnya (' + state.activeMode + ') -> ' + CATALOG[nextKey].shortLabel);
-        renderAll(true);
+        if (state.switchPending) return;
+        var choices = alternativeChoices(state.activeMode);
+        if (!liveMode) {
+          if (choices.length === 0) {
+            state.switchNotice = noAlternativeMessage(state.activeMode);
+            renderAll();
+            return;
+          }
+          var nextChoice = choices[Math.floor(Math.random() * choices.length)];
+          if (typeof nextChoice.index === 'number') state.verifyRotation[nextChoice.key] = nextChoice.index;
+          applySwitchedQuestion({
+            mode: state.activeMode,
+            target_key: nextChoice.key,
+            source_ref: nextChoice.sourceRef,
+            entry_id: 0,
+            question_text: ''
+          });
+          logAction('Pertanyaan Acak Lainnya (' + state.activeMode + ') -> ' + CATALOG[nextChoice.key].shortLabel);
+          renderAll(true);
+          return;
+        }
+        if (choices.length === 0) {
+          state.switchNotice = noAlternativeMessage(state.activeMode);
+          renderAll();
+          return;
+        }
+        state.switchPending = true;
+        randomBtn.disabled = true;
+        postLive({
+          scope: 'v2',
+          action_type: 'switch_question',
+          target_key: state.activeTarget,
+          mode: state.activeMode,
+          source_ref: (state.serverQuestion && state.serverQuestion.source_ref) || '',
+          question_id: (state.serverQuestion && state.serverQuestion.question_id) || 0
+        }).then(function (resp) {
+          state.switchPending = false;
+          if (!resp || resp.status === 'no_alternative' || sameAsCurrentQuestion(resp.data)) {
+            state.switchNotice = (resp && resp.message) ? resp.message : noAlternativeMessage(state.activeMode);
+            renderAll();
+            return;
+          }
+          if (resp.status !== 'success' || !resp.data || !CATALOG[resp.data.target_key]) {
+            state.switchNotice = (resp && resp.message) ? resp.message : 'Pertanyaan tidak diganti.';
+            renderAll();
+            return;
+          }
+          var nextMode = resp.data.mode === 'verify' ? 'verify' : 'new';
+          if (nextMode !== state.activeMode) {
+            state.switchNotice = noAlternativeMessage(state.activeMode);
+            renderAll();
+            return;
+          }
+          var answeredBefore = state.answeredTodayCount;
+          applySwitchedQuestion(resp.data);
+          state.answeredTodayCount = answeredBefore;
+          state.quotaReached = false;
+          logAction('Pertanyaan Acak Lainnya (' + resp.data.mode + ') -> ' + CATALOG[resp.data.target_key].shortLabel + ' (bukan jawaban, kuota tetap)');
+          renderAll(true);
+        }).catch(function () {
+          state.switchPending = false;
+          state.switchNotice = 'Pertanyaan tidak diganti karena jaringan bermasalah.';
+          renderAll();
+        });
       });
     }
 
@@ -2745,7 +3277,7 @@ declare(strict_types=1);
           state.isEditingExisting = false;
           state.screen = 'question';
           logAction('Batal memperbarui ' + CATALOG[key].shortLabel + ' (kembali ke ringkasan)');
-        } else if (CATALOG[key].isHistoryChoice) {
+        } else if (CATALOG[key].isHistoryChoice || key === 'education' || isSingleStepIntroTarget(key)) {
           state.screen = 'question';
           logAction('Batal mengisi formulir ' + CATALOG[key].shortLabel);
         } else {
@@ -2950,17 +3482,6 @@ declare(strict_types=1);
       if (cIM) cIM.addEventListener('change', function () { d.issueMonth = cIM.value; });
       var cIY = document.getElementById('pp2CertIssueY');
       if (cIY) cIY.addEventListener('input', function () { d.issueYear = cIY.value; });
-      var cHasExp = document.getElementById('pp2CertHasExpiry');
-      if (cHasExp) {
-        cHasExp.addEventListener('change', function () {
-          d.hasExpiry = cHasExp.checked;
-          if (!d.hasExpiry) {
-            d.expiryMonth = '';
-            d.expiryYear = '';
-          }
-          renderAll();
-        });
-      }
       var cEM = document.getElementById('pp2CertExpM');
       if (cEM) cEM.addEventListener('change', function () { d.expiryMonth = cEM.value; });
       var cEY = document.getElementById('pp2CertExpY');
@@ -2980,63 +3501,17 @@ declare(strict_types=1);
       if (aDesc) aDesc.addEventListener('input', function () { d.description = aDesc.value; });
     }
 
-    // Shared Location Hierarchy Bindings
-    document.querySelectorAll('input[name="pp2_loc_type"]').forEach(function (radio) {
-      radio.addEventListener('change', function () {
-        d.locationType = radio.value;
-        d.province = ''; d.city = ''; d.district = ''; d.village = '';
-        d.country = ''; d.foreignCity = '';
-        updateLocationDisplay(d);
-        renderAll();
-      });
-    });
-    var locProv = document.getElementById('pp2LocProv');
-    if (locProv) {
-      locProv.addEventListener('change', function () {
-        d.province = locProv.value; d.city = ''; d.district = ''; d.village = '';
-        updateLocationDisplay(d);
-        renderAll();
-      });
-    }
-    var locCity = document.getElementById('pp2LocCity');
-    if (locCity) {
-      locCity.addEventListener('change', function () {
-        d.city = locCity.value; d.district = ''; d.village = '';
-        updateLocationDisplay(d);
-        renderAll();
-      });
-    }
-    var locDist = document.getElementById('pp2LocDist');
-    if (locDist) {
-      locDist.addEventListener('change', function () {
-        d.district = locDist.value; d.village = '';
-        updateLocationDisplay(d);
-        renderAll();
-      });
-    }
-    var locVill = document.getElementById('pp2LocVill');
-    if (locVill) {
-      locVill.addEventListener('change', function () {
-        d.village = locVill.value;
-        updateLocationDisplay(d);
-        renderAll();
-      });
-    }
-    var locCountry = document.getElementById('pp2LocCountry');
-    if (locCountry) {
-      locCountry.addEventListener('change', function () {
-        d.country = locCountry.value; d.foreignCity = '';
-        updateLocationDisplay(d);
-        renderAll();
-      });
-    }
-    var locFCity = document.getElementById('pp2LocForeignCity');
-    if (locFCity) {
-      locFCity.addEventListener('change', function () {
-        d.foreignCity = locFCity.value;
-        updateLocationDisplay(d);
-        renderAll();
-      });
+    var locRoot = document.getElementById('pp2LocFieldRoot');
+    if (locRoot && window.GigPv2LocationPicker && d) {
+      GigPv2LocationPicker.syncRoot(
+        locRoot,
+        function () { return draftToLocState(d); },
+        function (next) { applyLocStateToDraft(d, next); },
+        {
+          optional: state.activeTarget === 'education',
+          onChange: function (next) { applyLocStateToDraft(d, next); }
+        }
+      );
     }
 
     // Shared File Upload Bindings (with F.5 & F.6 validation)
@@ -3048,43 +3523,81 @@ declare(strict_types=1);
         if (!file) return;
         var ext = (file.name.split('.').pop() || '').toLowerCase();
         var max5MB = 5 * 1024 * 1024;
+        var achievementOnly = fid === 'pp2AchFile';
+        var allowedExt = achievementOnly ? ['pdf'] : ['jpg', 'jpeg', 'png', 'pdf'];
+        if (allowedExt.indexOf(ext) === -1) {
+          state.formError = achievementOnly
+            ? 'Format dokumen pencapaian harus PDF.'
+            : 'Dokumen harus berformat JPG, JPEG, PNG, atau PDF.';
+          renderAll();
+          return;
+        }
+        if (file.size > max5MB) {
+          state.formError = 'Ukuran dokumen maksimal 5 MB.';
+          renderAll();
+          return;
+        }
 
+        state.pendingFiles = state.pendingFiles || {};
         if (fid === 'pp2CertFile') {
-          if (!['jpg', 'jpeg', 'png', 'pdf'].includes(ext)) {
-            state.formError = 'Format dokumen sertifikasi harus JPG, JPEG, PNG, atau PDF.';
-            renderAll();
-            return;
-          }
-          if (file.size > max5MB) {
-            state.formError = 'Ukuran dokumen sertifikasi maksimal 5 MB.';
-            renderAll();
-            return;
-          }
+          d.pendingDocList = Array.isArray(d.pendingDocList) ? d.pendingDocList : [];
+          d.pendingDocList.push({ name: file.name, size: file.size, file: file });
+          state.pendingFiles[state.activeTarget] = d.pendingDocList[d.pendingDocList.length - 1].file;
+          fInput.value = '';
+        } else {
+          state.pendingFiles[state.activeTarget] = file;
+          d.documentName = file.name;
+          d.documentSize = file.size;
         }
-        if (fid === 'pp2AchFile') {
-          if (ext !== 'pdf') {
-            state.formError = 'Format dokumen pencapaian harus PDF.';
-            renderAll();
-            return;
-          }
-          if (file.size > max5MB) {
-            state.formError = 'Ukuran dokumen pencapaian maksimal 5 MB.';
-            renderAll();
-            return;
-          }
-        }
-
-        d.documentName = file.name;
-        d.documentSize = file.size;
         state.formError = '';
-        logAction('Simulasi unggah lokal: ' + file.name + ' (' + Math.round(file.size / 1024) + ' KB)');
+        logAction((liveMode ? 'Dokumen siap diunggah: ' : 'Simulasi unggah lokal: ') + file.name + ' (' + Math.round(file.size / 1024) + ' KB)');
         renderAll();
       });
     });
 
+    var certDocList = document.getElementById('pp2CertDocList');
+    if (certDocList) {
+      certDocList.addEventListener('click', function (event) {
+        var rm = event.target.closest('[data-pp2-cert-doc-rm]');
+        if (rm) {
+          var kind = rm.getAttribute('data-pp2-cert-doc-rm');
+          if (kind === 'stored') {
+            d.removeStoredDoc = true;
+          } else if (kind === 'pending') {
+            var idx = parseInt(rm.getAttribute('data-pp2-cert-doc-idx'), 10);
+            if (!isNaN(idx) && Array.isArray(d.pendingDocList)) d.pendingDocList.splice(idx, 1);
+            if (d.pendingDocList && d.pendingDocList.length) {
+              state.pendingFiles = state.pendingFiles || {};
+              state.pendingFiles.certification = d.pendingDocList[d.pendingDocList.length - 1].file;
+            } else if (state.pendingFiles) {
+              delete state.pendingFiles.certification;
+            }
+          }
+          renderAll();
+          return;
+        }
+        var dl = event.target.closest('[data-pp2-cert-doc-dl]');
+        if (dl) {
+          var pIdx = parseInt(dl.getAttribute('data-pp2-cert-doc-dl'), 10);
+          if (!isNaN(pIdx) && d.pendingDocList && d.pendingDocList[pIdx] && d.pendingDocList[pIdx].file) {
+            window.open(URL.createObjectURL(d.pendingDocList[pIdx].file), '_blank', 'noopener');
+          }
+        }
+      });
+    }
+
     var previewDocBtn = document.getElementById('pp2PreviewDocBtn');
     if (previewDocBtn) {
       previewDocBtn.addEventListener('click', function () {
+        var pending = state.pendingFiles && state.pendingFiles[state.activeTarget];
+        if (liveMode && pending) {
+          window.open(URL.createObjectURL(pending), '_blank', 'noopener');
+          return;
+        }
+        if (liveMode && d.documentPath) {
+          window.open(d.documentPath, '_blank', 'noopener');
+          return;
+        }
         alert('Preview lampiran lokal:\n' + (d.documentName || 'Berkas terlampir') + '\n\n(Pada tahap preview, file disimulasikan secara lokal di browser dan tidak diunggah ke server.)');
       });
     }
@@ -3093,6 +3606,7 @@ declare(strict_types=1);
       removeDocBtn.addEventListener('click', function () {
         d.documentName = '';
         d.documentSize = 0;
+        if (state.pendingFiles) delete state.pendingFiles[state.activeTarget];
         renderAll();
       });
     }
@@ -3112,7 +3626,7 @@ declare(strict_types=1);
   // 11. FAB & CLOSE BUTTON BEHAVIOUR
   // ===========================================================================
   fabBtn.addEventListener('click', function () {
-    if (state.quotaReached) return;
+    if (state.quotaReached || (liveMode && !state.serverQuestion)) return;
     state.isOpen = !state.isOpen;
     logAction(state.isOpen ? 'Membuka kembali pertanyaan via FAB (pertanyaan & draft tetap sama)' : 'Menutup pop-up via FAB');
     renderAll();
@@ -3195,12 +3709,12 @@ declare(strict_types=1);
         else state.profile[targetKey] = [];
         delete state.snoozed[targetKey];
         state.activeMode = 'new';
-        state.screen = CATALOG[targetKey].isHistoryChoice ? 'question' : 'form';
+        state.screen = initialScreen(targetKey, 'new');
       } else {
         // auto
         var filled = isTargetFilled(targetKey);
         state.activeMode = filled ? 'verify' : 'new';
-        state.screen = (state.activeMode === 'new' && !CATALOG[targetKey].isHistoryChoice) ? 'form' : 'question';
+        state.screen = initialScreen(targetKey, state.activeMode);
       }
       logAction('Preview skenario: ' + CATALOG[targetKey].shortLabel + ' (' + state.activeMode + ')');
       state.isOpen = true;
@@ -3226,7 +3740,7 @@ declare(strict_types=1);
         state.activeMode = filled ? 'verify' : 'new';
         state.isEditingExisting = false;
         state.step = 1;
-        state.screen = (state.activeMode === 'new' && !CATALOG[targetKey].isHistoryChoice) ? 'form' : 'question';
+        state.screen = initialScreen(targetKey, state.activeMode);
       }
       logAction('Ubah data simulasi ' + CATALOG[targetKey].shortLabel + ' -> ' + countMode);
       renderAll();
@@ -3248,7 +3762,7 @@ declare(strict_types=1);
       if (completed) {
         state.isOpen = false;
       } else {
-        state.screen = (state.activeMode === 'new' && !CATALOG[state.activeTarget].isHistoryChoice) ? 'form' : 'question';
+        state.screen = initialScreen(state.activeTarget, state.activeMode);
         state.isOpen = true;
       }
       logAction(completed ? 'Simulasi kondisi setelah 1 jawaban selesai (pop-up & FAB nonaktif hari ini)' : 'Simulasi kondisi sebelum jawaban selesai');
@@ -3266,7 +3780,7 @@ declare(strict_types=1);
       var firstEmpty = TARGET_KEYS.find(function (k) { return !isTargetFilled(k); });
       state.activeTarget = firstEmpty || 'education';
       state.activeMode = firstEmpty ? 'new' : 'verify';
-      state.screen = (state.activeMode === 'new' && !CATALOG[state.activeTarget].isHistoryChoice) ? 'form' : 'question';
+      state.screen = initialScreen(state.activeTarget, state.activeMode);
       state.isOpen = true;
       logAction('Terapkan preset profil simulasi: ' + presetName);
       renderAll();
@@ -3278,8 +3792,158 @@ declare(strict_types=1);
     }
   };
 
+  var liveAutoTimer = null;
+  var livePageActive = true;
+  var userEngaged = false;
+  var autoScrollBaselineY = 0;
+
+  function cancelAutoPopup() {
+    if (liveAutoTimer) {
+      clearTimeout(liveAutoTimer);
+      liveAutoTimer = null;
+    }
+  }
+
+  function markUserEngaged() {
+    if (userEngaged) return;
+    userEngaged = true;
+    cancelAutoPopup();
+  }
+
+  function isPopupUi(el) {
+    return !!(el && el.closest && el.closest('#pp2Popup, #pp2FabBtn'));
+  }
+
+  function bindAutoPopupGuards() {
+    if (!window.PP2_LIVE || !window.PP2_LIVE.autoPopupHome) return;
+    document.addEventListener('click', function (e) {
+      if (isPopupUi(e.target)) return;
+      var hit = e.target && e.target.closest
+        ? e.target.closest('a, button, input, textarea, select, label, [role="button"], [role="menuitem"], summary')
+        : null;
+      if (hit) markUserEngaged();
+    }, true);
+    document.addEventListener('input', function (e) {
+      if (isPopupUi(e.target)) return;
+      var t = e.target;
+      if (t && t.matches && t.matches('input, textarea, select, [contenteditable="true"]')) {
+        markUserEngaged();
+      }
+    }, true);
+    window.addEventListener('scroll', function () {
+      if (userEngaged || !livePageActive) return;
+      var y = window.scrollY || 0;
+      if (Math.abs(y - autoScrollBaselineY) < 40) return;
+      markUserEngaged();
+    }, { passive: true });
+    window.addEventListener('pagehide', function () {
+      livePageActive = false;
+      cancelAutoPopup();
+    });
+  }
+
+  function scheduleAllowsAutoPopup(data) {
+    if (!data || !data.storage_ready || !data.data) return false;
+    var sch = data.schedule || {};
+    if (sch.is_enabled === false || sch.quota_reached) return false;
+    return !!sch.should_auto_show;
+  }
+
+  function commitAutoShow() {
+    if (!livePageActive || userEngaged || state.quotaReached || !state.serverQuestion || !state.liveCanAutoShow) {
+      return Promise.resolve();
+    }
+    state.isOpen = true;
+    state.liveCanAutoShow = false;
+    logAction('Pop-up otomatis ditampilkan');
+    renderAll();
+    return fetch('get_nudge.php?scope=v2&trigger=auto', { credentials: 'same-origin', cache: 'no-store' })
+      .then(function (res) { return res.json(); })
+      .then(function (data) {
+        if (!data || userEngaged || !livePageActive) return;
+        applyLivePayload(data, { keepPopupOpen: true });
+        renderAll();
+      })
+      .catch(function () {
+        /* Pop-up tetap terbuka; penghitung server dicatat pada percobaan berikutnya jika perlu */
+      });
+  }
+
+  function scheduleAutoPopup() {
+    if (!window.PP2_LIVE || !window.PP2_LIVE.autoPopupHome) return;
+    if (!state.liveCanAutoShow || state.quotaReached || !state.serverQuestion || userEngaged) return;
+    var delay = Math.max(0, Number(window.PP2_LIVE.autoDelayMs || 3000));
+    cancelAutoPopup();
+    liveAutoTimer = setTimeout(function () {
+      liveAutoTimer = null;
+      if (userEngaged || !livePageActive || !state.liveCanAutoShow) return;
+      commitAutoShow();
+    }, delay);
+  }
+
+  function bootLive() {
+    fetch('get_nudge.php?scope=v2&trigger=preload', { credentials: 'same-origin', cache: 'no-store' })
+      .then(function (res) { return res.json(); })
+      .then(function (data) {
+        if (!data || data.status === 'unauthenticated') {
+          state.isOpen = false;
+          state.showFab = false;
+          state.liveCanAutoShow = false;
+          renderAll();
+          return;
+        }
+        applyLivePayload(data);
+        state.isOpen = false;
+        autoScrollBaselineY = window.scrollY || 0;
+        if (data.status === 'completed_today' || state.quotaReached) {
+          state.showFab = false;
+          state.liveCanAutoShow = false;
+        } else {
+          state.liveCanAutoShow = scheduleAllowsAutoPopup(data);
+        }
+        if (data.status === 'storage_pending') {
+          logAction('Menunggu penyimpanan profil terstruktur');
+        } else if (!state.liveCanAutoShow && data.schedule) {
+          logAction('Pop-up otomatis tidak dijadwalkan: ' + (data.schedule.reason || 'tidak memenuhi syarat'));
+        } else {
+          logAction('Data pop-up diselaraskan dengan halaman Profil');
+        }
+        renderAll();
+        if (state.liveCanAutoShow) {
+          scheduleAutoPopup();
+        }
+      })
+      .catch(function () {
+        state.isOpen = false;
+        state.showFab = false;
+        state.liveCanAutoShow = false;
+        renderAll();
+      });
+  }
+
+  function whenHomePageReady(cb) {
+    var run = function () {
+      requestAnimationFrame(function () {
+        requestAnimationFrame(cb);
+      });
+    };
+    if (document.readyState === 'complete') {
+      run();
+      return;
+    }
+    window.addEventListener('load', run, { once: true });
+  }
+
   // Inisialisasi awal
-  logAction('Preview V2 siap (Pengalaman Kerja - question_new, 7/8 terisi)');
-  renderAll();
+  if (liveMode) {
+    state.isOpen = false;
+    whenHomePageReady(function () {
+      bindAutoPopupGuards();
+      bootLive();
+    });
+  } else {
+    logAction('Preview V2 siap (Pengalaman Kerja - question_new, 7/8 terisi)');
+    renderAll();
+  }
 })();
 </script>

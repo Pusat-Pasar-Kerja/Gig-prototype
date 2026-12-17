@@ -43,6 +43,11 @@ try {
     $jsonPayload = json_decode((string)$rawBody, true);
     $input       = is_array($jsonPayload) ? $jsonPayload : $_POST;
 
+    if (strtolower(trim((string)($input['scope'] ?? ''))) === 'v2') {
+        require_once __DIR__ . '/includes/profile-v2-nudge.php';
+        gig_profile_v2_nudge_save($pdo, $input, $_FILES);
+    }
+
     $userId       = gig_profiling_resolve_user_id($pdo);
     $targetColumn = trim((string)($input['target_column'] ?? ''));
     $actionType   = strtolower(trim((string)($input['action_type'] ?? 'save'))); // 'save' atau 'verify_ok'

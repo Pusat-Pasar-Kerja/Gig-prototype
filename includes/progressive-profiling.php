@@ -43,7 +43,9 @@ function gig_profiling_allowed_columns(): array
 
 /**
  * Memastikan tabel `users`, `profiling_categories`, dan `profiling_questions`
- * memiliki seluruh kolom yang dibutuhkan serta mengisi seed data awal.
+ * memiliki seluruh kolom yang dibutuhkan, lalu mengisi seed kategori,
+ * pengaturan, dan data pengguna awal.
+ * Katalog `profiling_questions` tidak diisi otomatis.
  */
 function gig_profiling_ensure_schema(?PDO $pdo = null): void
 {
@@ -181,169 +183,10 @@ function gig_profiling_ensure_schema(?PDO $pdo = null): void
             (4, 'Keahlian & Karir', 'Keahlian teknis, ekspektasi gaji, dan sistem kerja')
         ");
 
-        // 5. Pastikan pertanyaan untuk seluruh field profil tersedia
-        $defaultQuestions = [
-            [
-                'target_column'   => 'certification_name',
-                'category_id'     => 3,
-                'question_new'    => 'Bagian Sertifikasi di profil Anda masih kosong. Sertifikasi kompetensi apa yang pernah Anda peroleh? (Contoh: BNSP UI/UX Designer / Google UX Certificate)',
-                'question_verify' => 'Apakah data sertifikasi kompetensi Anda masih sesuai: {value}?',
-                'input_type'      => 'text',
-                'options_json'    => null,
-            ],
-            [
-                'target_column'   => 'achievement_name',
-                'category_id'     => 3,
-                'question_new'    => 'Bagian Pencapaian di profil Anda masih kosong. Penghargaan atau pencapaian profesional apa yang pernah Anda raih?',
-                'question_verify' => 'Apakah pencapaian utama di profil Anda masih sesuai: {value}?',
-                'input_type'      => 'text',
-                'options_json'    => null,
-            ],
-            [
-                'target_column'   => 'mandarin_level',
-                'category_id'     => 2,
-                'question_new'    => 'Apakah Anda memiliki kemahiran Bahasa Mandarin untuk ditambahkan ke profil Bahasa Anda?',
-                'question_verify' => 'Apakah kemampuan Bahasa Mandarin Anda masih pada tingkat {value}?',
-                'input_type'      => 'select',
-                'options_json'    => json_encode(['Tingkat Pemula (HSK 1-2)', 'Tingkat Menengah (HSK 3-4)', 'Tingkat Fasih (HSK 5-6)', 'Belum Menguasai'], JSON_UNESCAPED_UNICODE),
-            ],
-            [
-                'target_column'   => 'expected_salary',
-                'category_id'     => 4,
-                'question_new'    => 'Berapa kisaran gaji bulanan yang Anda harapkan untuk ditampilkan pada biodata karir Anda?',
-                'question_verify' => 'Apakah ekspektasi gaji bulanan Anda masih di kisaran {value}?',
-                'input_type'      => 'select',
-                'options_json'    => json_encode(['Rp 4.000.000 - Rp 6.000.000', 'Rp 6.000.000 - Rp 9.000.000', 'Rp 9.000.000 - Rp 14.000.000', 'Di atas Rp 14.000.000'], JSON_UNESCAPED_UNICODE),
-            ],
-            [
-                'target_column'   => 'work_preference',
-                'category_id'     => 4,
-                'question_new'    => 'Apa sistem kerja yang paling Anda prioritaskan saat ini (WFO / Hybrid / Remote)?',
-                'question_verify' => 'Apakah preferensi sistem kerja Anda masih {value}?',
-                'input_type'      => 'select',
-                'options_json'    => json_encode(['Work From Office (WFO)', 'Hybrid (Fleksibel)', 'Full Remote / Work From Anywhere'], JSON_UNESCAPED_UNICODE),
-            ],
-            [
-                'target_column'   => 'phone',
-                'category_id'     => 1,
-                'question_new'    => 'Nomor WhatsApp Anda belum tercantum di profil. Berapa nomor WhatsApp aktif Anda?',
-                'question_verify' => 'Apakah nomor WhatsApp di profil Anda masih aktif di {value}?',
-                'input_type'      => 'tel',
-                'options_json'    => null,
-            ],
-            [
-                'target_column'   => 'domicile',
-                'category_id'     => 1,
-                'question_new'    => 'Di kota/kabupaten mana Anda berdomisili saat ini?',
-                'question_verify' => 'Apakah saat ini Anda masih berdomisili di {value}?',
-                'input_type'      => 'text',
-                'options_json'    => null,
-            ],
-            [
-                'target_column'   => 'linkedin_url',
-                'category_id'     => 1,
-                'question_new'    => 'Tautan LinkedIn Anda masih kosong. Yuk cantumkan URL profil LinkedIn Anda!',
-                'question_verify' => 'Apakah alamat profil LinkedIn Anda masih benar di {value}?',
-                'input_type'      => 'url',
-                'options_json'    => null,
-            ],
-            [
-                'target_column'   => 'english_level',
-                'category_id'     => 2,
-                'question_new'    => 'Apa tingkat kemahiran Bahasa Inggris Anda saat ini?',
-                'question_verify' => 'Apakah tingkat kemahiran Bahasa Inggris di profil Anda masih {value}?',
-                'input_type'      => 'select',
-                'options_json'    => json_encode(['Tingkat Pemula', 'Tingkat Menengah', 'Tingkat Menengah - Mahir (Professional Working Proficiency)', 'Tingkat Fasih atau Bahasa Ahli'], JSON_UNESCAPED_UNICODE),
-            ],
-            [
-                'target_column'   => 'highest_education',
-                'category_id'     => 3,
-                'question_new'    => 'Data Pendidikan Anda masih kosong. Apa jenjang pendidikan terakhir dan universitas Anda? (Contoh: S1 Ilmu Komputer - Universitas Indonesia)',
-                'question_verify' => 'Apakah riwayat pendidikan terakhir di profil Anda sudah sesuai: {value}?',
-                'input_type'      => 'text',
-                'options_json'    => null,
-            ],
-            [
-                'target_column'   => 'training_name',
-                'category_id'     => 3,
-                'question_new'    => 'Bagian Pelatihan Anda masih kosong. Pelatihan atau bootcamp apa yang pernah Anda ikuti?',
-                'question_verify' => 'Apakah data pelatihan di profil Anda masih sesuai: {value}?',
-                'input_type'      => 'text',
-                'options_json'    => null,
-            ],
-            [
-                'target_column'   => 'work_experience',
-                'category_id'     => 4,
-                'question_new'    => 'Bagian Pengalaman Kerja Anda masih kosong. Apa posisi dan nama perusahaan tempat Anda bekerja terakhir? (Contoh: Lead UI/UX Designer - PT KarirHub)',
-                'question_verify' => 'Apakah posisi pengalaman kerja utama Anda masih di {value}?',
-                'input_type'      => 'text',
-                'options_json'    => null,
-            ],
-            [
-                'target_column'   => 'skills_text',
-                'category_id'     => 4,
-                'question_new'    => 'Daftar Keahlian Anda masih kosong. Sebutkan keahlian utama Anda (pisahkan dengan koma, contoh: Figma, UI/UX, HTML/CSS):',
-                'question_verify' => 'Apakah daftar keahlian utama di profil Anda masih sesuai ({value})?',
-                'input_type'      => 'text',
-                'options_json'    => null,
-            ],
-            [
-                'target_column'   => 'bio',
-                'category_id'     => 1,
-                'question_new'    => 'Ringkasan bio profil Anda masih kosong. Tuliskan deskripsi singkat mengenai pengalaman dan keahlian profesional Anda:',
-                'question_verify' => 'Apakah ringkasan bio profil Anda masih relevan?',
-                'input_type'      => 'text',
-                'options_json'    => null,
-            ],
-            [
-                'target_column'   => 'birth_place_date',
-                'category_id'     => 1,
-                'question_new'    => 'Tempat dan tanggal lahir Anda belum lengkap. Tuliskan tempat dan tanggal lahir Anda (Contoh: Jakarta, 14 Mei 1998):',
-                'question_verify' => 'Apakah data tempat, tanggal lahir Anda sudah benar: {value}?',
-                'input_type'      => 'text',
-                'options_json'    => null,
-            ],
-            [
-                'target_column'   => 'marital_status',
-                'category_id'     => 1,
-                'question_new'    => 'Apa status perkawinan Anda saat ini?',
-                'question_verify' => 'Apakah status perkawinan Anda masih {value}?',
-                'input_type'      => 'select',
-                'options_json'    => json_encode(['Belum Kawin', 'Kawin', 'Cerai Hidup', 'Cerai Mati'], JSON_UNESCAPED_UNICODE),
-            ],
-            [
-                'target_column'   => 'address_ktp',
-                'category_id'     => 1,
-                'question_new'    => 'Alamat sesuai KTP Anda belum tercantum. Tuliskan alamat lengkap sesuai KTP Anda:',
-                'question_verify' => 'Apakah alamat sesuai KTP Anda masih di {value}?',
-                'input_type'      => 'text',
-                'options_json'    => null,
-            ],
-        ];
+        // Katalog profiling_questions tidak diisi otomatis.
+        // Pertanyaan yang sudah dihapus tidak dibuat ulang saat halaman atau API dibuka.
 
-        $stmtCheckQ = $pdo->prepare('SELECT COUNT(*) FROM `profiling_questions` WHERE `target_column` = :col');
-        $stmtInsertQ = $pdo->prepare("
-            INSERT INTO `profiling_questions`
-                (`category_id`, `target_column`, `question_new`, `question_verify`, `input_type`, `options_json`, `is_active`)
-            VALUES
-                (:category_id, :target_column, :question_new, :question_verify, :input_type, :options_json, 1)
-        ");
-
-        foreach ($defaultQuestions as $dq) {
-            $stmtCheckQ->execute([':col' => $dq['target_column']]);
-            if ((int)$stmtCheckQ->fetchColumn() === 0) {
-                $stmtInsertQ->execute([
-                    ':category_id'     => $dq['category_id'],
-                    ':target_column'   => $dq['target_column'],
-                    ':question_new'    => $dq['question_new'],
-                    ':question_verify' => $dq['question_verify'],
-                    ':input_type'      => $dq['input_type'],
-                    ':options_json'    => $dq['options_json'],
-                ]);
-            }
-        }
-
-        // 6. Seed / Lengkapi data awal User #1 (Theressa Zaratrusha) agar sinkron dengan profil.php
+        // 5. Seed / Lengkapi data awal User #1 (Theressa Zaratrusha) agar sinkron dengan profil.php
         // Sebagian field diisi sesuai profilnya, dan sebagian dibiarkan NULL (Sertifikasi, Pencapaian, Mandarin, Gaji, Preferensi)
         // sehingga sistem mengecek field yang kosong terlebih dahulu di profil.php!
         $uCount = (int)$pdo->query("SELECT COUNT(*) FROM `users`")->fetchColumn();
@@ -408,6 +251,21 @@ function gig_profiling_ensure_schema(?PDO $pdo = null): void
     } catch (Throwable $e) {
         // Abaikan jika terjadi kendala skema minor
     }
+
+    require_once __DIR__ . '/progressive-profiling-v2.php';
+    gig_profiling_v2_maybe_sync_catalog($pdo);
+}
+
+/**
+ * Delapan target Progressive Profiling V2 untuk Admin Console (bukan kolom users V1).
+ *
+ * @return array<string, string>
+ */
+function gig_profiling_admin_target_columns(): array
+{
+    require_once __DIR__ . '/progressive-profiling-v2.php';
+
+    return gig_profiling_v2_target_labels();
 }
 
 /**
@@ -474,9 +332,9 @@ function gig_profiling_resolve_user_id(?PDO $pdo = null): int
 
         $ins = $pdo->prepare("
             INSERT INTO `users`
-                (`name`, `email`, `phone`, `domicile`, `bio`, `work_experience`, `skills_text`, `english_level`)
+                (`name`, `email`, `phone`, `domicile`, `bio`, `work_experience`, `skills_text`)
             VALUES
-                (:name, :email, :phone, :domicile, :bio, :exp, :skills, 'Tingkat Menengah')
+                (:name, :email, :phone, :domicile, :bio, :exp, :skills)
         ");
         $ins->execute([
             ':name'     => $workerData['name'] ?? ($sessionName !== '' ? $sessionName : 'Pengguna SIAPKerja'),
@@ -576,6 +434,10 @@ function gig_profiling_save_settings(array $input, ?PDO $pdo = null): bool
     $isEnabled    = !empty($input['is_enabled']) ? 1 : 0;
     $intervalHrs  = max(1, min(720, (int)($input['interval_hours'] ?? 24)));
     $maxQuestions = max(1, min(14, (int)($input['max_questions_per_show'] ?? 1)));
+    if (!empty($input['lock_v2_daily_quota'])) {
+        $mode = 'once_per_day';
+        $maxQuestions = 1;
+    }
     $showFab      = !empty($input['show_fab_button']) ? 1 : 0;
 
     try {
@@ -732,6 +594,18 @@ function gig_profiling_evaluate_schedule_quota(array $userData, array $settings)
             'reason'               => 'Sudah mengisi ' . $answeredToday . 'x hari ini pada pukul ' . date('H:i', $lastAnsTs) . ' (Pertanyaan baru muncul esok hari).',
             'next_available_label' => 'Besok (' . $tomorrowDate . ')',
             'shown_today'          => max(1, $shownToday),
+            'answered_today'       => $answeredToday,
+            'max_per_show'         => $maxPerShow,
+        ];
+    }
+
+    if ($shownToday >= 1) {
+        return [
+            'should_auto_show'     => false,
+            'quota_reached'        => false,
+            'reason'               => 'Pop-up otomatis sudah ditampilkan hari ini. Gunakan tombol Lengkapi Profil jika ingin melanjutkan.',
+            'next_available_label' => 'Besok (' . date('d M Y, 00:00', strtotime('tomorrow')) . ')',
+            'shown_today'          => $shownToday,
             'answered_today'       => $answeredToday,
             'max_per_show'         => $maxPerShow,
         ];
