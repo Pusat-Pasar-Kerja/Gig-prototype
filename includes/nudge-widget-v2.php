@@ -3203,7 +3203,10 @@ window.PP2_LIVE = {
             scope: 'v2',
             action_type: 'verify_ok',
             target_key: key,
-            source_ref: state.serverQuestion ? (state.serverQuestion.source_ref || '') : ''
+            source_ref: (state.serverQuestion && state.serverQuestion.source_ref)
+              || liveRecordRef(key)
+              || '',
+            entry_id: state.serverQuestion ? (state.serverQuestion.entry_id || 0) : 0
           }).then(function (resp) {
             if (resp && resp.status === 'success') {
               finishLiveSuccess(resp);

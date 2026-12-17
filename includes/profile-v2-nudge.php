@@ -611,6 +611,110 @@ function gig_profile_v2_parse_source_ref(string $ref): ?array
     return ['target' => $match[1], 'id' => (int)$match[2]];
 }
 
+/**
+ * Apakah user_profiling_entries siap mencatat verifikasi tanpa menyalin JSON profil.
+ *
+ * @return array{ready: bool, code: string, message: string}
+ */
+function gig_profile_v2_profiling_entries_verify_ready(?PDO $pdo): array
+{
+    if ($pdo === null || !gig_profile_v2_table_exists($pdo, 'user_profiling_entries')) {
+        return [
+            'ready' => false,
+            'code' => 'no_table',
+            'message' => 'Tabel user_profiling_entries belum tersedia. Jalankan migrasi manual migrations/2026-12-14-user-profiling-entries.sql pada database Gig.',
+        ];
+    }
+    if (gig_profile_v2_column_meta($pdo, 'user_profiling_entries', 'source_ref') === null) {
+        return [
+            'ready' => false,
+            'code' => 'missing_source_ref',
+            'message' => 'Kolom source_ref belum ada pada user_profiling_entries. Jalankan migrasi migrations/2026-12-14-user-profiling-entries.sql pada database Gig (server Pasker ID).',
+        ];
+    }
+    $jsonMeta = gig_profile_v2_column_meta($pdo, 'user_profiling_entries', 'entry_json');
+    $jsonNullable = $jsonMeta !== null && strtoupper((string)($jsonMeta['Null'] ?? '')) === 'YES';
+    if (!$jsonNullable) {
+        return [
+            'ready' => false,
+            'code' => 'entry_json_not_nullable',
+            'message' => 'Kolom entry_json masih wajib diisi sehingga catatan verifikasi (entry_json NULL) tidak dapat disimpan. Jalankan bagian MODIFY entry_json pada migrations/2026-12-14-user-profiling-entries.sql.',
+        ];
+    }
+    if (gig_profile_v2_column_meta($pdo, 'user_profiling_entries', 'last_verified_at') === null) {
+        return [
+            'ready' => false,
+            'code' => 'missing_last_verified_at',
+            'message' => 'Kolom last_verified_at belum ada pada user_profiling_entries. Lengkapi skema sesuai migrations/2026-12-14-user-profiling-entries.sql.',
+        ];
+    }
+    return ['ready' => true, 'code' => 'ok', 'message' => ''];
+}
+
+function gig_profile_v2_resolve_verify_source_ref(string $target, array $input): string
+{
+    $refRaw = trim((string)($input['source_ref'] ?? ''));
+    if ($refRaw !== '') {
+        return $refRaw;
+    }
+    $entryId = (int)($input['entry_id'] ?? 0);
+    if ($entryId > 0 && in_array($target, gig_profile_v2_targets(), true)) {
+        return gig_profile_v2_source_ref($target, $entryId);
+    }
+    return '';
+}
+
+/**
+ * Catat konfirmasi verify pada record Profil yang sudah ada (tanpa INSERT ke profile_v2_records).
+ *
+ * @return array{ok: bool, status: string, message: string, source_ref?: string}
+ */
+function gig_profile_v2_write_profile_verification(PDO $pdo, int $userId, string $target, int $entryId): array
+{
+    $schema = gig_profile_v2_profiling_entries_verify_ready($pdo);
+    if (!$schema['ready']) {
+        return ['ok' => false, 'status' => 'storage_pending', 'message' => $schema['message']];
+    }
+    if (!in_array($target, gig_profile_v2_targets(), true) || $entryId <= 0) {
+        return ['ok' => false, 'status' => 'error', 'message' => 'Penunjuk riwayat tidak valid.'];
+    }
+    $owned = gig_profile_v2_find_owned($pdo, $userId, $target, $entryId);
+    if ($owned === null) {
+        return ['ok' => false, 'status' => 'error', 'message' => 'Riwayat yang diverifikasi tidak ditemukan atau bukan milik akun Anda.'];
+    }
+    if (!gig_profile_v2_record_is_valid($owned)) {
+        return ['ok' => false, 'status' => 'error', 'message' => 'Data profil yang diverifikasi belum lengkap.'];
+    }
+    $ref = gig_profile_v2_source_ref($target, (int)$owned['id']);
+    try {
+        $ins = $pdo->prepare('
+            INSERT INTO `user_profiling_entries` (`user_id`, `target_key`, `source_ref`, `entry_json`, `last_verified_at`)
+            VALUES (:uid, :tk, :ref, NULL, NOW())
+        ');
+        $ins->execute([':uid' => $userId, ':tk' => $target, ':ref' => $ref]);
+    } catch (Throwable $e) {
+        $upd = $pdo->prepare('
+            UPDATE `user_profiling_entries`
+            SET `last_verified_at` = NOW()
+            WHERE `user_id` = :uid AND `source_ref` = :ref
+        ');
+        $upd->execute([':uid' => $userId, ':ref' => $ref]);
+        if ($upd->rowCount() < 1) {
+            return [
+                'ok' => false,
+                'status' => 'storage_pending',
+                'message' => 'Konfirmasi belum dapat dicatat. Periksa migrasi source_ref dan indeks unik user_profiling_entries.',
+            ];
+        }
+    }
+    return [
+        'ok' => true,
+        'status' => 'success',
+        'source_ref' => $ref,
+        'message' => 'Terima kasih! Data Anda telah diverifikasi.',
+    ];
+}
+
 function gig_profile_v2_question_payload(PDO $pdo, string $target, string $mode, ?array $row, array $skillNames = [], ?array $questionDbRow = null): array
 {
     if ($questionDbRow === null) {
@@ -1454,41 +1558,36 @@ function gig_profile_v2_nudge_save(PDO $pdo, array $input, array $files): void
                 'message' => 'Penyimpanan Profil V2 belum diterapkan. Konfirmasi belum disimpan.',
             ]);
         }
-        $parsed = gig_profile_v2_parse_source_ref(trim((string)($input['source_ref'] ?? '')));
+        $refRaw = gig_profile_v2_resolve_verify_source_ref($target, $input);
+        $parsed = gig_profile_v2_parse_source_ref($refRaw);
         if ($parsed === null || $parsed['target'] !== $target) {
             gig_profile_v2_nudge_respond(400, ['status' => 'error', 'message' => 'Penunjuk riwayat tidak valid.']);
         }
-        $owned = gig_profile_v2_find_owned($pdo, $userId, $target, $parsed['id']);
-        if ($owned === null || !gig_profile_v2_record_is_valid($owned)) {
-            gig_profile_v2_nudge_respond(404, ['status' => 'error', 'message' => 'Riwayat yang diverifikasi tidak ditemukan.']);
+        $canonicalRef = gig_profile_v2_source_ref($target, $parsed['id']);
+        if ($refRaw !== $canonicalRef) {
+            gig_profile_v2_nudge_respond(400, ['status' => 'error', 'message' => 'Penunjuk riwayat tidak cocok dengan data yang ditampilkan.']);
         }
-        $sourceMeta = gig_profile_v2_column_meta($pdo, 'user_profiling_entries', 'source_ref');
-        $jsonMeta = gig_profile_v2_column_meta($pdo, 'user_profiling_entries', 'entry_json');
-        $jsonNullable = $jsonMeta !== null && strtoupper((string)($jsonMeta['Null'] ?? '')) === 'YES';
-        if ($sourceMeta === null || !$jsonNullable) {
-            gig_profile_v2_nudge_respond(200, [
-                'status' => 'storage_pending',
-                'message' => 'Catatan verifikasi belum dapat ditulis sebelum migrasi source_ref diterapkan. Data profil tidak disalin.',
+        $beforeCount = null;
+        $historyCountStmt = null;
+        if (!in_array($target, ['marital_status', 'skills'], true)) {
+            $historyCountStmt = $pdo->prepare('SELECT COUNT(*) FROM `profile_v2_records` WHERE `user_id` = :uid AND `target_key` = :tk');
+            $historyCountStmt->execute([':uid' => $userId, ':tk' => $target]);
+            $beforeCount = (int)$historyCountStmt->fetchColumn();
+        }
+        $verifyResult = gig_profile_v2_write_profile_verification($pdo, $userId, $target, $parsed['id']);
+        if (!$verifyResult['ok']) {
+            $http = $verifyResult['status'] === 'error' ? 400 : 200;
+            gig_profile_v2_nudge_respond($http, [
+                'status' => $verifyResult['status'],
+                'message' => $verifyResult['message'],
             ]);
         }
-        $ref = gig_profile_v2_source_ref($target, $parsed['id']);
-        try {
-            $ins = $pdo->prepare("
-                INSERT INTO `user_profiling_entries` (`user_id`, `target_key`, `source_ref`, `entry_json`, `last_verified_at`)
-                VALUES (:uid, :tk, :ref, NULL, NOW())
-            ");
-            $ins->execute([':uid' => $userId, ':tk' => $target, ':ref' => $ref]);
-        } catch (Throwable $e) {
-            $upd = $pdo->prepare("
-                UPDATE `user_profiling_entries`
-                SET `last_verified_at` = NOW()
-                WHERE `user_id` = :uid AND `source_ref` = :ref
-            ");
-            $upd->execute([':uid' => $userId, ':ref' => $ref]);
-            if ($upd->rowCount() < 1) {
-                gig_profile_v2_nudge_respond(200, [
-                    'status' => 'storage_pending',
-                    'message' => 'Konfirmasi belum dapat dicatat tanpa menyalin data profil.',
+        if ($historyCountStmt !== null && $beforeCount !== null) {
+            $historyCountStmt->execute([':uid' => $userId, ':tk' => $target]);
+            if ((int)$historyCountStmt->fetchColumn() !== $beforeCount) {
+                gig_profile_v2_nudge_respond(500, [
+                    'status' => 'error',
+                    'message' => 'Verifikasi dibatalkan karena terdeteksi perubahan riwayat profil yang tidak diharapkan.',
                 ]);
             }
         }
@@ -1497,8 +1596,8 @@ function gig_profile_v2_nudge_save(PDO $pdo, array $input, array $files): void
         gig_profile_v2_nudge_respond(200, [
             'status' => 'success',
             'action_type' => 'verify_ok',
-            'source_ref' => $ref,
-            'message' => 'Terima kasih! Data Anda telah diverifikasi.',
+            'source_ref' => $verifyResult['source_ref'] ?? $canonicalRef,
+            'message' => $verifyResult['message'],
             'quota_reached' => true,
             'completion' => $state['completion'],
             'profile' => $state['profile'],

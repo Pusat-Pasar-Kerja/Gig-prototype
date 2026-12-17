@@ -2,8 +2,10 @@
 -- MIGRASI MANUAL: user_profiling_entries sebagai catatan verifikasi
 -- Database target: Gig (MariaDB 10.11)
 --
--- File ini belum dijalankan. Jangan menerapkan isi file ini dari bootstrap PHP.
--- Jalankan nanti dengan klien mariadb/mysql. Tidak ada INSERT, UPDATE, atau DELETE.
+-- File ini belum dijalankan pada server Pasker ID kecuali sudah dikonfirmasi manual.
+-- Jangan menerapkan isi file ini dari bootstrap PHP pada setiap request.
+-- Pra-cek skema (tanpa mengubah data): php tools/inspect-profiling-entries-schema.php
+-- Jalankan migrasi dengan klien mariadb/mysql. Tidak ada INSERT, UPDATE, atau DELETE data profil.
 -- Empat baris JSON yang sudah ada tidak diubah dan tidak dihitung sebagai profil.
 --
 -- Tabel ini bukan sumber data Profil. Nilai dan riwayat delapan target V2
