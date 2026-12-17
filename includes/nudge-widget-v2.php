@@ -2682,7 +2682,7 @@ window.PP2_LIVE = {
             '<h3 class="pp2-thanks-title">Terima kasih!</h3>' +
             '<p class="pp2-thanks-msg">' + esc(thanksText) + '</p>' +
             (state.quotaReached
-              ? '<div class="pp2-alert-info" style="text-align:left;margin:0 0 16px;">Pertanyaan profil untuk hari ini selesai. Pop-up dan tombol floating akan tersedia lagi besok.</div>'
+              ? '<div class="pp2-alert-info" style="text-align:left;margin:0 0 16px;">Anda telah menyelesaikan pertanyaan hari ini. Pertanyaan berikutnya dapat tersedia mulai besok.</div>'
               : '') +
             '<button type="button" class="pp2-btn pp2-btn-primary" id="pp2ThanksCloseBtn" style="width:100%;padding:12px 18px;font-size:0.9rem;">Tutup</button>' +
           '</div>' +
