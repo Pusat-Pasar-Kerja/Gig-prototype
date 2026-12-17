@@ -73,17 +73,225 @@ function gig_profile_v2_session_user_id(?PDO $pdo): int
     return 0;
 }
 
-function gig_profile_v2_table_exists(?PDO $pdo, string $table): bool
+function gig_profile_v2_active_schema(?PDO $pdo): string
 {
-    if ($pdo === null || !preg_match('/^[a-z_]+$/', $table)) {
-        return false;
+    if ($pdo === null) {
+        return '';
     }
     try {
-        $stmt = $pdo->query("SHOW TABLES LIKE " . $pdo->quote($table));
-        return $stmt !== false && $stmt->fetchColumn() !== false;
+        $name = $pdo->query('SELECT DATABASE()')->fetchColumn();
+        return is_string($name) && $name !== '' ? $name : '';
     } catch (Throwable $e) {
-        return false;
+        return '';
     }
+}
+
+function gig_profile_v2_sql_driver_code(Throwable $e): ?int
+{
+    if ($e instanceof PDOException) {
+        $info = $e->errorInfo ?? null;
+        if (is_array($info) && isset($info[1])) {
+            return (int)$info[1];
+        }
+    }
+    return null;
+}
+
+/**
+ * Identitas koneksi PDO (sama dengan yang dipakai save_nudge / get_nudge scope v2).
+ *
+ * @return array{schema: string, db_user: string, connection_ok: bool}
+ */
+function gig_profile_v2_connection_identity(?PDO $pdo): array
+{
+    if ($pdo === null) {
+        return ['schema' => '', 'db_user' => '', 'connection_ok' => false];
+    }
+    $schema = gig_profile_v2_active_schema($pdo);
+    $dbUser = '';
+    try {
+        $raw = $pdo->query('SELECT CURRENT_USER()')->fetchColumn();
+        $dbUser = is_string($raw) ? $raw : '';
+    } catch (Throwable $e) {
+        $dbUser = '';
+    }
+    return [
+        'schema' => $schema,
+        'db_user' => $dbUser,
+        'connection_ok' => $schema !== '',
+    ];
+}
+
+/**
+ * @return array{readable: bool, error: ?string, driver_code: ?int}
+ */
+function gig_profile_v2_table_readable(?PDO $pdo, string $table): array
+{
+    if ($pdo === null || !preg_match('/^[a-z_]+$/', $table)) {
+        return ['readable' => false, 'error' => 'invalid', 'driver_code' => null];
+    }
+    try {
+        $pdo->query('SELECT 1 FROM `' . $table . '` LIMIT 0');
+        return ['readable' => true, 'error' => null, 'driver_code' => null];
+    } catch (Throwable $e) {
+        $code = gig_profile_v2_sql_driver_code($e);
+        if ($code === 1146) {
+            return ['readable' => false, 'error' => 'not_found', 'driver_code' => $code];
+        }
+        if ($code === 1142 || $code === 1044 || $code === 1045) {
+            return ['readable' => false, 'error' => 'access_denied', 'driver_code' => $code];
+        }
+        return ['readable' => false, 'error' => 'probe_error', 'driver_code' => $code];
+    }
+}
+
+/**
+ * @return array{
+ *   exists: bool,
+ *   schema: string,
+ *   method: ?string,
+ *   error: ?string,
+ *   probes: array<string, string>
+ * }
+ */
+function gig_profile_v2_table_probe(?PDO $pdo, string $table): array
+{
+    $emptyProbes = [];
+    if ($pdo === null) {
+        return ['exists' => false, 'schema' => '', 'method' => null, 'error' => 'no_pdo', 'probes' => $emptyProbes];
+    }
+    if (!preg_match('/^[a-z_]+$/', $table)) {
+        return ['exists' => false, 'schema' => '', 'method' => null, 'error' => 'invalid_table', 'probes' => $emptyProbes];
+    }
+    $schema = gig_profile_v2_active_schema($pdo);
+    if ($schema === '') {
+        return ['exists' => false, 'schema' => '', 'method' => null, 'error' => 'no_database_selected', 'probes' => $emptyProbes];
+    }
+
+    $probes = [];
+
+    try {
+        $stmt = $pdo->prepare(
+            'SELECT 1 FROM information_schema.TABLES
+             WHERE TABLE_SCHEMA = :schema AND TABLE_NAME = :table LIMIT 1'
+        );
+        $stmt->execute([':schema' => $schema, ':table' => $table]);
+        if ($stmt->fetchColumn() !== false) {
+            $probes['information_schema'] = 'found';
+            return [
+                'exists' => true,
+                'schema' => $schema,
+                'method' => 'information_schema',
+                'error' => null,
+                'probes' => $probes,
+            ];
+        }
+        $probes['information_schema'] = 'absent';
+    } catch (Throwable $e) {
+        $code = gig_profile_v2_sql_driver_code($e);
+        $probes['information_schema'] = ($code === 1142 || $code === 1045) ? 'denied' : 'error';
+    }
+
+    try {
+        $stmt = $pdo->query('SHOW TABLES LIKE ' . $pdo->quote($table));
+        $showSaysExists = $stmt !== false && $stmt->fetchColumn() !== false;
+        if ($showSaysExists) {
+            $probes['show_tables'] = 'found';
+            return [
+                'exists' => true,
+                'schema' => $schema,
+                'method' => 'show_tables',
+                'error' => null,
+                'probes' => $probes,
+            ];
+        }
+        $probes['show_tables'] = 'absent';
+    } catch (Throwable $e) {
+        $code = gig_profile_v2_sql_driver_code($e);
+        $probes['show_tables'] = ($code === 1142 || $code === 1045) ? 'denied' : 'error';
+    }
+
+    $readable = gig_profile_v2_table_readable($pdo, $table);
+    $probes['direct_select'] = $readable['readable']
+        ? 'readable'
+        : (string)($readable['error'] ?? 'error');
+    if ($readable['readable']) {
+        return [
+            'exists' => true,
+            'schema' => $schema,
+            'method' => 'direct_select',
+            'error' => null,
+            'probes' => $probes,
+        ];
+    }
+
+    $showAbsent = ($probes['show_tables'] ?? '') === 'absent';
+    $infoAbsent = ($probes['information_schema'] ?? '') === 'absent';
+    $directAbsent = $readable['error'] === 'not_found';
+
+    if ($showAbsent && ($infoAbsent || in_array($probes['information_schema'] ?? '', ['denied', 'error'], true)) && $directAbsent) {
+        return [
+            'exists' => false,
+            'schema' => $schema,
+            'method' => $showAbsent ? 'show_tables' : 'direct_select',
+            'error' => 'not_found',
+            'probes' => $probes,
+        ];
+    }
+    if ($infoAbsent && $showAbsent && $directAbsent) {
+        return [
+            'exists' => false,
+            'schema' => $schema,
+            'method' => 'information_schema',
+            'error' => 'not_found',
+            'probes' => $probes,
+        ];
+    }
+
+    if ($readable['error'] === 'access_denied') {
+        return [
+            'exists' => true,
+            'schema' => $schema,
+            'method' => 'inferred',
+            'error' => 'table_access_denied',
+            'probes' => $probes,
+        ];
+    }
+
+    $metadataDenied = in_array($probes['information_schema'] ?? '', ['denied', 'error'], true)
+        && in_array($probes['show_tables'] ?? '', ['denied', 'error'], true);
+    if ($metadataDenied) {
+        return [
+            'exists' => false,
+            'schema' => $schema,
+            'method' => null,
+            'error' => 'probe_failed',
+            'probes' => $probes,
+        ];
+    }
+
+    if ($showAbsent && !$directAbsent && $readable['error'] !== 'not_found') {
+        return [
+            'exists' => false,
+            'schema' => $schema,
+            'method' => 'show_tables',
+            'error' => 'not_found',
+            'probes' => $probes,
+        ];
+    }
+
+    return [
+        'exists' => false,
+        'schema' => $schema,
+        'method' => null,
+        'error' => 'probe_failed',
+        'probes' => $probes,
+    ];
+}
+
+function gig_profile_v2_table_exists(?PDO $pdo, string $table): bool
+{
+    return gig_profile_v2_table_probe($pdo, $table)['exists'] === true;
 }
 
 function gig_profile_v2_column_meta(?PDO $pdo, string $table, string $column): ?array
@@ -97,7 +305,37 @@ function gig_profile_v2_column_meta(?PDO $pdo, string $table, string $column): ?
     try {
         $stmt = $pdo->query('SHOW COLUMNS FROM `' . $table . '` LIKE ' . $pdo->quote($column));
         $row = $stmt ? $stmt->fetch(PDO::FETCH_ASSOC) : false;
-        return is_array($row) ? $row : null;
+        if (is_array($row)) {
+            return $row;
+        }
+    } catch (Throwable $e) {
+        // fallback information_schema
+    }
+    $schema = gig_profile_v2_active_schema($pdo);
+    if ($schema === '') {
+        return null;
+    }
+    try {
+        $stmt = $pdo->prepare(
+            'SELECT `COLUMN_NAME` AS `Field`, `COLUMN_TYPE` AS `Type`, `IS_NULLABLE` AS `Null`,
+                    `COLUMN_KEY` AS `Key`, `COLUMN_DEFAULT` AS `Default`, `EXTRA` AS `Extra`
+             FROM information_schema.COLUMNS
+             WHERE `TABLE_SCHEMA` = :schema AND `TABLE_NAME` = :table AND `COLUMN_NAME` = :column
+             LIMIT 1'
+        );
+        $stmt->execute([':schema' => $schema, ':table' => $table, ':column' => $column]);
+        $row = $stmt->fetch(PDO::FETCH_ASSOC);
+        if (!is_array($row)) {
+            return null;
+        }
+        return [
+            'Field' => (string)$row['Field'],
+            'Type' => (string)$row['Type'],
+            'Null' => strtoupper((string)$row['Null']) === 'YES' ? 'YES' : 'NO',
+            'Key' => (string)($row['Key'] ?? ''),
+            'Default' => $row['Default'],
+            'Extra' => (string)($row['Extra'] ?? ''),
+        ];
     } catch (Throwable $e) {
         return null;
     }
@@ -615,14 +853,73 @@ function gig_profile_v2_parse_source_ref(string $ref): ?array
  * Apakah user_profiling_entries siap mencatat verifikasi tanpa menyalin JSON profil.
  *
  * @return array{ready: bool, code: string, message: string}
+ *         code: ok|no_pdo|no_database_selected|no_table|table_probe_failed|table_inaccessible|
+ *               missing_source_ref|entry_json_not_nullable|missing_last_verified_at
  */
 function gig_profile_v2_profiling_entries_verify_ready(?PDO $pdo): array
 {
-    if ($pdo === null || !gig_profile_v2_table_exists($pdo, 'user_profiling_entries')) {
+    if ($pdo === null) {
+        return [
+            'ready' => false,
+            'code' => 'no_pdo',
+            'message' => 'Koneksi database tidak tersedia sehingga verifikasi tidak dapat dicatat.',
+        ];
+    }
+    $tableProbe = gig_profile_v2_table_probe($pdo, 'user_profiling_entries');
+    $schemaLabel = $tableProbe['schema'] !== '' ? $tableProbe['schema'] : (defined('DB_NAME') ? (string)DB_NAME : 'Gig');
+    if (($tableProbe['error'] ?? '') === 'no_database_selected') {
+        return [
+            'ready' => false,
+            'code' => 'no_database_selected',
+            'message' => 'Koneksi database tidak memilih schema Gig; pemeriksaan user_profiling_entries dibatalkan.',
+        ];
+    }
+    if ($tableProbe['exists'] && ($tableProbe['error'] ?? '') === 'table_access_denied') {
+        return [
+            'ready' => false,
+            'code' => 'table_inaccessible',
+            'message' => 'Tabel user_profiling_entries terdeteksi pada database '
+                . $schemaLabel
+                . ', tetapi akun aplikasi tidak dapat membaca isinya (hak SELECT ditolak). '
+                . 'Berikan hak SELECT (minimal) pada tabel ini untuk akun yang dipakai PHP.',
+        ];
+    }
+    if (!$tableProbe['exists']) {
+        if (($tableProbe['error'] ?? '') === 'probe_failed') {
+            return [
+                'ready' => false,
+                'code' => 'table_probe_failed',
+                'message' => 'Tidak dapat memastikan ada atau tidaknya tabel user_profiling_entries pada database '
+                    . $schemaLabel
+                    . ' (SHOW TABLES dan information_schema tidak memberikan hasil pasti). '
+                    . 'Jalankan php tools/pre-migration-audit-profiling-entries.php di server dengan akun DB yang sama dengan aplikasi.',
+            ];
+        }
         return [
             'ready' => false,
             'code' => 'no_table',
-            'message' => 'Tabel user_profiling_entries belum tersedia. Jalankan migrasi manual migrations/2026-12-14-user-profiling-entries.sql pada database Gig.',
+            'message' => 'Tabel user_profiling_entries tidak ditemukan pada database '
+                . $schemaLabel
+                . '. Jika tabel belum pernah ada, jalankan migrations/2026-12-14-user-profiling-entries-base-create.sql '
+                . 'lalu migrations/2026-12-14-user-profiling-entries.sql. '
+                . 'Jika tabel sudah ada di MariaDB, periksa DB_NAME/DB_HOST aplikasi dan hak akses akun DB.',
+        ];
+    }
+    $readable = gig_profile_v2_table_readable($pdo, 'user_profiling_entries');
+    if (!$readable['readable']) {
+        if ($readable['error'] === 'not_found') {
+            return [
+                'ready' => false,
+                'code' => 'no_table',
+                'message' => 'Tabel user_profiling_entries tidak ditemukan pada database ' . $schemaLabel . '.',
+            ];
+        }
+        return [
+            'ready' => false,
+            'code' => 'table_inaccessible',
+            'message' => 'Tabel user_profiling_entries ada pada database '
+                . $schemaLabel
+                . ' tetapi tidak dapat dibaca dari koneksi aplikasi (kode SQL ' . (string)($readable['driver_code'] ?? '?') . ').',
         ];
     }
     if (gig_profile_v2_column_meta($pdo, 'user_profiling_entries', 'source_ref') === null) {

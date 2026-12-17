@@ -87,10 +87,26 @@ function pp_premigration_audit(PDO $pdo): array
         $report['mariadb']['error'] = 'Tidak dapat membaca VERSION()';
     }
 
-    $report['table_exists'] = gig_profile_v2_table_exists($pdo, 'user_profiling_entries');
+    $report['connection_identity'] = gig_profile_v2_connection_identity($pdo);
+    $report['table_probe'] = gig_profile_v2_table_probe($pdo, 'user_profiling_entries');
+    $report['table_readable'] = gig_profile_v2_table_readable($pdo, 'user_profiling_entries');
+    $report['table_exists'] = ($report['table_probe']['exists'] ?? false) === true;
     if (!$report['table_exists']) {
-        $report['verify_readiness'] = ['ready' => false, 'code' => 'no_table'];
-        $report['recommendation'][] = 'Buat atau pulihkan tabel user_profiling_entries sebelum migrasi source_ref.';
+        $probeErr = (string)($report['table_probe']['error'] ?? '');
+        $report['verify_readiness'] = gig_profile_v2_profiling_entries_verify_ready($pdo);
+        if ($probeErr === 'probe_failed') {
+            $report['recommendation'][] = 'Pemeriksaan tabel tidak pasti (lihat table_probe.probes). Jangan menganggap tabel tidak ada hanya karena information_schema ditolak; perbaiki hak SHOW TABLES / SELECT atau jalankan audit dengan akun yang sama dengan PHP.';
+        } elseif ($probeErr === 'not_found') {
+            $report['recommendation'][] = 'Tabel tidak ditemukan pada schema ' . ($report['table_probe']['schema'] ?? DB_NAME) . ': jalankan migrations/2026-12-14-user-profiling-entries-base-create.sql lalu migrations/2026-12-14-user-profiling-entries.sql.';
+        } else {
+            $report['recommendation'][] = 'Lihat verify_readiness.code dari aplikasi: ' . ($report['verify_readiness']['code'] ?? '');
+        }
+        return $report;
+    }
+    if (($report['table_probe']['error'] ?? '') === 'table_access_denied'
+        || ($report['table_readable']['readable'] ?? false) === false) {
+        $report['verify_readiness'] = gig_profile_v2_profiling_entries_verify_ready($pdo);
+        $report['recommendation'][] = 'Tabel terdeteksi tetapi tidak dapat dibaca (hak SELECT/metadata). Sesuaikan GRANT akun aplikasi.';
         return $report;
     }
 

@@ -2,6 +2,9 @@
 -- MIGRASI MANUAL: user_profiling_entries sebagai catatan verifikasi
 -- Database target: Gig (MariaDB 10.11)
 --
+-- Pra-syarat: tabel user_profiling_entries harus sudah ada. Bila belum, jalankan
+-- migrations/2026-12-14-user-profiling-entries-base-create.sql terlebih dahulu.
+--
 -- File ini belum dijalankan pada server Pasker ID kecuali sudah dikonfirmasi manual.
 -- Jangan menerapkan isi file ini dari bootstrap PHP pada setiap request.
 -- Pra-cek skema (tanpa mengubah data): php tools/pre-migration-audit-profiling-entries.php
