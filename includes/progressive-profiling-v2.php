@@ -679,13 +679,18 @@ function gig_profile_v2_test_clear_backup_ensure_schema(PDO $pdo): void
                 `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
                 `user_id` INT UNSIGNED NOT NULL,
                 `target_key` VARCHAR(64) NOT NULL,
-                `payload_json` JSON NOT NULL,
+                `payload_json` LONGTEXT NOT NULL,
                 `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
                 `restored_at` DATETIME DEFAULT NULL,
                 PRIMARY KEY (`id`),
                 KEY `idx_pp_v2_clear_user_target` (`user_id`, `target_key`),
                 KEY `idx_pp_v2_clear_pending` (`user_id`, `restored_at`)
             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+        ");
+        // Migrasi ringan: hilangkan tipe JSON native (CAST AS JSON tidak kompatibel di beberapa MariaDB).
+        $pdo->exec("
+            ALTER TABLE `profile_v2_test_clear_backups`
+            MODIFY `payload_json` LONGTEXT NOT NULL
         ");
     } catch (Throwable $e) {
         // Cadangan Set NULL tidak tersedia jika skema tidak dapat dibuat.
@@ -869,7 +874,7 @@ function gig_profile_v2_test_clear_profile_target(PDO $pdo, int $userId, string 
         }
     }
     $payload = json_encode(['records' => $records, 'legacy' => $legacySnap], JSON_UNESCAPED_UNICODE);
-    if ($payload === false) {
+    if ($payload === false || $payload === '') {
         return 'Gagal membuat cadangan data target.';
     }
 
@@ -881,7 +886,7 @@ function gig_profile_v2_test_clear_profile_target(PDO $pdo, int $userId, string 
     try {
         $ins = $pdo->prepare('
             INSERT INTO `profile_v2_test_clear_backups` (`user_id`, `target_key`, `payload_json`)
-            VALUES (:uid, :tk, CAST(:payload AS JSON))
+            VALUES (:uid, :tk, :payload)
         ');
         $ins->execute([':uid' => $userId, ':tk' => $target, ':payload' => $payload]);
         $backupId = (int)$pdo->lastInsertId();
