@@ -814,9 +814,37 @@ function gig_profile_v2_active_snoozes(PDO $pdo, int $userId): array
     return $snoozed;
 }
 
-function gig_profile_v2_verified_map(PDO $pdo, int $userId): array
+function gig_profile_v2_verify_meta_key(int $userId, string $sourceRef): string
 {
-    if (gig_profile_v2_column_meta($pdo, 'user_profiling_entries', 'source_ref') === null) {
+    $parsed = gig_profile_v2_parse_source_ref($sourceRef);
+    if ($parsed === null || $userId <= 0) {
+        return '';
+    }
+    return 'pp_vrfy_' . $userId . '_' . $parsed['target'] . '_' . $parsed['id'];
+}
+
+function gig_profile_v2_profiling_meta_storage_ready(?PDO $pdo): bool
+{
+    if ($pdo === null) {
+        return false;
+    }
+    try {
+        if (function_exists('gig_profiling_v2_ensure_question_columns')) {
+            gig_profiling_v2_ensure_question_columns($pdo);
+        }
+        $pdo->query('SELECT 1 FROM `profiling_meta` LIMIT 0');
+        return true;
+    } catch (Throwable $e) {
+        return false;
+    }
+}
+
+/**
+ * @return array<string, string> source_ref => last_verified_at
+ */
+function gig_profile_v2_verified_map_from_entries(PDO $pdo, int $userId): array
+{
+    if ($userId <= 0 || gig_profile_v2_column_meta($pdo, 'user_profiling_entries', 'source_ref') === null) {
         return [];
     }
     try {
@@ -834,6 +862,73 @@ function gig_profile_v2_verified_map(PDO $pdo, int $userId): array
     } catch (Throwable $e) {
         return [];
     }
+}
+
+/**
+ * @return array<string, string> source_ref => last_verified_at (meta_value)
+ */
+function gig_profile_v2_verified_map_from_meta(PDO $pdo, int $userId): array
+{
+    if ($userId <= 0 || !gig_profile_v2_profiling_meta_storage_ready($pdo)) {
+        return [];
+    }
+    $prefix = 'pp_vrfy_' . $userId . '_';
+    try {
+        $stmt = $pdo->prepare('
+            SELECT `meta_key`, `meta_value`, `updated_at`
+            FROM `profiling_meta`
+            WHERE `meta_key` LIKE :prefix
+        ');
+        $stmt->execute([':prefix' => $prefix . '%']);
+        $map = [];
+        foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
+            $key = (string)($row['meta_key'] ?? '');
+            if (!preg_match('/^pp_vrfy_\d+_([a-z_]+)_(\d+)$/', $key, $match)) {
+                continue;
+            }
+            $ref = $match[1] . ':' . $match[2];
+            $at = trim((string)($row['meta_value'] ?? ''));
+            if ($at === '') {
+                $at = (string)($row['updated_at'] ?? '');
+            }
+            if ($at !== '') {
+                $map[$ref] = $at;
+            }
+        }
+        return $map;
+    } catch (Throwable $e) {
+        return [];
+    }
+}
+
+function gig_profile_v2_verified_map(PDO $pdo, int $userId): array
+{
+    $map = gig_profile_v2_verified_map_from_entries($pdo, $userId);
+    foreach (gig_profile_v2_verified_map_from_meta($pdo, $userId) as $ref => $at) {
+        if (!array_key_exists($ref, $map)) {
+            $map[$ref] = $at;
+        }
+    }
+    return $map;
+}
+
+function gig_profile_v2_record_verification_meta(PDO $pdo, int $userId, string $sourceRef): bool
+{
+    if (!gig_profile_v2_profiling_meta_storage_ready($pdo)) {
+        return false;
+    }
+    $metaKey = gig_profile_v2_verify_meta_key($userId, $sourceRef);
+    if ($metaKey === '' || strlen($metaKey) > 64) {
+        return false;
+    }
+    $verifiedAt = date('Y-m-d H:i:s');
+    $stmt = $pdo->prepare('
+        INSERT INTO `profiling_meta` (`meta_key`, `meta_value`)
+        VALUES (:k, :v)
+        ON DUPLICATE KEY UPDATE `meta_value` = VALUES(`meta_value`), `updated_at` = NOW()
+    ');
+    $stmt->execute([':k' => $metaKey, ':v' => $verifiedAt]);
+    return true;
 }
 
 function gig_profile_v2_source_ref(string $target, int $id): string
@@ -968,10 +1063,6 @@ function gig_profile_v2_resolve_verify_source_ref(string $target, array $input):
  */
 function gig_profile_v2_write_profile_verification(PDO $pdo, int $userId, string $target, int $entryId): array
 {
-    $schema = gig_profile_v2_profiling_entries_verify_ready($pdo);
-    if (!$schema['ready']) {
-        return ['ok' => false, 'status' => 'storage_pending', 'message' => $schema['message']];
-    }
     if (!in_array($target, gig_profile_v2_targets(), true) || $entryId <= 0) {
         return ['ok' => false, 'status' => 'error', 'message' => 'Penunjuk riwayat tidak valid.'];
     }
@@ -983,32 +1074,52 @@ function gig_profile_v2_write_profile_verification(PDO $pdo, int $userId, string
         return ['ok' => false, 'status' => 'error', 'message' => 'Data profil yang diverifikasi belum lengkap.'];
     }
     $ref = gig_profile_v2_source_ref($target, (int)$owned['id']);
-    try {
-        $ins = $pdo->prepare('
-            INSERT INTO `user_profiling_entries` (`user_id`, `target_key`, `source_ref`, `entry_json`, `last_verified_at`)
-            VALUES (:uid, :tk, :ref, NULL, NOW())
-        ');
-        $ins->execute([':uid' => $userId, ':tk' => $target, ':ref' => $ref]);
-    } catch (Throwable $e) {
-        $upd = $pdo->prepare('
-            UPDATE `user_profiling_entries`
-            SET `last_verified_at` = NOW()
-            WHERE `user_id` = :uid AND `source_ref` = :ref
-        ');
-        $upd->execute([':uid' => $userId, ':ref' => $ref]);
-        if ($upd->rowCount() < 1) {
-            return [
-                'ok' => false,
-                'status' => 'storage_pending',
-                'message' => 'Konfirmasi belum dapat dicatat. Periksa migrasi source_ref dan indeks unik user_profiling_entries.',
-            ];
+
+    $entriesReady = gig_profile_v2_profiling_entries_verify_ready($pdo);
+    if ($entriesReady['ready']) {
+        try {
+            $ins = $pdo->prepare('
+                INSERT INTO `user_profiling_entries` (`user_id`, `target_key`, `source_ref`, `entry_json`, `last_verified_at`)
+                VALUES (:uid, :tk, :ref, NULL, NOW())
+            ');
+            $ins->execute([':uid' => $userId, ':tk' => $target, ':ref' => $ref]);
+        } catch (Throwable $e) {
+            $upd = $pdo->prepare('
+                UPDATE `user_profiling_entries`
+                SET `last_verified_at` = NOW()
+                WHERE `user_id` = :uid AND `source_ref` = :ref
+            ');
+            $upd->execute([':uid' => $userId, ':ref' => $ref]);
+            if ($upd->rowCount() < 1) {
+                return [
+                    'ok' => false,
+                    'status' => 'storage_pending',
+                    'message' => 'Konfirmasi belum dapat dicatat pada user_profiling_entries.',
+                ];
+            }
         }
+        return [
+            'ok' => true,
+            'status' => 'success',
+            'source_ref' => $ref,
+            'message' => 'Terima kasih! Data Anda telah diverifikasi.',
+        ];
     }
+
+    if (gig_profile_v2_record_verification_meta($pdo, $userId, $ref)) {
+        return [
+            'ok' => true,
+            'status' => 'success',
+            'source_ref' => $ref,
+            'message' => 'Terima kasih! Data Anda telah diverifikasi.',
+        ];
+    }
+
     return [
-        'ok' => true,
-        'status' => 'success',
-        'source_ref' => $ref,
-        'message' => 'Terima kasih! Data Anda telah diverifikasi.',
+        'ok' => false,
+        'status' => 'storage_pending',
+        'message' => 'Penyimpanan catatan verifikasi belum tersedia pada database ini. '
+            . 'Pastikan tabel profiling_meta (katalog V2) dapat diakses, atau lengkapi user_profiling_entries.',
     ];
 }
 

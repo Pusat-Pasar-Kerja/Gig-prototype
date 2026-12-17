@@ -10,7 +10,8 @@
  *   php tools/pre-migration-audit-profiling-entries.php
  *   php tools/pre-migration-audit-profiling-entries.php json
  *
- * Host 127.0.0.1 pada laptop dev = database lokal, bukan bukti skema server Pasker.
+ * DB_HOST 127.0.0.1 umum di server (MariaDB lokal) dan di laptop dev — bandingkan sidik jari
+ *   tools/apply-profiling-entries-migration.php --dry-run dengan konfigurasi deploy server.
  */
 declare(strict_types=1);
 
@@ -296,6 +297,10 @@ function pp_premigration_audit(PDO $pdo): array
     ];
 
     return $report;
+}
+
+if (realpath($_SERVER['SCRIPT_FILENAME'] ?? '') !== realpath(__FILE__)) {
+    return;
 }
 
 $pdo = pp_audit_connect_readonly();
