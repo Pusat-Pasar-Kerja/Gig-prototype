@@ -4,7 +4,7 @@
 --
 -- File ini belum dijalankan pada server Pasker ID kecuali sudah dikonfirmasi manual.
 -- Jangan menerapkan isi file ini dari bootstrap PHP pada setiap request.
--- Pra-cek skema (tanpa mengubah data): php tools/inspect-profiling-entries-schema.php
+-- Pra-cek skema (tanpa mengubah data): php tools/pre-migration-audit-profiling-entries.php
 -- Jalankan migrasi dengan klien mariadb/mysql. Tidak ada INSERT, UPDATE, atau DELETE data profil.
 -- Empat baris JSON yang sudah ada tidak diubah dan tidak dihitung sebagai profil.
 --
