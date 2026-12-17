@@ -597,6 +597,33 @@ function gig_profiling_v2_detail_target_order(): array
     ];
 }
 
+/** @return array<string, string> target_key => label admin (hanya empat target Belum memiliki) */
+function gig_profiling_v2_history_choice_detail_labels(): array
+{
+    require_once __DIR__ . '/profile-v2-nudge.php';
+    $allowed = array_fill_keys(gig_profile_v2_history_choice_targets(), true);
+    $labels = [];
+    foreach (gig_profiling_v2_detail_target_order() as $item) {
+        $key = (string)($item['key'] ?? '');
+        if ($key !== '' && isset($allowed[$key])) {
+            $labels[$key] = (string)$item['label'];
+        }
+    }
+    return $labels;
+}
+
+function gig_profile_v2_admin_not_have_display_value(): string
+{
+    return 'Dinyatakan belum memiliki';
+}
+
+function gig_profile_v2_admin_not_have_snooze_note(string $detailTargetLabel): string
+{
+    return 'Pengguna menyatakan belum memiliki '
+        . $detailTargetLabel
+        . '. Pertanyaan pengisian ditunda selama 1 bulan sejak jawaban dicatat.';
+}
+
 function gig_profile_v2_admin_user_metrics(?PDO $pdo, int $userId, array $userRow, array $settings): array
 {
     $filled = 0;
@@ -642,6 +669,7 @@ function gig_profile_v2_admin_target_snapshot(?PDO $pdo, int $userId, array $use
     $state = gig_profile_v2_state($pdo, $userId);
     $adminValues = gig_profile_v2_target_admin_values($state['valid'] ?? []);
     $activeSnoozes = $state['snoozed'] ?? [];
+    $historyChoiceLabels = gig_profiling_v2_history_choice_detail_labels();
     foreach (gig_profiling_v2_detail_target_order() as $item) {
         $key = $item['key'];
         $snapshot = $adminValues[$key] ?? [
@@ -650,18 +678,17 @@ function gig_profile_v2_admin_target_snapshot(?PDO $pdo, int $userId, array $use
             'note' => 'Belum ada data valid pada target ini.',
         ];
         $snoozedNotHave = false;
+        $historyLabel = $historyChoiceLabels[$key] ?? '';
         if (
-            ($snapshot['mode'] ?? '') === 'NEW'
+            $historyLabel !== ''
+            && ($snapshot['mode'] ?? '') === 'NEW'
             && ($snapshot['value'] ?? '') === 'Belum ada data'
             && !empty($activeSnoozes[$key])
-            && in_array($key, gig_profile_v2_history_choice_targets(), true)
         ) {
             $snapshot = [
-                'value' => 'Dinyatakan belum memiliki',
+                'value' => gig_profile_v2_admin_not_have_display_value(),
                 'mode' => 'NEW',
-                'note' => 'Pengguna menyatakan belum memiliki '
-                    . $item['label']
-                    . '. Pertanyaan pengisian ditunda selama 1 bulan sejak jawaban dicatat.',
+                'note' => gig_profile_v2_admin_not_have_snooze_note($historyLabel),
             ];
             $snoozedNotHave = true;
         }
