@@ -2872,7 +2872,7 @@ window.PP2_LIVE = {
     }
     state.serverQuestion = data.data || null;
     state.quotaReached = Boolean(data.schedule && data.schedule.quota_reached) || data.status === 'completed_today';
-    state.showFab = !data.schedule || data.schedule.show_fab_button !== false;
+    state.showFab = scheduleShowFab(data.schedule);
     if (!state.serverQuestion) {
       if (!opts.keepPopupOpen) {
         state.isOpen = false;
@@ -3795,6 +3795,7 @@ window.PP2_LIVE = {
   var liveAutoTimer = null;
   var livePageActive = true;
   var userEngaged = false;
+  var autoEngagementActive = false;
   var autoScrollBaselineY = 0;
 
   function cancelAutoPopup() {
@@ -3802,10 +3803,11 @@ window.PP2_LIVE = {
       clearTimeout(liveAutoTimer);
       liveAutoTimer = null;
     }
+    autoEngagementActive = false;
   }
 
   function markUserEngaged() {
-    if (userEngaged) return;
+    if (!autoEngagementActive || userEngaged) return;
     userEngaged = true;
     cancelAutoPopup();
   }
@@ -3843,10 +3845,17 @@ window.PP2_LIVE = {
   }
 
   function scheduleAllowsAutoPopup(data) {
-    if (!data || !data.storage_ready || !data.data) return false;
+    if (!data || data.storage_ready === false || !data.data) return false;
     var sch = data.schedule || {};
-    if (sch.is_enabled === false || sch.quota_reached) return false;
-    return !!sch.should_auto_show;
+    if (sch.quota_reached === true) return false;
+    if (sch.is_enabled !== true && sch.is_enabled !== 1) return false;
+    if (sch.should_auto_show !== true && sch.should_auto_show !== 1) return false;
+    return true;
+  }
+
+  function scheduleShowFab(schedule) {
+    if (!schedule) return true;
+    return schedule.show_fab_button === true || schedule.show_fab_button === 1;
   }
 
   function commitAutoShow() {
@@ -3871,11 +3880,15 @@ window.PP2_LIVE = {
 
   function scheduleAutoPopup() {
     if (!window.PP2_LIVE || !window.PP2_LIVE.autoPopupHome) return;
-    if (!state.liveCanAutoShow || state.quotaReached || !state.serverQuestion || userEngaged) return;
+    if (!state.liveCanAutoShow || state.quotaReached || !state.serverQuestion) return;
     var delay = Math.max(0, Number(window.PP2_LIVE.autoDelayMs || 3000));
     cancelAutoPopup();
+    userEngaged = false;
+    autoScrollBaselineY = window.scrollY || 0;
+    autoEngagementActive = true;
     liveAutoTimer = setTimeout(function () {
       liveAutoTimer = null;
+      autoEngagementActive = false;
       if (userEngaged || !livePageActive || !state.liveCanAutoShow) return;
       commitAutoShow();
     }, delay);
@@ -3892,14 +3905,14 @@ window.PP2_LIVE = {
           renderAll();
           return;
         }
+        var allowAuto = scheduleAllowsAutoPopup(data);
         applyLivePayload(data);
         state.isOpen = false;
-        autoScrollBaselineY = window.scrollY || 0;
         if (data.status === 'completed_today' || state.quotaReached) {
           state.showFab = false;
           state.liveCanAutoShow = false;
         } else {
-          state.liveCanAutoShow = scheduleAllowsAutoPopup(data);
+          state.liveCanAutoShow = allowAuto;
         }
         if (data.status === 'storage_pending') {
           logAction('Menunggu penyimpanan profil terstruktur');
@@ -3938,8 +3951,8 @@ window.PP2_LIVE = {
   if (liveMode) {
     state.isOpen = false;
     whenHomePageReady(function () {
-      bindAutoPopupGuards();
       bootLive();
+      bindAutoPopupGuards();
     });
   } else {
     logAction('Preview V2 siap (Pengalaman Kerja - question_new, 7/8 terisi)');
