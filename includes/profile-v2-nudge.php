@@ -789,10 +789,32 @@ function gig_profile_v2_summary(string $target, array $row): string
     return gig_profile_v2_entry_display($target, $row);
 }
 
-function gig_profile_v2_active_snoozes(PDO $pdo, int $userId): array
+function gig_profile_v2_snooze_table_ready(PDO $pdo): bool
+{
+    return gig_profile_v2_table_exists($pdo, 'user_profiling_snoozes');
+}
+
+function gig_profile_v2_snooze_meta_key(int $userId, string $target): string
+{
+    if ($userId <= 0 || !in_array($target, gig_profile_v2_history_choice_targets(), true)) {
+        return '';
+    }
+    $key = 'pp_snz_' . $userId . '_' . $target;
+    return strlen($key) <= 64 ? $key : '';
+}
+
+function gig_profile_v2_snooze_storage_ready(PDO $pdo): bool
+{
+    return gig_profile_v2_snooze_table_ready($pdo) || gig_profile_v2_profiling_meta_storage_ready($pdo);
+}
+
+/**
+ * @return array<string, string> target_key => snoozed_until
+ */
+function gig_profile_v2_active_snoozes_from_table(PDO $pdo, int $userId): array
 {
     $snoozed = [];
-    if ($userId <= 0 || !gig_profile_v2_table_exists($pdo, 'user_profiling_snoozes')) {
+    if ($userId <= 0 || !gig_profile_v2_snooze_table_ready($pdo)) {
         return $snoozed;
     }
     try {
@@ -812,6 +834,142 @@ function gig_profile_v2_active_snoozes(PDO $pdo, int $userId): array
         return [];
     }
     return $snoozed;
+}
+
+/**
+ * @return array<string, string> target_key => snoozed_until
+ */
+function gig_profile_v2_active_snoozes_from_meta(PDO $pdo, int $userId): array
+{
+    $snoozed = [];
+    if ($userId <= 0 || !gig_profile_v2_profiling_meta_storage_ready($pdo)) {
+        return $snoozed;
+    }
+    $prefix = 'pp_snz_' . $userId . '_';
+    try {
+        $stmt = $pdo->prepare('
+            SELECT `meta_key`, `meta_value`
+            FROM `profiling_meta`
+            WHERE `meta_key` LIKE :prefix
+        ');
+        $stmt->execute([':prefix' => $prefix . '%']);
+        $now = time();
+        foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
+            $key = (string)($row['meta_key'] ?? '');
+            if (!preg_match('/^pp_snz_\d+_([a-z_]+)$/', $key, $match)) {
+                continue;
+            }
+            $target = $match[1];
+            if (!in_array($target, gig_profile_v2_history_choice_targets(), true)) {
+                continue;
+            }
+            $until = trim((string)($row['meta_value'] ?? ''));
+            if ($until === '' || strtotime($until) <= $now) {
+                continue;
+            }
+            $snoozed[$target] = $until;
+        }
+    } catch (Throwable $e) {
+        return [];
+    }
+    return $snoozed;
+}
+
+function gig_profile_v2_active_snoozes(PDO $pdo, int $userId): array
+{
+    if ($userId <= 0) {
+        return [];
+    }
+    $merged = gig_profile_v2_active_snoozes_from_table($pdo, $userId);
+    foreach (gig_profile_v2_active_snoozes_from_meta($pdo, $userId) as $target => $until) {
+        if (!isset($merged[$target]) || strtotime($until) > strtotime($merged[$target])) {
+            $merged[$target] = $until;
+        }
+    }
+    return $merged;
+}
+
+/**
+ * @return array{ok: bool, message: string, until: string}
+ */
+function gig_profile_v2_save_not_have_snooze(PDO $pdo, int $userId, string $target): array
+{
+    if ($userId <= 0 || !in_array($target, gig_profile_v2_history_choice_targets(), true)) {
+        return ['ok' => false, 'message' => 'Target penundaan tidak valid.', 'until' => ''];
+    }
+    $until = date('Y-m-d H:i:s', strtotime('+1 month'));
+    $useTable = gig_profile_v2_snooze_table_ready($pdo);
+    $useMeta = !$useTable && gig_profile_v2_profiling_meta_storage_ready($pdo);
+    if (!$useTable && !$useMeta) {
+        return [
+            'ok' => false,
+            'message' => 'Penundaan belum dapat disimpan karena tabel snooze tidak tersedia.',
+            'until' => '',
+        ];
+    }
+    try {
+        if ($useTable) {
+            $existing = $pdo->prepare("
+                SELECT `id` FROM `user_profiling_snoozes`
+                WHERE `user_id` = :uid AND `target_key` = :tk AND `reason` = 'not_have'
+                ORDER BY `id` DESC LIMIT 1
+            ");
+            $existing->execute([':uid' => $userId, ':tk' => $target]);
+            $snoozeId = $existing->fetchColumn();
+            if ($snoozeId) {
+                $upd = $pdo->prepare('UPDATE `user_profiling_snoozes` SET `snoozed_until` = :until WHERE `id` = :id AND `user_id` = :uid');
+                $upd->execute([':until' => $until, ':id' => (int)$snoozeId, ':uid' => $userId]);
+            } else {
+                $ins = $pdo->prepare("
+                    INSERT INTO `user_profiling_snoozes` (`user_id`, `target_key`, `reason`, `snoozed_until`)
+                    VALUES (:uid, :tk, 'not_have', :until)
+                ");
+                $ins->execute([':uid' => $userId, ':tk' => $target, ':until' => $until]);
+            }
+        } else {
+            $metaKey = gig_profile_v2_snooze_meta_key($userId, $target);
+            if ($metaKey === '') {
+                return ['ok' => false, 'message' => 'Kunci penundaan tidak valid.', 'until' => ''];
+            }
+            $stmt = $pdo->prepare('
+                INSERT INTO `profiling_meta` (`meta_key`, `meta_value`)
+                VALUES (:k, :v)
+                ON DUPLICATE KEY UPDATE `meta_value` = VALUES(`meta_value`), `updated_at` = NOW()
+            ');
+            $stmt->execute([':k' => $metaKey, ':v' => $until]);
+        }
+        return ['ok' => true, 'message' => '', 'until' => $until];
+    } catch (Throwable $e) {
+        return ['ok' => false, 'message' => 'Penundaan gagal disimpan: ' . $e->getMessage(), 'until' => ''];
+    }
+}
+
+function gig_profile_v2_clear_not_have_snooze(PDO $pdo, int $userId, string $target): void
+{
+    if ($userId <= 0 || !in_array($target, gig_profile_v2_history_choice_targets(), true)) {
+        return;
+    }
+    if (gig_profile_v2_snooze_table_ready($pdo)) {
+        try {
+            $pdo->prepare("
+                DELETE FROM `user_profiling_snoozes`
+                WHERE `user_id` = :uid AND `target_key` = :tk AND `reason` = 'not_have'
+            ")->execute([':uid' => $userId, ':tk' => $target]);
+        } catch (Throwable $e) {
+            // Abaikan jika tabel tidak dapat diakses.
+        }
+    }
+    if (gig_profile_v2_profiling_meta_storage_ready($pdo)) {
+        $metaKey = gig_profile_v2_snooze_meta_key($userId, $target);
+        if ($metaKey !== '') {
+            try {
+                $pdo->prepare('DELETE FROM `profiling_meta` WHERE `meta_key` = :k')
+                    ->execute([':k' => $metaKey]);
+            } catch (Throwable $e) {
+                // Abaikan jika meta tidak dapat diakses.
+            }
+        }
+    }
 }
 
 function gig_profile_v2_verify_meta_key(int $userId, string $sourceRef): string
@@ -1922,29 +2080,12 @@ function gig_profile_v2_nudge_save(PDO $pdo, array $input, array $files): void
         if (!in_array($target, gig_profile_v2_history_choice_targets(), true)) {
             gig_profile_v2_nudge_respond(400, ['status' => 'error', 'message' => 'Jawaban Belum Memiliki hanya berlaku untuk empat kelompok riwayat.']);
         }
-        if (!gig_profile_v2_table_exists($pdo, 'user_profiling_snoozes')) {
+        $saveSnooze = gig_profile_v2_save_not_have_snooze($pdo, $userId, $target);
+        if (!$saveSnooze['ok']) {
             gig_profile_v2_nudge_respond(200, [
-                'status' => 'storage_pending',
-                'message' => 'Penundaan belum dapat disimpan karena tabel snooze tidak tersedia.',
+                'status' => 'error',
+                'message' => $saveSnooze['message'],
             ]);
-        }
-        $until = date('Y-m-d H:i:s', strtotime('+1 month'));
-        $existing = $pdo->prepare("
-            SELECT `id` FROM `user_profiling_snoozes`
-            WHERE `user_id` = :uid AND `target_key` = :tk AND `reason` = 'not_have'
-            ORDER BY `id` DESC LIMIT 1
-        ");
-        $existing->execute([':uid' => $userId, ':tk' => $target]);
-        $snoozeId = $existing->fetchColumn();
-        if ($snoozeId) {
-            $upd = $pdo->prepare('UPDATE `user_profiling_snoozes` SET `snoozed_until` = :until WHERE `id` = :id AND `user_id` = :uid');
-            $upd->execute([':until' => $until, ':id' => (int)$snoozeId, ':uid' => $userId]);
-        } else {
-            $ins = $pdo->prepare("
-                INSERT INTO `user_profiling_snoozes` (`user_id`, `target_key`, `reason`, `snoozed_until`)
-                VALUES (:uid, :tk, 'not_have', :until)
-            ");
-            $ins->execute([':uid' => $userId, ':tk' => $target, ':until' => $until]);
         }
         gig_profile_v2_touch_answer($pdo, $userId);
         $state = gig_profile_v2_state($pdo, $userId);

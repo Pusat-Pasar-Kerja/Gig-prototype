@@ -641,6 +641,7 @@ function gig_profile_v2_admin_target_snapshot(?PDO $pdo, int $userId, array $use
     require_once __DIR__ . '/profile-v2-nudge.php';
     $state = gig_profile_v2_state($pdo, $userId);
     $adminValues = gig_profile_v2_target_admin_values($state['valid'] ?? []);
+    $activeSnoozes = $state['snoozed'] ?? [];
     foreach (gig_profiling_v2_detail_target_order() as $item) {
         $key = $item['key'];
         $snapshot = $adminValues[$key] ?? [
@@ -648,12 +649,29 @@ function gig_profile_v2_admin_target_snapshot(?PDO $pdo, int $userId, array $use
             'mode' => 'NEW',
             'note' => 'Belum ada data valid pada target ini.',
         ];
+        $snoozedNotHave = false;
+        if (
+            ($snapshot['mode'] ?? '') === 'NEW'
+            && ($snapshot['value'] ?? '') === 'Belum ada data'
+            && !empty($activeSnoozes[$key])
+            && in_array($key, gig_profile_v2_history_choice_targets(), true)
+        ) {
+            $snapshot = [
+                'value' => 'Belum memiliki (jawaban Progressive Profiling)',
+                'mode' => 'NEW',
+                'note' => 'Pengguna menyatakan belum memiliki '
+                    . $item['label']
+                    . '. Pertanyaan pengisian ditunda selama 1 bulan sejak jawaban dicatat.',
+            ];
+            $snoozedNotHave = true;
+        }
         $rows[] = [
             'key' => $key,
             'label' => $item['label'],
             'value' => (string)$snapshot['value'],
             'mode' => (string)$snapshot['mode'],
             'note' => (string)$snapshot['note'],
+            'snoozed_not_have' => $snoozedNotHave,
         ];
     }
     return $rows;
@@ -999,5 +1017,43 @@ function gig_profile_v2_test_restore_all_clear_backups(PDO $pdo, int $userId, ar
 
 function gig_profile_v2_simulation_clear_target(PDO $pdo, int $userId, string $target, array $userRow): string
 {
-    return gig_profile_v2_test_clear_profile_target($pdo, $userId, $target, $userRow);
+    $deny = gig_profile_v2_test_clear_assert_user($userRow);
+    if ($deny !== null) {
+        return $deny;
+    }
+    if (!in_array($target, gig_profiling_v2_target_keys(), true)) {
+        return 'Target tidak dikenal.';
+    }
+
+    require_once __DIR__ . '/profile-v2-nudge.php';
+    $state = gig_profile_v2_state($pdo, $userId);
+    $hasData = ($state['valid'][$target] ?? []) !== [];
+    $hasSnooze = isset($state['snoozed'][$target]) && in_array($target, gig_profile_v2_history_choice_targets(), true);
+    $labels = gig_profiling_v2_target_labels();
+    $detailLabel = $target;
+    foreach (gig_profiling_v2_detail_target_order() as $item) {
+        if ($item['key'] === $target) {
+            $detailLabel = $item['label'];
+            break;
+        }
+    }
+
+    if (!$hasData && !$hasSnooze) {
+        return 'Target "' . ($labels[$target] ?? $target) . '" sudah kosong.';
+    }
+
+    if (!$hasData && $hasSnooze) {
+        gig_profile_v2_clear_not_have_snooze($pdo, $userId, $target);
+        $after = gig_profile_v2_state($pdo, $userId);
+        if (isset($after['snoozed'][$target])) {
+            return 'Penundaan untuk "' . $detailLabel . '" gagal dihapus.';
+        }
+        return 'Penundaan untuk "' . $detailLabel . '" dihapus. Target siap ditanyakan kembali.';
+    }
+
+    $result = gig_profile_v2_test_clear_profile_target($pdo, $userId, $target, $userRow);
+    if (str_starts_with($result, 'Set NULL untuk')) {
+        gig_profile_v2_clear_not_have_snooze($pdo, $userId, $target);
+    }
+    return $result;
 }

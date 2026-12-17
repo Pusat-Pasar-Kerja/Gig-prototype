@@ -1787,9 +1787,12 @@ $ppEvaluateUserMetrics = static function (array $userRow) use ($pdo, $ppSettings
                 $friendlyLabel = (string)$targetRow['label'];
                 $val = (string)$targetRow['value'];
                 $modeLabel = (string)$targetRow['mode'];
-                $isEmpty = $modeLabel === 'NEW' || $val === '' || $val === '—' || $val === 'Belum ada data';
-                $displayVal = $isEmpty ? 'Belum ada data' : $val;
-                $searchHaystack = strtolower($colKey . ' ' . $friendlyLabel . ' ' . $modeLabel . ' ' . ($isEmpty ? 'new kosong' : 'verify ' . $val));
+                $snoozedNotHave = !empty($targetRow['snoozed_not_have']);
+                $isBlank = $val === '' || $val === '—' || $val === 'Belum ada data';
+                $isEmpty = !$snoozedNotHave && ($modeLabel === 'NEW' && $isBlank);
+                $displayVal = $isBlank && !$snoozedNotHave ? 'Belum ada data' : $val;
+                $showSimSetNull = $snoozedNotHave || ($modeLabel === 'VERIFY' && !$isBlank);
+                $searchHaystack = strtolower($colKey . ' ' . $friendlyLabel . ' ' . $modeLabel . ' ' . ($snoozedNotHave ? 'belum memiliki ditunda' : ($isEmpty ? 'new kosong' : 'verify ' . $val)));
               ?>
               <tr data-search="<?php echo htmlspecialchars($searchHaystack, ENT_QUOTES, 'UTF-8'); ?>">
                 <td style="font-weight:700;color:#475569;"><?php echo $rowNo; ?></td>
@@ -1818,14 +1821,16 @@ $ppEvaluateUserMetrics = static function (array $userRow) use ($pdo, $ppSettings
                 </td>
                 <?php if ($detailTestUser): ?>
                   <td>
-                    <?php if ($isEmpty || $modeLabel === 'NEW'): ?>
+                    <?php if (!$showSimSetNull): ?>
                       <span class="pp-sim-ready">Siap Ditanyakan</span>
                     <?php else: ?>
                       <form
                         method="POST"
                         action="dashboard-admin.php?tab=profiling"
                         style="display:inline;margin:0;"
-                        onsubmit="return confirm('Kosongkan semua data <?php echo htmlspecialchars($friendlyLabel, ENT_QUOTES, 'UTF-8'); ?> pada profil pengujian ini? Target akan menjadi NEW dan siap ditanyakan lewat Pop-up.');"
+                        onsubmit="return confirm(<?php echo $snoozedNotHave
+                          ? json_encode('Hapus penundaan Belum memiliki untuk ' . $friendlyLabel . '? Target akan siap ditanyakan kembali.')
+                          : json_encode('Kosongkan semua data ' . $friendlyLabel . ' pada profil pengujian ini? Target akan menjadi NEW dan siap ditanyakan lewat Pop-up.'); ?>);"
                       >
                         <input type="hidden" name="tab" value="profiling" />
                         <input type="hidden" name="action" value="clear_user_column" />

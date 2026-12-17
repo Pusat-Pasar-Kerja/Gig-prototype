@@ -245,7 +245,9 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         if ($uId && $col !== '' && is_array($userRow) && in_array($col, gig_profiling_v2_target_keys(), true)) {
             $result = gig_profile_v2_simulation_clear_target($pdo, (int)$uId, $col, $userRow);
             $flash = $result;
-            $flashType = str_starts_with($result, 'Set NULL untuk') || str_contains($result, 'berhasil dipulihkan')
+            $flashType = str_starts_with($result, 'Set NULL untuk')
+                || str_starts_with($result, 'Penundaan untuk')
+                || str_contains($result, 'berhasil dipulihkan')
                 ? 'success'
                 : 'error';
         } elseif ($uId && $col !== '') {
