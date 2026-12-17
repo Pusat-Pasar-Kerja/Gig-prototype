@@ -657,7 +657,7 @@ function gig_profile_v2_admin_target_snapshot(?PDO $pdo, int $userId, array $use
             && in_array($key, gig_profile_v2_history_choice_targets(), true)
         ) {
             $snapshot = [
-                'value' => 'Belum memiliki (jawaban Progressive Profiling)',
+                'value' => 'Dinyatakan belum memiliki',
                 'mode' => 'NEW',
                 'note' => 'Pengguna menyatakan belum memiliki '
                     . $item['label']
