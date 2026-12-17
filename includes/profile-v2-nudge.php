@@ -242,7 +242,7 @@ function gig_profile_v2_widget_entry(string $target, array $row): array
         'language' => [
             'id' => (int)$row['id'],
             'language' => $text('language_name'),
-            'level' => $text('language_level'),
+            'level' => gig_profile_v2_language_level_display($text('language_level')),
         ],
         'education' => $base + [
             'level' => $text('edu_level'),
@@ -365,7 +365,7 @@ function gig_profile_v2_entry_display(string $target, array $row): string
         'skills' => gig_profile_v2_row_field($row, 'skill_name'),
         'language' => (static function (array $row): string {
             $name = gig_profile_v2_row_field($row, 'language_name', 'language');
-            $level = gig_profile_v2_row_field($row, 'language_level', 'level');
+            $level = gig_profile_v2_language_level_display(gig_profile_v2_row_field($row, 'language_level', 'level'));
             if ($name === '' && $level === '') {
                 return '';
             }
@@ -448,7 +448,7 @@ function gig_profile_v2_verify_substitutions(string $target, array $row, array $
 {
     if ($target === 'language') {
         $language = gig_profile_v2_row_field($row, 'language_name', 'language');
-        $value = gig_profile_v2_row_field($row, 'language_level', 'level');
+        $value = gig_profile_v2_language_level_display(gig_profile_v2_row_field($row, 'language_level', 'level'));
         if ($language === '' || $value === '') {
             return null;
         }
@@ -546,7 +546,7 @@ function gig_profile_v2_target_admin_values(array $validRows): array
 function gig_profile_v2_summary(string $target, array $row): string
 {
     if ($target === 'language') {
-        return gig_profile_v2_row_field($row, 'language_level', 'level');
+        return gig_profile_v2_language_level_display(gig_profile_v2_row_field($row, 'language_level', 'level'));
     }
     return gig_profile_v2_entry_display($target, $row);
 }

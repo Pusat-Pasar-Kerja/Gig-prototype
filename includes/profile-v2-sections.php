@@ -431,7 +431,7 @@ $pv2Doc = static function (array $row): string {
           <?php echo $pv2Actions('language', $row); ?>
           <div class="language-info">
             <div class="language-name"><?php echo htmlspecialchars((string)($row['language_name'] ?? ''), ENT_QUOTES, 'UTF-8'); ?></div>
-            <div class="language-level"><?php echo htmlspecialchars((string)($row['language_level'] ?? ''), ENT_QUOTES, 'UTF-8'); ?></div>
+            <div class="language-level"><?php echo htmlspecialchars(gig_profile_v2_language_level_display((string)($row['language_level'] ?? '')), ENT_QUOTES, 'UTF-8'); ?></div>
             <?php $pv2Gap($row); ?>
           </div>
         </li>
@@ -574,6 +574,7 @@ $pv2Doc = static function (array $row): string {
 </div>
 <script>
 (function () {
+  var pv2LangLevelLegacy = <?php echo json_encode(gig_profile_v2_language_level_legacy_aliases(), JSON_UNESCAPED_UNICODE); ?>;
   var kejuruan = <?php echo json_encode($pv2Kejuruan, JSON_UNESCAPED_UNICODE); ?>;
   function escHtml(value) {
     return String(value).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
@@ -744,6 +745,13 @@ $pv2Doc = static function (array $row): string {
           else field.value = row[key] == null ? '' : String(row[key]);
         });
       });
+      if (target === 'language') {
+        var levelField = form.querySelector('[data-field="language_level"]');
+        var storedLevel = row.language_level == null ? '' : String(row.language_level);
+        if (levelField && storedLevel && !levelField.value && pv2LangLevelLegacy[storedLevel]) {
+          levelField.value = pv2LangLevelLegacy[storedLevel];
+        }
+      }
       if (row.kejuruan) fillSub(row.kejuruan, row.sub_kejuruan || '');
     } else {
       fillSub('', '');

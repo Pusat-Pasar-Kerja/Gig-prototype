@@ -15,7 +15,10 @@ if (!empty($pp2DisableWidget)) {
 }
 
 require_once __DIR__ . '/profile-v2-location-picker.php';
+require_once __DIR__ . '/profile-v2.php';
 gig_profile_v2_location_picker_assets();
+$pp2LanguageLevels = gig_profile_v2_language_levels();
+$pp2LanguageLevelLegacy = gig_profile_v2_language_level_legacy_aliases();
 ?>
 <style>
   /* =========================================================================
@@ -1136,13 +1139,16 @@ window.PP2_LIVE = {
     'Jarak Jauh / Remote'
   ];
 
-  // Terverifikasi dari includes/progressive-profiling.php & profil.php
-  var LANGUAGE_LEVELS = [
-    'Tingkat Pemula',
-    'Tingkat Menengah',
-    'Tingkat Menengah - Mahir (Professional Working Proficiency)',
-    'Tingkat Fasih atau Bahasa Ahli'
-  ];
+  var LANGUAGE_LEVELS = <?php echo json_encode($pp2LanguageLevels, JSON_UNESCAPED_UNICODE); ?>;
+  window.PP2_LANG_LEVEL_LEGACY = <?php echo json_encode($pp2LanguageLevelLegacy, JSON_UNESCAPED_UNICODE); ?>;
+
+  function normalizeLangLevel(level) {
+    level = String(level || '').trim();
+    if (!level) return '';
+    if (LANGUAGE_LEVELS.indexOf(level) !== -1) return level;
+    var legacy = window.PP2_LANG_LEVEL_LEGACY || {};
+    return legacy[level] || level;
+  }
 
   // Bahasa contoh / preview (menggabungkan yang ada di profil.php + contoh umum)
   var LANGUAGE_OPTIONS_PREVIEW = [
@@ -1331,7 +1337,7 @@ window.PP2_LIVE = {
       return {
         id: 'lang-1',
         language: 'English (Bahasa Inggris)',
-        level: 'Tingkat Menengah - Mahir (Professional Working Proficiency)'
+        level: 'Tingkat Profesional Mahir'
       };
     }
     if (key === 'education') {
@@ -1642,7 +1648,7 @@ window.PP2_LIVE = {
       var lList = state.profile.language || [];
       var lEntry = lList[getSelectedVerifyEntryIndex('language')] || {};
       var langName = (lEntry.language || '').trim();
-      var langLevel = (lEntry.level || '').trim();
+      var langLevel = normalizeLangLevel(lEntry.level || '');
       if (!langName || !langLevel) return verifyTpl;
       return verifyTpl.replace('{language}', langName).replace('{value}', langLevel);
     }
@@ -1890,6 +1896,9 @@ window.PP2_LIVE = {
           var arr = state.profile[key] || [];
           var item = arr[state.editingEntryIndex] || createEmptyFormState(key);
           state.drafts[dk] = cloneDeep(item);
+          if (key === 'language' && state.drafts[dk].level) {
+            state.drafts[dk].level = normalizeLangLevel(state.drafts[dk].level);
+          }
         }
       } else {
         state.drafts[dk] = createEmptyFormState(key);
@@ -2768,7 +2777,9 @@ window.PP2_LIVE = {
     }
     if (key === 'language') {
       if (!d.language || !d.language.trim()) return 'Silakan pilih bahasa terlebih dahulu.';
-      if (!d.level || !d.level.trim()) return 'Silakan pilih tingkat kemahiran bahasa.';
+      if (!d.level || !d.level.trim() || LANGUAGE_LEVELS.indexOf(d.level.trim()) === -1) {
+        return 'Silakan pilih tingkat kemahiran bahasa.';
+      }
       return '';
     }
     if (key === 'education') {

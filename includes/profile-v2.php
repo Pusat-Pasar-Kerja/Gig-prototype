@@ -19,11 +19,54 @@ function gig_profile_v2_marital_options(): array
 function gig_profile_v2_language_levels(): array
 {
     return [
-        'Tingkat Pemula',
+        'Tingkat Dasar',
         'Tingkat Menengah',
-        'Tingkat Menengah - Mahir (Professional Working Proficiency)',
+        'Tingkat Profesional',
+        'Tingkat Profesional Mahir',
         'Tingkat Fasih atau Bahasa Ahli',
     ];
+}
+
+/** Label tersimpan lama => label kanonik (hanya untuk tampilan/form; tidak mengubah DB). */
+function gig_profile_v2_language_level_legacy_aliases(): array
+{
+    return [
+        'Tingkat Pemula' => 'Tingkat Dasar',
+        'Tingkat Menengah - Mahir (Professional Working Proficiency)' => 'Tingkat Profesional Mahir',
+        'Tingkat Pemula (HSK 1-2)' => 'Tingkat Dasar',
+        'Tingkat Menengah (HSK 3-4)' => 'Tingkat Menengah',
+        'Tingkat Fasih (HSK 5-6)' => 'Tingkat Fasih atau Bahasa Ahli',
+    ];
+}
+
+function gig_profile_v2_language_level_display(string $raw): string
+{
+    $raw = trim($raw);
+    if ($raw === '') {
+        return '';
+    }
+    if (in_array($raw, gig_profile_v2_language_levels(), true)) {
+        return $raw;
+    }
+    return gig_profile_v2_language_level_legacy_aliases()[$raw] ?? $raw;
+}
+
+function gig_profile_v2_language_level_form_value(string $raw): string
+{
+    $display = gig_profile_v2_language_level_display($raw);
+    return in_array($display, gig_profile_v2_language_levels(), true) ? $display : trim($raw);
+}
+
+function gig_profile_v2_language_level_allowed_in_record(string $raw): bool
+{
+    $raw = trim($raw);
+    if ($raw === '') {
+        return false;
+    }
+    if (in_array($raw, gig_profile_v2_language_levels(), true)) {
+        return true;
+    }
+    return array_key_exists($raw, gig_profile_v2_language_level_legacy_aliases());
 }
 
 function gig_profile_v2_education_levels(): array
@@ -430,13 +473,9 @@ function gig_profile_v2_align_language_level(string $raw): array
     if (in_array($raw, gig_profile_v2_language_levels(), true)) {
         return ['level' => $raw, 'adjusted' => false, 'unmapped' => false];
     }
-    $knownChoices = [
-        'Tingkat Pemula (HSK 1-2)' => 'Tingkat Pemula',
-        'Tingkat Menengah (HSK 3-4)' => 'Tingkat Menengah',
-        'Tingkat Fasih (HSK 5-6)' => 'Tingkat Fasih atau Bahasa Ahli',
-    ];
-    if (isset($knownChoices[$raw])) {
-        return ['level' => $knownChoices[$raw], 'adjusted' => true, 'unmapped' => false];
+    $aliases = gig_profile_v2_language_level_legacy_aliases();
+    if (isset($aliases[$raw])) {
+        return ['level' => $aliases[$raw], 'adjusted' => true, 'unmapped' => false];
     }
     return ['level' => $raw, 'adjusted' => false, 'unmapped' => true];
 }
@@ -767,7 +806,7 @@ function gig_profile_v2_validate(string $target, array $input, array $file): ?st
         if (gig_profile_v2_text($input, 'language_name') === '') {
             return 'Silakan pilih bahasa terlebih dahulu.';
         }
-        if (!in_array(gig_profile_v2_text($input, 'language_level'), gig_profile_v2_language_levels(), true)) {
+        if (!gig_profile_v2_language_level_allowed_in_record(gig_profile_v2_text($input, 'language_level'))) {
             return 'Silakan pilih tingkat kemahiran bahasa.';
         }
         return null;

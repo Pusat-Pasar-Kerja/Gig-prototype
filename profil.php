@@ -274,7 +274,7 @@ $presetDetails = [
         'achievements' => [],
         'languages' => [
             ['name' => 'Bahasa Indonesia', 'level' => 'Tingkat Fasih atau Bahasa Ahli'],
-            ['name' => 'English (Bahasa Inggris)', 'level' => 'Tingkat Menengah - Mahir (Professional Working Proficiency)'],
+            ['name' => 'English (Bahasa Inggris)', 'level' => 'Tingkat Profesional Mahir'],
         ],
     ],
     'rian' => [
