@@ -1902,7 +1902,7 @@ function gig_profile_v2_nudge_save(PDO $pdo, array $input, array $files): void
                 'counted_as_answer' => false,
                 'message' => $mode === 'verify'
                     ? 'Tidak ada riwayat lain yang dapat diverifikasi. Pertanyaan ini tetap ditampilkan.'
-                    : 'Tidak ada pertanyaan lain. Target yang tersisa sudah terisi atau masih dalam penundaan Belum Memiliki.',
+                    : 'Belum ada pertanyaan lain yang tersedia. Anda dapat melanjutkan pertanyaan yang sedang ditampilkan untuk melengkapi profil SIAPKerja.',
                 'data' => null,
             ]);
         }

@@ -1759,7 +1759,7 @@ window.PP2_LIVE = {
     if (mode === 'verify') {
       return 'Tidak ada riwayat lain yang dapat diverifikasi. Pertanyaan ini tetap ditampilkan.';
     }
-    return 'Tidak ada pertanyaan lain. Target yang tersisa sudah terisi atau masih dalam penundaan Belum Memiliki.';
+    return 'Belum ada pertanyaan lain yang tersedia. Anda dapat melanjutkan pertanyaan yang sedang ditampilkan untuk melengkapi profil SIAPKerja.';
   }
 
   function renderSwitchNotice() {
