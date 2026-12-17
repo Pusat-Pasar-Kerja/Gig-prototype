@@ -1536,6 +1536,7 @@ window.PP2_LIVE = {
     serverQuestion: null,
     liveCanAutoShow: false,
     thanksMessage: '',
+    liveCompletion: null,
     activeMode: 'new', // 'new' | 'verify'
     isEditingExisting: false,
     editingEntryIndex: 0,
@@ -1562,6 +1563,16 @@ window.PP2_LIVE = {
   }
 
   function getCompletionStats() {
+    if (liveMode && state.liveCompletion) {
+      var c = state.liveCompletion;
+      var filledLive = Number(c.filled) || 0;
+      var totalLive = Number(c.total) || 8;
+      var pctLive = Number(c.percent);
+      if (isNaN(pctLive)) {
+        pctLive = Math.round((filledLive / totalLive) * 100);
+      }
+      return { filled: filledLive, total: totalLive, pct: pctLive };
+    }
     var filled = 0;
     TARGET_KEYS.forEach(function (k) {
       if (isTargetFilled(k)) filled++;
@@ -2032,10 +2043,17 @@ window.PP2_LIVE = {
     popup.classList.toggle('is-open', state.isOpen);
 
     if (state.screen === 'thanks') {
+      var headerLeft = document.querySelector('.pp2-header-left');
       headerEl.style.display = 'flex';
-      headerEl.style.justifyContent = 'flex-end';
-      document.querySelector('.pp2-header-left').style.display = 'none';
-      topPinnedEl.style.display = 'none';
+      headerEl.style.justifyContent = 'space-between';
+      if (headerLeft) headerLeft.style.display = 'flex';
+      headerIcon.innerHTML = iconSvg('check', 20);
+      subtitleEl.textContent = 'Jawaban tersimpan untuk hari ini';
+      topPinnedEl.style.display = 'block';
+      identityOrStepperEl.innerHTML =
+        '<div class="pp2-identity-row">' +
+          '<span class="pp2-pill pp2-pill-mode-new">' + iconSvg('check', 13) + ' Selesai Hari Ini</span>' +
+        '</div>';
       return;
     }
 
@@ -2653,12 +2671,21 @@ window.PP2_LIVE = {
     var stepsMeta = getStepsMeta(key);
 
     if (state.screen === 'thanks') {
+      var thanksDefault = 'Jawaban Anda telah disimpan. Sampai jumpa di pertanyaan berikutnya.';
+      var thanksText = (state.thanksMessage && String(state.thanksMessage).trim())
+        ? String(state.thanksMessage).trim()
+        : thanksDefault;
       bodyEl.innerHTML =
-        '<div class="pp2-thanks">' +
-          '<div class="pp2-thanks-icon">' + iconSvg('check', 30) + '</div>' +
-          '<h3 class="pp2-thanks-title">Terima kasih!</h3>' +
-          '<p class="pp2-thanks-msg">' + esc(state.thanksMessage || 'Jawaban Anda telah disimpan. Sampai jumpa di pertanyaan berikutnya.') + '</p>' +
-          '<button type="button" class="pp2-btn pp2-btn-primary" id="pp2ThanksCloseBtn" style="width:100%;padding:12px 18px;font-size:0.9rem;">Tutup</button>' +
+        '<div class="pp2-inner-card">' +
+          '<div class="pp2-thanks">' +
+            '<div class="pp2-thanks-icon">' + iconSvg('check', 30) + '</div>' +
+            '<h3 class="pp2-thanks-title">Terima kasih!</h3>' +
+            '<p class="pp2-thanks-msg">' + esc(thanksText) + '</p>' +
+            (state.quotaReached
+              ? '<div class="pp2-alert-info" style="text-align:left;margin:0 0 16px;">Pertanyaan profil untuk hari ini selesai. Pop-up dan tombol floating akan tersedia lagi besok.</div>'
+              : '') +
+            '<button type="button" class="pp2-btn pp2-btn-primary" id="pp2ThanksCloseBtn" style="width:100%;padding:12px 18px;font-size:0.9rem;">Tutup</button>' +
+          '</div>' +
         '</div>';
       footerEl.style.display = 'none';
       return;
@@ -2874,6 +2901,15 @@ window.PP2_LIVE = {
   function applyLivePayload(data, opts) {
     opts = opts || {};
     if (!data) return;
+    if (state.screen === 'thanks' && !opts.forceReset) {
+      if (data.profile) state.profile = data.profile;
+      if (data.completion) state.liveCompletion = data.completion;
+      state.quotaReached = true;
+      state.showFab = false;
+      state.liveCanAutoShow = false;
+      return;
+    }
+    if (data.completion) state.liveCompletion = data.completion;
     if (data.profile) state.profile = data.profile;
     state.snoozed = {};
     if (data.snoozed) {
@@ -2910,6 +2946,7 @@ window.PP2_LIVE = {
 
   function finishLiveSuccess(resp) {
     if (resp.profile) state.profile = resp.profile;
+    if (resp.completion) state.liveCompletion = resp.completion;
     if (resp.snoozed) {
       state.snoozed = {};
       Object.keys(resp.snoozed).forEach(function (key) {
@@ -2920,6 +2957,10 @@ window.PP2_LIVE = {
     state.quotaReached = true;
     state.answeredTodayCount += 1;
     state.thanksMessage = resp.message || '';
+    state.serverQuestion = null;
+    state.showFab = false;
+    state.liveCanAutoShow = false;
+    cancelAutoPopup();
     state.screen = 'thanks';
     state.formError = '';
     state.isOpen = true;
@@ -2992,6 +3033,7 @@ window.PP2_LIVE = {
     clearActiveDraft();
     state.quotaReached = true;
     state.answeredTodayCount += 1;
+    state.thanksMessage = state.thanksMessage || 'Jawaban Anda telah disimpan. Sampai jumpa di pertanyaan berikutnya.';
     state.screen = 'thanks';
     state.formError = '';
 
@@ -3145,6 +3187,7 @@ window.PP2_LIVE = {
         clearActiveDraft();
         state.quotaReached = true;
         state.answeredTodayCount += 1;
+        state.thanksMessage = 'Baik, pertanyaan ini ditunda selama satu bulan.';
         state.screen = 'thanks';
         logAction('Pilih "Belum memiliki" untuk ' + CATALOG[key].shortLabel + ' -> ditunda 1 bulan, tidak mengisi profil');
         renderAll();
@@ -3179,6 +3222,7 @@ window.PP2_LIVE = {
         }
         state.quotaReached = true;
         state.answeredTodayCount += 1;
+        state.thanksMessage = 'Terima kasih! Data Anda telah diverifikasi.';
         state.screen = 'thanks';
         logAction('Konfirmasi "Ya, Masih Benar" untuk ' + CATALOG[key].shortLabel + ' (kuota harian selesai)');
         renderAll();
