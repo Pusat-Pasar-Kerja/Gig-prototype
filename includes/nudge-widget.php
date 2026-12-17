@@ -369,6 +369,49 @@ declare(strict_types=1);
   var currentSchedule = null;
   var answeredInCurrentOpen = 0;
 
+  /** Jeda pop-up otomatis setelah Beranda siap (preload selesai), bukan sejak login. */
+  var AUTO_POPUP_DELAY_MS = 3000;
+  var autoPopupTimerId = null;
+  var autoPopupVisitCancelled = false;
+
+  function cancelAutoPopupForVisit() {
+    if (autoPopupVisitCancelled) return;
+    autoPopupVisitCancelled = true;
+    if (autoPopupTimerId !== null) {
+      clearTimeout(autoPopupTimerId);
+      autoPopupTimerId = null;
+    }
+  }
+
+  function armAutoPopupTimer() {
+    if (autoPopupVisitCancelled || autoPopupTimerId !== null || !modal) return;
+    if (!currentSchedule || !currentQuestion) return;
+    if (!currentSchedule.is_enabled || !currentSchedule.should_auto_show || currentSchedule.quota_reached) {
+      return;
+    }
+
+    autoPopupTimerId = setTimeout(function () {
+      autoPopupTimerId = null;
+      if (autoPopupVisitCancelled) return;
+
+      fetchNudge(0, 'auto').then(function (data) {
+        if (autoPopupVisitCancelled) return;
+        if (!data || data.status === 'completed_today' || !data.schedule) return;
+        if (!data.schedule.is_enabled || !data.schedule.should_auto_show || data.schedule.quota_reached) return;
+        if (data.status !== 'success' || !data.data) return;
+
+        answeredInCurrentOpen = 0;
+        modal.style.display = '';
+        modal.classList.add('is-open');
+      });
+    }, AUTO_POPUP_DELAY_MS);
+  }
+
+  ['pointerdown', 'keydown', 'wheel', 'touchstart'].forEach(function (evtName) {
+    document.addEventListener(evtName, cancelAutoPopupForVisit, { capture: true, passive: true });
+  });
+  window.addEventListener('scroll', cancelAutoPopupForVisit, { capture: true, passive: true });
+
   function showFeedback(msg, type) {
     feedbackBox.textContent = msg;
     feedbackBox.className = 'pp-feedback ' + type;
@@ -513,7 +556,7 @@ declare(strict_types=1);
         if (data.schedule) {
           currentSchedule = data.schedule;
           if (fab) {
-            fab.style.display = (data.schedule.is_enabled && data.schedule.show_fab_button && !data.schedule.quota_reached)
+            fab.style.display = (data.schedule.show_fab_button && !data.schedule.quota_reached)
               ? 'inline-flex'
               : 'none';
           }
@@ -632,11 +675,23 @@ declare(strict_types=1);
 
   if (fab && modal) {
     fab.addEventListener('click', function () {
+      cancelAutoPopupForVisit();
       var willOpen = !modal.classList.contains('is-open');
-      if (willOpen) {
-        modal.style.display = '';
+      if (!willOpen) {
+        modal.classList.remove('is-open');
+        return;
       }
-      modal.classList.toggle('is-open', willOpen);
+      if (currentSchedule && currentSchedule.quota_reached) {
+        return;
+      }
+      fetchNudge(currentQuestion ? currentQuestion.question_id : 0, 'manual').then(function (data) {
+        if (!data || data.status === 'completed_today' || (data.schedule && data.schedule.quota_reached)) {
+          return;
+        }
+        answeredInCurrentOpen = 0;
+        modal.style.display = '';
+        modal.classList.add('is-open');
+      });
     });
   }
 
@@ -652,16 +707,11 @@ declare(strict_types=1);
     });
   }
 
-  // Muat pertanyaan pertama kali dengan trigger=auto (mengecek apakah user sudah mengisi hari ini)
-  fetchNudge(0, 'auto').then(function (data) {
+  // Preload jadwal & pertanyaan tanpa trigger=auto (penanda "shown" hanya saat pop-up benar-benar ditampilkan)
+  fetchNudge(0).then(function (data) {
+    if (autoPopupVisitCancelled) return;
     if (!data || data.status === 'completed_today' || !data.schedule) return;
-    if (data.schedule.is_enabled && data.schedule.should_auto_show && !data.schedule.quota_reached && modal) {
-      setTimeout(function () {
-        answeredInCurrentOpen = 0;
-        modal.style.display = '';
-        modal.classList.add('is-open');
-      }, 400);
-    }
+    armAutoPopupTimer();
   });
 })();
 </script>

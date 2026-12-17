@@ -47,7 +47,8 @@ $ppEvaluateUserMetrics = static function (array $userRow) use ($allowedProfiling
     $pct = $totalColumns > 0 ? (int)round(($filledCount / $totalColumns) * 100) : 100;
     $schedule = gig_profiling_evaluate_schedule($userRow, $ppSettings);
     $answeredToday = (int)($schedule['answered_today'] ?? 0);
-    $isAnsweredToday = $answeredToday > 0 || (!empty($schedule['quota_reached']) && (int)($ppSettings['is_enabled'] ?? 1) === 1 && ($ppSettings['frequency_mode'] ?? 'once_per_day') !== 'always');
+    $isAnsweredToday = $answeredToday > 0
+        || (!empty($schedule['quota_reached']) && ($ppSettings['frequency_mode'] ?? 'once_per_day') !== 'always');
 
     return [
         'filled'            => $filledCount,

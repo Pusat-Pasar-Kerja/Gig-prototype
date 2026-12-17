@@ -648,14 +648,12 @@ function gig_profiling_reset_user_cooldown(?int $userId = null, ?PDO $pdo = null
 }
 
 /**
- * Mengevaluasi apakah pertanyaan pop-up masih boleh muncul hari ini berdasarkan pengaturan Admin
- * dan apakah user sudah mengisi/menjawab pertanyaan di hari tersebut (`last_nudge_answered_at` & `nudge_answered_count_today`).
+ * Evaluasi kuota/jadwal jawaban harian (independen dari toggle pop-up otomatis).
  *
  * @return array{should_auto_show: bool, quota_reached: bool, reason: string, next_available_label: string, shown_today: int, answered_today: int, max_per_show: int}
  */
-function gig_profiling_evaluate_schedule(array $userData, array $settings): array
+function gig_profiling_evaluate_schedule_quota(array $userData, array $settings): array
 {
-    $isEnabled   = (int)($settings['is_enabled'] ?? 1) === 1;
     $mode        = (string)($settings['frequency_mode'] ?? 'once_per_day');
     $intervalHrs = max(1, (int)($settings['interval_hours'] ?? 24));
     $maxPerShow  = max(1, (int)($settings['max_questions_per_show'] ?? 1));
@@ -672,18 +670,6 @@ function gig_profiling_evaluate_schedule(array $userData, array $settings): arra
     $answeredToday = ($lastAnsTs && date('Y-m-d', $lastAnsTs) === $todayDate)
         ? max(1, (int)($userData['nudge_answered_count_today'] ?? 1))
         : 0;
-
-    if (!$isEnabled) {
-        return [
-            'should_auto_show'     => false,
-            'quota_reached'        => true,
-            'reason'               => 'Pop-up dinonaktifkan oleh Admin.',
-            'next_available_label' => 'Saat diaktifkan kembali oleh Admin',
-            'shown_today'          => $shownToday,
-            'answered_today'       => $answeredToday,
-            'max_per_show'         => $maxPerShow,
-        ];
-    }
 
     if ($mode === 'always') {
         return [
@@ -760,5 +746,27 @@ function gig_profiling_evaluate_schedule(array $userData, array $settings): arra
         'answered_today'       => $answeredToday,
         'max_per_show'         => $maxPerShow,
     ];
+}
+
+/**
+ * Mengevaluasi jadwal kemunculan pop-up & kuota jawaban.
+ * `is_enabled` hanya mematikan pop-up otomatis (`should_auto_show`), bukan kuota atau tombol floating.
+ *
+ * @return array{should_auto_show: bool, quota_reached: bool, reason: string, next_available_label: string, shown_today: int, answered_today: int, max_per_show: int}
+ */
+function gig_profiling_evaluate_schedule(array $userData, array $settings): array
+{
+    $isEnabled = (int)($settings['is_enabled'] ?? 1) === 1;
+    $schedule  = gig_profiling_evaluate_schedule_quota($userData, $settings);
+
+    if (!$isEnabled) {
+        $schedule['should_auto_show'] = false;
+        if (!$schedule['quota_reached']) {
+            $schedule['reason']               = 'Pop-up otomatis dinonaktifkan oleh Admin. Pertanyaan tetap dapat dibuka lewat tombol floating.';
+            $schedule['next_available_label'] = 'Klik tombol Lengkapi Profil';
+        }
+    }
+
+    return $schedule;
 }
 
