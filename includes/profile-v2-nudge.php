@@ -1102,7 +1102,7 @@ function gig_profile_v2_write_profile_verification(PDO $pdo, int $userId, string
             'ok' => true,
             'status' => 'success',
             'source_ref' => $ref,
-            'message' => 'Terima kasih! Data Anda telah diverifikasi.',
+            'message' => 'Informasi profil Anda berhasil diverifikasi.',
         ];
     }
 
@@ -1111,7 +1111,7 @@ function gig_profile_v2_write_profile_verification(PDO $pdo, int $userId, string
             'ok' => true,
             'status' => 'success',
             'source_ref' => $ref,
-            'message' => 'Terima kasih! Data Anda telah diverifikasi.',
+            'message' => 'Informasi profil Anda berhasil diverifikasi.',
         ];
     }
 

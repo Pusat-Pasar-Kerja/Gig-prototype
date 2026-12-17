@@ -3225,7 +3225,7 @@ window.PP2_LIVE = {
         }
         state.quotaReached = true;
         state.answeredTodayCount += 1;
-        state.thanksMessage = 'Terima kasih! Data Anda telah diverifikasi.';
+        state.thanksMessage = 'Informasi profil Anda berhasil diverifikasi.';
         state.screen = 'thanks';
         logAction('Konfirmasi "Ya, Masih Benar" untuk ' + CATALOG[key].shortLabel + ' (kuota harian selesai)');
         renderAll();
