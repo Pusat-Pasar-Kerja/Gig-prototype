@@ -491,7 +491,7 @@ $pv2Doc = static function (array $row): string {
       <div data-pv2-panel="training" hidden>
         <div class="pv2-field"><label>Lembaga pelatihan</label><input class="pv2-control" name="issuer_name" data-field="issuer_name" /></div>
         <div class="pv2-field"><label>Program pelatihan</label><input class="pv2-control" name="program_name" data-field="program_name" /></div>
-        <div class="pv2-field"><label>Kejuruan <span style="color:#64748b;font-weight:600;">Data contoh, menunggu referensi resmi</span></label>
+        <div class="pv2-field"><label>Kejuruan</label>
           <select class="pv2-control" name="kejuruan" id="pv2Kejuruan" data-field="kejuruan"><option value="">-- Pilih Kejuruan --</option><?php echo $pv2Opt(array_keys($pv2Kejuruan)); ?></select>
         </div>
         <div class="pv2-field"><label>Sub kejuruan</label>

@@ -2710,7 +2710,7 @@ window.PP2_LIVE = {
             '<input type="text" class="pp2-input" id="pp2TrnProgram" placeholder="Contoh: UI/UX Design & Accessibility" value="' + esc(d.program || '') + '" />' +
           '</div>' +
           '<div class="pp2-field">' +
-            '<label class="pp2-label" for="pp2TrnKej">Kejuruan <span class="pp2-req">*</span> <span class="pp2-preview-tag">Data Contoh / Preview</span></label>' +
+            '<label class="pp2-label" for="pp2TrnKej">Kejuruan <span class="pp2-req">*</span></label>' +
             '<select class="pp2-select" id="pp2TrnKej">' +
               '<option value="">-- Pilih Kejuruan --</option>' +
               kejuruanKeys.map(function (kj) {
@@ -2719,7 +2719,7 @@ window.PP2_LIVE = {
             '</select>' +
           '</div>' +
           '<div class="pp2-field">' +
-            '<label class="pp2-label" for="pp2TrnSubKej">Sub Kejuruan <span class="pp2-req">*</span> <span class="pp2-preview-tag">Data Contoh / Preview</span></label>' +
+            '<label class="pp2-label" for="pp2TrnSubKej">Sub Kejuruan <span class="pp2-req">*</span></label>' +
             '<select class="pp2-select" id="pp2TrnSubKej"' + (subList.length === 0 ? ' disabled' : '') + '>' +
               '<option value="">-- Pilih Sub Kejuruan --</option>' +
               subList.map(function (skj) {
