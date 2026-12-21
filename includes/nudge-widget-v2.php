@@ -635,17 +635,18 @@ $pp2LanguageOptions = gig_profile_v2_language_options();
   }
   .pp2-lang-trigger {
     width: 100%;
-    min-height: 42px;
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 10px;
-    padding: 10px 12px;
+    padding: 9px 11px;
     border: 1px solid #cbd5e1;
     border-radius: 10px;
     background: #fff;
     font: inherit;
-    font-size: 0.86rem;
+    font-size: 0.84rem;
+    font-weight: 400;
+    line-height: 1.45;
     text-align: left;
     cursor: pointer;
     color: #0f172a;
@@ -655,12 +656,11 @@ $pp2LanguageOptions = gig_profile_v2_language_options();
     outline: 2px solid #0ea5e9;
     outline-offset: 2px;
   }
-  .pp2-lang-trigger-label.is-placeholder {
+  .pp2-lang-trigger-label {
+    font-size: 0.84rem;
+    font-weight: 400;
+    line-height: 1.45;
     color: #0f172a;
-    font-weight: 600;
-  }
-  .pp2-lang-trigger-label:not(.is-placeholder) {
-    font-weight: 600;
   }
   .pp2-lang-trigger-chevron {
     color: #64748b;
@@ -677,18 +677,12 @@ $pp2LanguageOptions = gig_profile_v2_language_options();
   .pp2-lang-search-wrap .pp2-lang-search {
     width: 100%;
     box-sizing: border-box;
-    min-height: 38px;
-    padding: 8px 10px;
-    border: 1px solid #cbd5e1;
-    border-radius: 8px;
-    font: inherit;
-    font-size: 0.84rem;
-    color: #0f172a;
   }
   .pp2-lang-search-wrap .pp2-lang-search::placeholder {
     color: #0f172a;
     opacity: 1;
-    font-weight: 600;
+    font-size: 0.84rem;
+    font-weight: 400;
   }
   .pp2-lang-options {
     max-height: 220px;
@@ -2637,7 +2631,7 @@ window.PP2_LIVE = {
             '</button>' +
             '<div class="pp2-combo-menu pp2-lang-menu" id="pp2LangSearchMenu" role="listbox">' +
               '<div class="pp2-lang-search-wrap">' +
-                '<input type="text" class="pp2-lang-search" id="pp2LangSearch" placeholder="Pilih Bahasa" autocomplete="off" aria-label="Cari bahasa" />' +
+                '<input type="text" class="pp2-input pp2-lang-search" id="pp2LangSearch" placeholder="Pilih Bahasa" autocomplete="off" aria-label="Cari bahasa" />' +
               '</div>' +
               '<div class="pp2-lang-options" id="pp2LangOptions"></div>' +
             '</div>' +
