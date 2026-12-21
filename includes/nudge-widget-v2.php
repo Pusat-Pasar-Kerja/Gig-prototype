@@ -67,7 +67,18 @@ $pp2LanguageLevelLegacy = gig_profile_v2_language_level_legacy_aliases();
   }
   .pp2-fab-icon {
     flex-shrink: 0;
-    line-height: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    line-height: 0;
+    transition: opacity 0.3s ease, transform 0.3s ease;
+  }
+  .pp2-fab-icon svg {
+    display: block;
+  }
+  .pp2-fab.is-collapsed .pp2-fab-icon svg {
+    width: 22px;
+    height: 22px;
   }
   .pp2-fab-label,
   .pp2-fab-pct {
@@ -1000,7 +1011,7 @@ $pp2LanguageLevelLegacy = gig_profile_v2_language_level_legacy_aliases();
 
 <!-- FAB Lengkapi Profil (V2). Mode live tidak menampilkan preset 7/8. -->
 <button type="button" class="pp2-fab" id="pp2FabBtn" title="Buka pertanyaan pelengkapan profil" aria-label="Lengkapi Profil">
-  <span class="pp2-fab-icon" aria-hidden="true">✨</span>
+  <span class="pp2-fab-icon" id="pp2FabIcon" aria-hidden="true"></span>
   <span class="pp2-fab-label">Lengkapi Profil</span>
   <span class="pp2-fab-pct" id="pp2FabPct"><?php echo !empty($pp2LiveMode) ? '0%' : '88%'; ?></span>
 </button>
@@ -2038,6 +2049,8 @@ window.PP2_LIVE = {
       book: '<svg width="' + s + '" height="' + s + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>',
       globe: '<svg width="' + s + '" height="' + s + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>',
       sparkle: '<svg width="' + s + '" height="' + s + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>',
+      sparkles: '<svg width="' + s + '" height="' + s + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z"/><path d="M20 2v4"/><path d="M22 4h-4"/><circle cx="4" cy="20" r="2"/></svg>',
+      userRoundPen: '<svg width="' + s + '" height="' + s + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 21a8 8 0 0 1 10.821-7.487"/><path d="M21.378 16.626a1 1 0 0 0-3.004-3.004l-4.01 4.012a2 2 0 0 0-.506.854l-.837 2.87a.5.5 0 0 0 .62.62l2.87-.837a2 2 0 0 0 .854-.506z"/><circle cx="10" cy="8" r="5"/></svg>',
       shuffle: '<svg width="' + s + '" height="' + s + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/><polyline points="21 16 21 21 16 21"/><line x1="15" y1="15" x2="21" y2="21"/><line x1="4" y1="4" x2="9" y2="9"/></svg>',
       save: '<svg width="' + s + '" height="' + s + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>',
       checkCircle: '<svg width="' + s + '" height="' + s + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>',
@@ -2099,6 +2112,7 @@ window.PP2_LIVE = {
   // 7. DOM REFERENCES & RENDER PIPELINE
   // ===========================================================================
   var fabBtn = document.getElementById('pp2FabBtn');
+  var fabIconEl = document.getElementById('pp2FabIcon');
   var fabPct = document.getElementById('pp2FabPct');
   var popup = document.getElementById('pp2Popup');
   var headerEl = document.getElementById('pp2Header');
@@ -3785,9 +3799,16 @@ window.PP2_LIVE = {
     }
   }
 
+  function renderFabIcon(collapsed) {
+    if (!fabIconEl) return;
+    var iconSize = collapsed ? 22 : 18;
+    fabIconEl.innerHTML = iconSvg(collapsed ? 'userRoundPen' : 'sparkles', iconSize);
+  }
+
   function applyFabCollapsedClass(collapsed) {
     fabCollapsed = Boolean(collapsed);
     fabBtn.classList.toggle('is-collapsed', fabCollapsed);
+    renderFabIcon(fabCollapsed);
     fabBtn.setAttribute('aria-label', 'Lengkapi Profil');
     fabBtn.setAttribute('title', fabCollapsed ? 'Lengkapi Profil' : 'Buka pertanyaan pelengkapan profil');
   }
@@ -3840,6 +3861,8 @@ window.PP2_LIVE = {
 
     applyFabCollapsedClass(fabCollapsed);
   }
+
+  renderFabIcon(false);
 
   fabBtn.addEventListener('click', function () {
     if (state.quotaReached || (liveMode && !state.serverQuestion)) return;
