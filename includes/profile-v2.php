@@ -29,6 +29,38 @@ function gig_profile_v2_language_levels(): array
     ];
 }
 
+/** Daftar bahasa untuk formulir Bahasa (Profil & Pop-up Progressive Profiling). */
+function gig_profile_v2_language_options(): array
+{
+    return [
+        'العربية (Bahasa Arab)',
+        'Čeština (Bahasa Ceko)',
+        'Dansk (Bahasa Denmark)',
+        'Deutsch (Bahasa Jerman)',
+        'English (Bahasa Inggris)',
+        'Español (Bahasa Spanyol)',
+        'Français (Bahasa Prancis)',
+        'हिंदी (Bahasa Hindi)',
+        'Bahasa Indonesia',
+        'Italiano (Bahasa Italia)',
+        '日本語 (Bahasa Jepang)',
+        '한국어 (Bahasa Korea)',
+        'Bahasa Malaysia',
+        'Nederlands (Bahasa Belanda)',
+        'Norsk (Bahasa Norwegia)',
+        'Polski (Bahasa Polandia)',
+        'Português (Bahasa Portugis)',
+        'Română (Bahasa Romania)',
+        'Русский (Bahasa Rusia)',
+        'Svenska (Bahasa Swedia)',
+        'ภาษาไทย (Bahasa Thailand)',
+        'Tagalog (Bahasa Tagalog)',
+        'Türkçe (Bahasa Turki)',
+        '简体中文 (Mandarin Sederhana)',
+        '正體中文 (Mandarin Tradisional)',
+    ];
+}
+
 /** Label tersimpan lama => label kanonik (hanya untuk tampilan/form; tidak mengubah DB). */
 function gig_profile_v2_language_level_legacy_aliases(): array
 {

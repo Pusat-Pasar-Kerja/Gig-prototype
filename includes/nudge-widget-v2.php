@@ -21,6 +21,7 @@ gig_profile_v2_location_picker_assets();
 gig_profile_v2_education_rules_assets();
 $pp2LanguageLevels = gig_profile_v2_language_levels();
 $pp2LanguageLevelLegacy = gig_profile_v2_language_level_legacy_aliases();
+$pp2LanguageOptions = gig_profile_v2_language_options();
 ?>
 <style>
   /* =========================================================================
@@ -622,6 +623,89 @@ $pp2LanguageLevelLegacy = gig_profile_v2_language_level_legacy_aliases();
     color: #64748b;
   }
 
+  .pp2-lang-combo .pp2-combo-menu.pp2-lang-menu {
+    max-height: none;
+    padding: 0;
+    overflow: hidden;
+    display: none;
+  }
+  .pp2-lang-combo .pp2-combo-menu.pp2-lang-menu.is-open {
+    display: flex;
+    flex-direction: column;
+  }
+  .pp2-lang-trigger {
+    width: 100%;
+    min-height: 42px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 10px 12px;
+    border: 1px solid #cbd5e1;
+    border-radius: 10px;
+    background: #fff;
+    font: inherit;
+    font-size: 0.86rem;
+    text-align: left;
+    cursor: pointer;
+    color: #0f172a;
+  }
+  .pp2-lang-trigger:hover { border-color: #0ea5e9; }
+  .pp2-lang-trigger:focus-visible {
+    outline: 2px solid #0ea5e9;
+    outline-offset: 2px;
+  }
+  .pp2-lang-trigger-label.is-placeholder {
+    color: #94a3b8;
+    font-weight: 500;
+  }
+  .pp2-lang-trigger-label:not(.is-placeholder) {
+    font-weight: 600;
+  }
+  .pp2-lang-trigger-chevron {
+    color: #64748b;
+    font-size: 1.2rem;
+    line-height: 1;
+    transform: rotate(90deg);
+    flex-shrink: 0;
+  }
+  .pp2-lang-search-wrap {
+    padding: 8px;
+    border-bottom: 1px solid #e2e8f0;
+    flex: 0 0 auto;
+  }
+  .pp2-lang-search-wrap .pp2-lang-search {
+    width: 100%;
+    box-sizing: border-box;
+    min-height: 38px;
+    padding: 8px 10px;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    font: inherit;
+    font-size: 0.84rem;
+  }
+  .pp2-lang-options {
+    max-height: 220px;
+    overflow-y: auto;
+    padding: 4px 0 6px;
+  }
+  .pp2-lang-option {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 8px 12px;
+    cursor: pointer;
+    font-size: 0.82rem;
+    color: #0f172a;
+    line-height: 1.35;
+  }
+  .pp2-lang-option:hover { background: #f8fafc; }
+  .pp2-lang-option input {
+    margin: 3px 0 0;
+    accent-color: #2563eb;
+    flex-shrink: 0;
+  }
+
   /* Location Hierarchy Box */
   .pp2-loc-box {
     border: 1px solid #e2e8f0;
@@ -1217,19 +1301,7 @@ window.PP2_LIVE = {
     return legacy[level] || level;
   }
 
-  // Bahasa contoh / preview (menggabungkan yang ada di profil.php + contoh umum)
-  var LANGUAGE_OPTIONS_PREVIEW = [
-    'Bahasa Indonesia',
-    'English (Bahasa Inggris)',
-    'Mandarin (Bahasa Mandarin)',
-    'Bahasa Jepang',
-    'Bahasa Korea',
-    'Bahasa Arab',
-    'Bahasa Jerman',
-    'Bahasa Prancis',
-    'Bahasa Jawa',
-    'Bahasa Sunda'
-  ];
+  var LANGUAGE_OPTIONS = <?php echo json_encode($pp2LanguageOptions, JSON_UNESCAPED_UNICODE); ?>;
 
   var SAMPLE_SCHOOLS = [
     'Universitas Bung Karno',
@@ -2551,10 +2623,18 @@ window.PP2_LIVE = {
       }
       html += '<div class="pp2-inner-card">' +
         '<div class="pp2-field">' +
-          '<label class="pp2-label" for="pp2LangSearch">Bahasa <span class="pp2-req">*</span></label>' +
-          '<div class="pp2-combo" data-combo="pp2LangSearch">' +
-            '<input type="text" class="pp2-input" id="pp2LangSearch" value="' + esc(d.language || '') + '" placeholder="Cari nama bahasa (mis. Inggris, Mandarin)..." autocomplete="off" />' +
-            '<div class="pp2-combo-menu" id="pp2LangSearchMenu"></div>' +
+          '<label class="pp2-label" for="pp2LangTrigger">Bahasa <span class="pp2-req">*</span></label>' +
+          '<div class="pp2-combo pp2-lang-combo" data-combo="pp2LangSearch">' +
+            '<button type="button" class="pp2-lang-trigger" id="pp2LangTrigger" aria-haspopup="listbox" aria-expanded="false">' +
+              '<span class="pp2-lang-trigger-label' + (d.language ? '' : ' is-placeholder') + '" id="pp2LangTriggerLabel">' + esc(d.language || 'Pilih Bahasa') + '</span>' +
+              '<span class="pp2-lang-trigger-chevron" aria-hidden="true">&#8250;</span>' +
+            '</button>' +
+            '<div class="pp2-combo-menu pp2-lang-menu" id="pp2LangSearchMenu" role="listbox">' +
+              '<div class="pp2-lang-search-wrap">' +
+                '<input type="text" class="pp2-lang-search" id="pp2LangSearch" placeholder="Pilih Bahasa" autocomplete="off" aria-label="Cari bahasa" />' +
+              '</div>' +
+              '<div class="pp2-lang-options" id="pp2LangOptions"></div>' +
+            '</div>' +
           '</div>' +
         '</div>' +
         '<div class="pp2-field">' +
@@ -3252,6 +3332,93 @@ window.PP2_LIVE = {
     });
   }
 
+  function setupLanguagePicker(options, currentVal, onSelect) {
+    var trigger = document.getElementById('pp2LangTrigger');
+    var triggerLabel = document.getElementById('pp2LangTriggerLabel');
+    var menu = document.getElementById('pp2LangSearchMenu');
+    var search = document.getElementById('pp2LangSearch');
+    var list = document.getElementById('pp2LangOptions');
+    var root = trigger ? trigger.closest('.pp2-lang-combo') : null;
+    if (!trigger || !menu || !search || !list || !root) return;
+
+    var selected = String(currentVal || '').trim();
+
+    function closeMenu() {
+      menu.classList.remove('is-open');
+      trigger.setAttribute('aria-expanded', 'false');
+    }
+
+    function openMenu() {
+      menu.classList.add('is-open');
+      trigger.setAttribute('aria-expanded', 'true');
+      search.value = '';
+      rebuildList();
+      setTimeout(function () { search.focus(); }, 0);
+    }
+
+    function applySelected(val) {
+      selected = String(val || '').trim();
+      if (triggerLabel) {
+        if (selected) {
+          triggerLabel.textContent = selected;
+          triggerLabel.classList.remove('is-placeholder');
+        } else {
+          triggerLabel.textContent = 'Pilih Bahasa';
+          triggerLabel.classList.add('is-placeholder');
+        }
+      }
+      onSelect(selected);
+      rebuildList();
+    }
+
+    function rebuildList() {
+      var q = (search.value || '').trim().toLowerCase();
+      var opts = (options || []).slice();
+      if (selected && opts.indexOf(selected) === -1) {
+        opts.unshift(selected);
+      }
+      var filtered = opts.filter(function (o) {
+        return !q || String(o).toLowerCase().indexOf(q) !== -1;
+      });
+      var html = '';
+      filtered.forEach(function (opt) {
+        var safe = esc(opt);
+        html += '<label class="pp2-lang-option">' +
+          '<input type="radio" name="pp2LangRadio" value="' + safe + '"' + (opt === selected ? ' checked' : '') + ' />' +
+          '<span>' + safe + '</span></label>';
+      });
+      if (!html) {
+        html = '<div class="pp2-combo-empty">Tidak ada bahasa yang cocok.</div>';
+      }
+      list.innerHTML = html;
+      list.querySelectorAll('input[type="radio"]').forEach(function (radio) {
+        radio.addEventListener('change', function () {
+          applySelected(radio.value);
+          closeMenu();
+          search.value = '';
+        });
+      });
+    }
+
+    trigger.addEventListener('click', function () {
+      if (menu.classList.contains('is-open')) closeMenu();
+      else openMenu();
+    });
+    search.addEventListener('input', rebuildList);
+    search.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape') closeMenu();
+    });
+    if (!root.__pp2LangOutsideBound) {
+      root.__pp2LangOutsideBound = true;
+      document.addEventListener('mousedown', function (e) {
+        if (!menu.classList.contains('is-open')) return;
+        if (!root.contains(e.target)) closeMenu();
+      });
+    }
+
+    applySelected(selected);
+  }
+
   function updateLocationDisplay(d) {
     var loc = draftToLocState(d);
     if (window.GigPv2LocationPicker && loc.location_type === 'Luar Negeri') {
@@ -3598,9 +3765,9 @@ window.PP2_LIVE = {
     }
 
     if (key === 'language') {
-      setupCombo('pp2LangSearch', LANGUAGE_OPTIONS_PREVIEW, d.language, function (val) {
+      setupLanguagePicker(LANGUAGE_OPTIONS, d.language, function (val) {
         d.language = val;
-      }, false);
+      });
       var lSel = document.getElementById('pp2LangLevel');
       if (lSel) lSel.addEventListener('change', function () { d.level = lSel.value; });
     }

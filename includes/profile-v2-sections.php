@@ -462,7 +462,7 @@ $pv2Doc = static function (array $row): string {
         <div class="pv2-field"><label>Keahlian</label><input class="pv2-control" name="skill_name" data-field="skill_name" list="pv2SkillList" placeholder="Contoh: teliti, Figma, UI/UX" /></div>
       </div>
       <div data-pv2-panel="language" hidden>
-        <div class="pv2-field"><label>Bahasa</label><input class="pv2-control" name="language_name" data-field="language_name" list="pv2LanguageList" placeholder="Cari nama bahasa (mis. Inggris, Mandarin)" /></div>
+        <div class="pv2-field"><label>Bahasa</label><input class="pv2-control" name="language_name" data-field="language_name" list="pv2LanguageList" placeholder="Pilih Bahasa" /></div>
         <div class="pv2-field"><label>Tingkat kemahiran</label>
           <select class="pv2-control" name="language_level" data-field="language_level"><option value="">-- Pilih Tingkat Kemahiran --</option><?php echo $pv2Opt(gig_profile_v2_language_levels()); ?></select>
         </div>
@@ -525,7 +525,7 @@ $pv2Doc = static function (array $row): string {
         </div>
       </div>
       <datalist id="pv2LanguageList">
-        <?php foreach (['Bahasa Indonesia', 'English (Bahasa Inggris)', 'Mandarin (Bahasa Mandarin)', 'Bahasa Jepang', 'Bahasa Korea', 'Bahasa Arab', 'Bahasa Jerman', 'Bahasa Prancis', 'Bahasa Jawa', 'Bahasa Sunda'] as $pv2Lang): ?>
+        <?php foreach (gig_profile_v2_language_options() as $pv2Lang): ?>
           <option value="<?php echo htmlspecialchars($pv2Lang, ENT_QUOTES, 'UTF-8'); ?>"></option>
         <?php endforeach; ?>
       </datalist>
