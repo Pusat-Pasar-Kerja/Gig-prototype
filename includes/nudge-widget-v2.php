@@ -2551,7 +2551,7 @@ window.PP2_LIVE = {
       }
       html += '<div class="pp2-inner-card">' +
         '<div class="pp2-field">' +
-          '<label class="pp2-label" for="pp2LangSearch">Bahasa <span class="pp2-req">*</span> <span class="pp2-preview-tag">Data Contoh / Preview</span></label>' +
+          '<label class="pp2-label" for="pp2LangSearch">Bahasa <span class="pp2-req">*</span></label>' +
           '<div class="pp2-combo" data-combo="pp2LangSearch">' +
             '<input type="text" class="pp2-input" id="pp2LangSearch" value="' + esc(d.language || '') + '" placeholder="Cari nama bahasa (mis. Inggris, Mandarin)..." autocomplete="off" />' +
             '<div class="pp2-combo-menu" id="pp2LangSearchMenu"></div>' +
