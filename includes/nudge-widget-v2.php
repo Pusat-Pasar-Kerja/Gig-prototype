@@ -31,7 +31,12 @@ $pp2LanguageLevelLegacy = gig_profile_v2_language_level_legacy_aliases();
     z-index: 1090;
     display: none;
     align-items: center;
+    justify-content: center;
     gap: 10px;
+    box-sizing: border-box;
+    max-width: 22rem;
+    overflow: hidden;
+    white-space: nowrap;
     background: linear-gradient(135deg, #09b8a7 0%, #0ea5e9 100%);
     color: #ffffff;
     border: none;
@@ -42,7 +47,16 @@ $pp2LanguageLevelLegacy = gig_profile_v2_language_level_legacy_aliases();
     font-weight: 800;
     cursor: pointer;
     box-shadow: 0 10px 25px rgba(14, 165, 233, 0.35);
-    transition: transform 0.18s ease, box-shadow 0.18s ease;
+    transition:
+      max-width 0.3s ease,
+      width 0.3s ease,
+      height 0.3s ease,
+      min-height 0.3s ease,
+      padding 0.3s ease,
+      gap 0.3s ease,
+      border-radius 0.3s ease,
+      transform 0.18s ease,
+      box-shadow 0.18s ease;
   }
   .pp2-fab.is-visible {
     display: inline-flex;
@@ -51,12 +65,43 @@ $pp2LanguageLevelLegacy = gig_profile_v2_language_level_legacy_aliases();
     transform: translateY(-2px);
     box-shadow: 0 14px 30px rgba(14, 165, 233, 0.45);
   }
+  .pp2-fab-icon {
+    flex-shrink: 0;
+    line-height: 1;
+  }
+  .pp2-fab-label,
+  .pp2-fab-pct {
+    transition: opacity 0.3s ease, max-width 0.3s ease, padding 0.3s ease, margin 0.3s ease;
+  }
+  .pp2-fab-label {
+    max-width: 12rem;
+  }
   .pp2-fab-pct {
     background: rgba(255, 255, 255, 0.24);
     padding: 2px 9px;
     border-radius: 999px;
     font-size: 0.75rem;
     font-weight: 800;
+    max-width: 4.5rem;
+  }
+  .pp2-fab.is-collapsed {
+    width: 52px;
+    height: 52px;
+    min-width: 52px;
+    min-height: 52px;
+    max-width: 52px;
+    padding: 0;
+    gap: 0;
+    border-radius: 50%;
+  }
+  .pp2-fab.is-collapsed .pp2-fab-label,
+  .pp2-fab.is-collapsed .pp2-fab-pct {
+    opacity: 0;
+    max-width: 0;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    pointer-events: none;
   }
 
   .pp2-popup {
@@ -934,6 +979,14 @@ $pp2LanguageLevelLegacy = gig_profile_v2_language_level_legacy_aliases();
     .pp2-fab {
       right: 12px;
       bottom: 14px;
+      max-width: calc(100vw - 24px);
+    }
+    .pp2-fab.is-collapsed {
+      width: 48px;
+      height: 48px;
+      min-width: 48px;
+      min-height: 48px;
+      max-width: 48px;
     }
     .pp2-field-row,
     .pp2-field-row-wide,
@@ -946,8 +999,9 @@ $pp2LanguageLevelLegacy = gig_profile_v2_language_level_legacy_aliases();
 </style>
 
 <!-- FAB Lengkapi Profil (V2). Mode live tidak menampilkan preset 7/8. -->
-<button type="button" class="pp2-fab" id="pp2FabBtn" title="Buka pertanyaan pelengkapan profil">
-  <span>✨ Lengkapi Profil</span>
+<button type="button" class="pp2-fab" id="pp2FabBtn" title="Buka pertanyaan pelengkapan profil" aria-label="Lengkapi Profil">
+  <span class="pp2-fab-icon" aria-hidden="true">✨</span>
+  <span class="pp2-fab-label">Lengkapi Profil</span>
   <span class="pp2-fab-pct" id="pp2FabPct"><?php echo !empty($pp2LiveMode) ? '0%' : '88%'; ?></span>
 </button>
 
@@ -2070,6 +2124,7 @@ window.PP2_LIVE = {
     var canShowFab = state.showFab && !state.quotaReached;
     fabBtn.classList.toggle('is-visible', canShowFab);
     popup.classList.toggle('is-open', state.isOpen);
+    syncFabShapeAfterRender(canShowFab);
 
     if (state.screen === 'thanks') {
       var headerLeft = document.querySelector('.pp2-header-left');
@@ -3718,9 +3773,87 @@ window.PP2_LIVE = {
   // ===========================================================================
   // 11. FAB & CLOSE BUTTON BEHAVIOUR
   // ===========================================================================
+  var fabCollapsed = false;
+  var fabCollapseTimer = null;
+  var fabPopupWasOpen = false;
+  var FAB_COLLAPSE_DELAY_MS = 3000;
+
+  function cancelFabCollapseTimer() {
+    if (fabCollapseTimer !== null) {
+      clearTimeout(fabCollapseTimer);
+      fabCollapseTimer = null;
+    }
+  }
+
+  function applyFabCollapsedClass(collapsed) {
+    fabCollapsed = Boolean(collapsed);
+    fabBtn.classList.toggle('is-collapsed', fabCollapsed);
+    fabBtn.setAttribute('aria-label', 'Lengkapi Profil');
+    fabBtn.setAttribute('title', fabCollapsed ? 'Lengkapi Profil' : 'Buka pertanyaan pelengkapan profil');
+  }
+
+  function expandFabNow() {
+    cancelFabCollapseTimer();
+    applyFabCollapsedClass(false);
+  }
+
+  function scheduleFabCollapse() {
+    cancelFabCollapseTimer();
+    if (!state.showFab || state.quotaReached || state.isOpen || state.screen === 'thanks') {
+      applyFabCollapsedClass(false);
+      return;
+    }
+    applyFabCollapsedClass(false);
+    fabCollapseTimer = window.setTimeout(function () {
+      fabCollapseTimer = null;
+      if (!state.showFab || state.quotaReached || state.isOpen || state.screen === 'thanks') {
+        applyFabCollapsedClass(false);
+        return;
+      }
+      applyFabCollapsedClass(true);
+    }, FAB_COLLAPSE_DELAY_MS);
+  }
+
+  function syncFabShapeAfterRender(canShowFab) {
+    var popupJustClosed = fabPopupWasOpen && !state.isOpen;
+    fabPopupWasOpen = Boolean(state.isOpen);
+
+    if (!canShowFab) {
+      cancelFabCollapseTimer();
+      applyFabCollapsedClass(false);
+      return;
+    }
+
+    if (state.isOpen) {
+      expandFabNow();
+      return;
+    }
+
+    if (popupJustClosed) {
+      if (state.screen === 'thanks' || state.quotaReached) {
+        expandFabNow();
+        return;
+      }
+      scheduleFabCollapse();
+      return;
+    }
+
+    applyFabCollapsedClass(fabCollapsed);
+  }
+
   fabBtn.addEventListener('click', function () {
     if (state.quotaReached || (liveMode && !state.serverQuestion)) return;
+    if (fabCollapsed || fabBtn.classList.contains('is-collapsed')) {
+      expandFabNow();
+      state.isOpen = true;
+      logAction('Membuka kembali pertanyaan via FAB (pertanyaan & draft tetap sama)');
+      renderAll();
+      return;
+    }
     state.isOpen = !state.isOpen;
+    if (state.isOpen) {
+      expandFabNow();
+    }
     logAction(state.isOpen ? 'Membuka kembali pertanyaan via FAB (pertanyaan & draft tetap sama)' : 'Menutup pop-up via FAB');
     renderAll();
   });
@@ -3934,6 +4067,7 @@ window.PP2_LIVE = {
     window.addEventListener('pagehide', function () {
       livePageActive = false;
       cancelAutoPopup();
+      cancelFabCollapseTimer();
     });
   }
 
