@@ -2257,7 +2257,7 @@ window.PP2_LIVE = {
     var key = state.activeTarget;
     var showLocationType = fieldOpts.showLocationType !== undefined
       ? !!fieldOpts.showLocationType
-      : (key === 'education' || key === 'work_experience');
+      : (key === 'education' || key === 'work_experience' || key === 'training');
     if (window.GigPv2LocationPicker && typeof GigPv2LocationPicker.fieldHtml === 'function') {
       return GigPv2LocationPicker.fieldHtml('pp2LocFieldRoot', optional, false, { showLocationType: showLocationType });
     }
@@ -3720,7 +3720,7 @@ window.PP2_LIVE = {
         function (next) { applyLocStateToDraft(d, next); },
         {
           optional: state.activeTarget === 'education',
-          showLocationType: state.activeTarget === 'work_experience' || state.activeTarget === 'education',
+          showLocationType: state.activeTarget === 'work_experience' || state.activeTarget === 'education' || state.activeTarget === 'training',
           onChange: function (next) { applyLocStateToDraft(d, next); }
         }
       );

@@ -613,8 +613,9 @@ $pv2Doc = static function (array $row): string {
   function refreshLocation(row, target) {
     pv2LocState = readLocFromRow(row);
     var locHint = document.getElementById('pv2LocHint');
+    var showLocType = target === 'work_experience' || target === 'education' || target === 'training';
     if (locHint) {
-      locHint.textContent = (target === 'work_experience' || target === 'education')
+      locHint.textContent = showLocType
         ? 'Pilih tipe lokasi, lalu lengkapi wilayah Indonesia atau negara untuk lokasi luar negeri.'
         : 'Wilayah administratif Indonesia (Kemendagri) — pilih bertingkat dalam satu field.';
     }
@@ -627,7 +628,7 @@ $pv2Doc = static function (array $row): string {
       function (next) { pv2LocState = next; },
       {
         optional: optional,
-        showLocationType: target === 'work_experience' || target === 'education',
+        showLocationType: showLocType,
         onChange: function (next) { pv2LocState = next; }
       }
     );
