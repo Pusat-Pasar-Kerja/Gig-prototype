@@ -354,7 +354,7 @@ $pv2Doc = static function (array $row): string {
             </div>
             <div class="training-provider"><?php echo htmlspecialchars((string)($row['issuer_name'] ?? ''), ENT_QUOTES, 'UTF-8'); ?></div>
             <?php if (!empty($row['score_value'])): ?><div class="exp-period">Nilai <?php echo htmlspecialchars((string)$row['score_value'], ENT_QUOTES, 'UTF-8'); ?></div><?php endif; ?>
-            <?php if (!empty($row['issue_year'])): ?><div class="exp-period">Dimulai <?php echo htmlspecialchars(trim((string)($row['issue_month'] ?? '') . ' ' . (string)$row['issue_year']), ENT_QUOTES, 'UTF-8'); ?><?php if (!empty($row['expiry_year'])): ?>, berlaku sampai <?php echo htmlspecialchars(trim((string)($row['expiry_month'] ?? '') . ' ' . (string)$row['expiry_year']), ENT_QUOTES, 'UTF-8'); ?><?php endif; ?></div><?php endif; ?>
+            <?php if (!empty($row['issue_year'])): ?><div class="exp-period">Dikeluarkan <?php echo htmlspecialchars(trim((string)($row['issue_month'] ?? '') . ' ' . (string)$row['issue_year']), ENT_QUOTES, 'UTF-8'); ?><?php if (!empty($row['expiry_year'])): ?>, berlaku sampai <?php echo htmlspecialchars(trim((string)($row['expiry_month'] ?? '') . ' ' . (string)$row['expiry_year']), ENT_QUOTES, 'UTF-8'); ?><?php endif; ?></div><?php endif; ?>
             <?php echo $pv2Doc($row); ?>
             <?php $pv2Gap($row); ?>
           </div>
@@ -507,7 +507,7 @@ $pv2Doc = static function (array $row): string {
         <div class="pv2-field"><label>Program sertifikasi</label><input class="pv2-control" name="program_name" data-field="program_name" /></div>
         <div class="pv2-field"><label>Lembaga sertifikasi</label><input class="pv2-control" name="issuer_name" data-field="issuer_name" /></div>
         <div class="pv2-field"><label>Nilai (opsional)</label><input class="pv2-control" name="score_value" data-field="score_value" inputmode="decimal" /></div>
-        <?php echo $pv2MonthYearField('Tanggal dimulai', 'issue_month', 'issue_year'); ?>
+        <?php echo $pv2MonthYearField('Tanggal dikeluarkan', 'issue_month', 'issue_year'); ?>
         <?php echo $pv2MonthYearField('Tanggal berakhir (opsional)', 'expiry_month', 'expiry_year'); ?>
       </div>
       <div data-pv2-panel="achievement" hidden>

@@ -934,7 +934,7 @@ function gig_profile_v2_validate(string $target, array $input, array $file): ?st
             return 'Lembaga sertifikasi wajib diisi.';
         }
         if (!in_array(gig_profile_v2_text($input, 'issue_month'), $months, true) || !$yearOk(gig_profile_v2_text($input, 'issue_year'), true)) {
-            return 'Tanggal dimulai (bulan dan tahun) wajib diisi.';
+            return 'Tanggal dikeluarkan (bulan dan tahun) wajib diisi.';
         }
         if (gig_profile_v2_cert_expiry_touched($input) && !gig_profile_v2_cert_expiry_complete($input)) {
             return 'Jika diisi, tanggal berakhir (bulan dan tahun) harus lengkap.';
@@ -945,7 +945,7 @@ function gig_profile_v2_validate(string $target, array $input, array $file): ?st
             }
             $order = gig_profile_v2_period_order($input, 'issue_month', 'issue_year', 'expiry_month', 'expiry_year');
             if ($order !== null) {
-                return 'Tanggal berakhir tidak boleh lebih kecil dari tanggal dimulai.';
+                return 'Tanggal berakhir tidak boleh lebih kecil dari tanggal dikeluarkan.';
             }
         }
     }

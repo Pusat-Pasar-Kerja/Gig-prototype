@@ -2355,7 +2355,7 @@ window.PP2_LIVE = {
       var cList = state.profile.certification || [];
       var cIdx = getSelectedVerifyEntryIndex('certification');
       var c = cList[cIdx] || {};
-      var cPeriod = 'Dimulai: ' + (c.issueMonth ? c.issueMonth + ' ' : '') + (c.issueYear || '-');
+      var cPeriod = 'Dikeluarkan: ' + (c.issueMonth ? c.issueMonth + ' ' : '') + (c.issueYear || '-');
       if (c.expiryMonth || c.expiryYear) {
         cPeriod += ' &bull; Berlaku s.d. ' + (c.expiryMonth ? c.expiryMonth + ' ' : '') + (c.expiryYear || '');
       }
@@ -2624,8 +2624,8 @@ window.PP2_LIVE = {
       } else {
         html += '<div class="pp2-inner-card">' +
           '<div class="pp2-inner-title">Tanggal &amp; Dokumen</div>' +
-          '<div class="pp2-inner-sub">Lengkapi tanggal dimulai, tanggal berakhir (opsional), dan dokumen sertifikasi.</div>' +
-          buildMonthYearHtml('Tanggal dimulai', 'pp2CertIssueM', 'pp2CertIssueY', d.issueMonth, d.issueYear, true, false, false) +
+          '<div class="pp2-inner-sub">Lengkapi tanggal dikeluarkan, tanggal berakhir (opsional), dan dokumen sertifikasi.</div>' +
+          buildMonthYearHtml('Tanggal dikeluarkan', 'pp2CertIssueM', 'pp2CertIssueY', d.issueMonth, d.issueYear, true, false, false) +
           buildMonthYearHtml('Tanggal berakhir (opsional)', 'pp2CertExpM', 'pp2CertExpY', d.expiryMonth, d.expiryYear, false, false, false) +
           renderCertificationDocsHtml(d, liveMode ? 'Berkas diunggah ke profil. JPG, JPEG, PNG, atau PDF, maksimal 5 MB.' : 'Format: JPG/JPEG/PNG/PDF, maksimal 5 MB (Simulasi lokal, tidak diunggah ke server).') +
         '</div>';
@@ -2868,7 +2868,7 @@ window.PP2_LIVE = {
           }
         }
       } else if (state.step === 2) {
-        if (!d.issueMonth || !d.issueYear) return 'Tanggal dimulai (bulan dan tahun) wajib diisi.';
+        if (!d.issueMonth || !d.issueYear) return 'Tanggal dikeluarkan (bulan dan tahun) wajib diisi.';
         if ((d.expiryMonth && !d.expiryYear) || (!d.expiryMonth && d.expiryYear)) {
           return 'Jika diisi, tanggal berakhir (bulan dan tahun) harus lengkap.';
         }
