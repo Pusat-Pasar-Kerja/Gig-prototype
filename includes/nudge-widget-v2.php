@@ -1670,10 +1670,30 @@ window.PP2_LIVE = {
     return summary ? verifyTpl.replace('{value}', summary) : verifyTpl;
   }
 
+  function legacySourceRefSuffix(legacyKey) {
+    var lk = String(legacyKey || '').trim();
+    if (!lk || lk === 'legacy') return 'legacy';
+    var safe = lk.replace(/[^a-zA-Z0-9_-]+/g, '');
+    return safe ? ('legacy:' + safe) : 'legacy';
+  }
+
+  function recordRefForEntry(key, entry) {
+    if (!entry) return '';
+    var entryId = Number(entry.id || 0);
+    if (entryId > 0) return key + ':' + entryId;
+    var legacyKey = entry.legacy_key || entry.legacyKey || '';
+    if (!legacyKey) return '';
+    if (key === 'marital_status') return 'marital_status:legacy';
+    if (key === 'skills') return 'skills:legacy';
+    return key + ':' + legacySourceRefSuffix(legacyKey);
+  }
+
   function liveRecordRef(key) {
     if (key === 'marital_status') {
       var maritalId = Number(state.profile.marital_id || 0);
-      return maritalId > 0 ? ('marital_status:' + maritalId) : '';
+      if (maritalId > 0) return 'marital_status:' + maritalId;
+      var maritalVal = (state.profile.marital_status || '').trim();
+      return maritalVal ? 'marital_status:legacy' : '';
     }
     if (key === 'skills') {
       var refs = Array.isArray(state.profile.skill_refs) ? state.profile.skill_refs : [];
@@ -1681,13 +1701,14 @@ window.PP2_LIVE = {
       refs.forEach(function (item) {
         if (!found && Number(item && item.id) > 0) found = item;
       });
-      return found ? ('skills:' + found.id) : '';
+      if (found) return 'skills:' + found.id;
+      var skillList = state.profile.skills || [];
+      return skillList.length > 0 ? 'skills:legacy' : '';
     }
     var list = state.profile[key];
     if (!Array.isArray(list) || list.length === 0) return '';
     var entry = list[getSelectedVerifyEntryIndex(key)] || list[0];
-    var entryId = Number(entry && entry.id || 0);
-    return entryId > 0 ? (key + ':' + entryId) : '';
+    return recordRefForEntry(key, entry);
   }
 
   function currentQuestionIdentity() {
@@ -1722,9 +1743,9 @@ window.PP2_LIVE = {
     TARGET_KEYS.forEach(function (k) {
       if (!isTargetFilled(k)) return;
       if (k === 'skills') {
-        var skillRef = liveMode ? liveRecordRef(k) : '';
+        var skillRef = liveMode ? liveRecordRef(k) : 'skills:legacy';
         if (liveMode && skillRef === '') return;
-        choices.push({ key: k, sourceRef: skillRef, identity: 'verify:skills', index: 0 });
+        choices.push({ key: k, sourceRef: skillRef, identity: 'verify:' + (skillRef || 'skills'), index: 0 });
         return;
       }
       if (k === 'marital_status') {
@@ -1736,13 +1757,21 @@ window.PP2_LIVE = {
       var list = state.profile[k];
       if (!Array.isArray(list) || list.length === 0) return;
       list.forEach(function (entry, index) {
-        var id = Number(entry && entry.id || 0);
-        if (liveMode && id <= 0) return;
-        var ref = id > 0 ? (k + ':' + id) : '';
+        var ref = liveMode ? recordRefForEntry(k, entry) : (Number(entry && entry.id || 0) > 0 ? (k + ':' + entry.id) : ('verify:' + k + ':' + index));
+        if (liveMode) {
+          if (!ref) return;
+          choices.push({
+            key: k,
+            sourceRef: ref,
+            identity: 'verify:' + ref,
+            index: index
+          });
+          return;
+        }
         choices.push({
           key: k,
           sourceRef: ref,
-          identity: liveMode ? ('verify:' + ref) : ('verify:' + k + ':' + index),
+          identity: 'verify:' + k + ':' + index,
           index: index
         });
       });
@@ -1788,8 +1817,8 @@ window.PP2_LIVE = {
     if (!question || !CATALOG[question.target_key]) return false;
     var mode = question.mode === 'verify' ? 'verify' : 'new';
     if (mode !== state.activeMode || question.target_key !== state.activeTarget) return false;
-    if (mode === 'new' || question.target_key === 'skills') return true;
-    var currentRef = (state.serverQuestion && state.serverQuestion.source_ref) || '';
+    if (mode === 'new') return true;
+    var currentRef = (state.serverQuestion && state.serverQuestion.source_ref) || liveRecordRef(state.activeTarget) || '';
     return String(question.source_ref || '') === String(currentRef || '');
   }
 
@@ -2978,6 +3007,12 @@ window.PP2_LIVE = {
       var draftLive = cloneDeep(getActiveDraft());
       var fields = { scope: 'v2', action_type: 'save', target_key: keyLive };
       if (state.isEditingExisting && draftLive.id) fields.entry_id = draftLive.id;
+      if (state.serverQuestion && state.serverQuestion.source_ref) {
+        fields.source_ref = state.serverQuestion.source_ref;
+      } else if (state.isEditingExisting) {
+        var editRef = liveRecordRef(keyLive);
+        if (editRef) fields.source_ref = editRef;
+      }
       Object.keys(draftLive).forEach(function (field) {
         if (field === 'id' || field === 'documentPath' || field === 'documentSize') return;
         var value = draftLive[field];

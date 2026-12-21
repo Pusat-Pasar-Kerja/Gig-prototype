@@ -453,8 +453,10 @@ function gig_profile_v2_completion(array $validRows): array
 function gig_profile_v2_widget_entry(string $target, array $row): array
 {
     $text = static fn(string $key): string => trim((string)($row[$key] ?? ''));
+    $legacyKey = (int)($row['id'] ?? 0) > 0 ? '' : trim((string)($row['legacy_key'] ?? ''));
     $base = [
         'id' => (int)$row['id'],
+        'legacy_key' => $legacyKey,
         'documentName' => $text('document_name'),
         'documentSize' => (int)($row['document_size'] ?? 0),
         'documentPath' => $text('document_path'),
@@ -978,7 +980,12 @@ function gig_profile_v2_verify_meta_key(int $userId, string $sourceRef): string
     if ($parsed === null || $userId <= 0) {
         return '';
     }
-    return 'pp_vrfy_' . $userId . '_' . $parsed['target'] . '_' . $parsed['id'];
+    if (($parsed['id'] ?? 0) > 0) {
+        return 'pp_vrfy_' . $userId . '_' . $parsed['target'] . '_' . $parsed['id'];
+    }
+    $token = str_replace(':', '_', preg_replace('/[^a-zA-Z0-9:_-]+/', '', $sourceRef));
+
+    return 'pp_vrfy_' . $userId . '_' . $token;
 }
 
 function gig_profile_v2_profiling_meta_storage_ready(?PDO $pdo): bool
@@ -1094,12 +1101,185 @@ function gig_profile_v2_source_ref(string $target, int $id): string
     return $target . ':' . $id;
 }
 
+/** @return list<string> */
+function gig_profile_v2_source_ref_targets(): array
+{
+    return gig_profile_v2_targets();
+}
+
+function gig_profile_v2_legacy_source_ref_token(string $legacyKey): string
+{
+    $legacyKey = trim($legacyKey);
+    if ($legacyKey === '' || $legacyKey === 'legacy') {
+        return 'legacy';
+    }
+    $safe = preg_replace('/[^a-zA-Z0-9_-]+/', '', $legacyKey);
+
+    return 'legacy' . ($safe !== '' ? ':' . $safe : '');
+}
+
+function gig_profile_v2_source_ref_for_row(string $target, array $row): string
+{
+    if (!in_array($target, gig_profile_v2_targets(), true)) {
+        return '';
+    }
+    $id = (int)($row['id'] ?? 0);
+    if ($id > 0) {
+        return gig_profile_v2_source_ref($target, $id);
+    }
+    $legacyKey = trim((string)($row['legacy_key'] ?? ''));
+    if ($legacyKey === '') {
+        return '';
+    }
+    if ($target === 'skills') {
+        return 'skills:legacy';
+    }
+    if ($target === 'marital_status') {
+        return 'marital_status:legacy';
+    }
+
+    return $target . ':' . gig_profile_v2_legacy_source_ref_token($legacyKey);
+}
+
 function gig_profile_v2_parse_source_ref(string $ref): ?array
 {
-    if (!preg_match('/^(marital_status|certification|achievement|language|education|training|work_experience|skills):([1-9][0-9]*)$/', $ref, $match)) {
+    $ref = trim($ref);
+    if ($ref === '') {
         return null;
     }
-    return ['target' => $match[1], 'id' => (int)$match[2]];
+    $targets = implode('|', array_map(static fn(string $t): string => preg_quote($t, '/'), gig_profile_v2_source_ref_targets()));
+    if (preg_match('/^(' . $targets . '):([1-9][0-9]*)$/', $ref, $match)) {
+        return ['target' => $match[1], 'id' => (int)$match[2], 'legacy_key' => ''];
+    }
+    if (preg_match('/^(' . $targets . '):legacy(?::([a-zA-Z0-9_-]+))?$/', $ref, $match)) {
+        return [
+            'target' => $match[1],
+            'id' => 0,
+            'legacy_key' => (string)($match[2] ?? 'legacy'),
+        ];
+    }
+
+    return null;
+}
+
+function gig_profile_v2_user_owns_source_ref(PDO $pdo, int $userId, string $ref): bool
+{
+    $parsed = gig_profile_v2_parse_source_ref($ref);
+    if ($parsed === null || $userId <= 0) {
+        return false;
+    }
+    $target = (string)$parsed['target'];
+    if (($parsed['id'] ?? 0) > 0) {
+        return gig_profile_v2_find_owned($pdo, $userId, $target, (int)$parsed['id']) !== null;
+    }
+  if ($target === 'skills') {
+        if ($ref !== 'skills:legacy') {
+            return false;
+        }
+        $state = gig_profile_v2_state($pdo, $userId);
+
+        return ($state['valid']['skills'] ?? []) !== [];
+    }
+    $state = gig_profile_v2_state($pdo, $userId);
+    foreach ($state['valid'][$target] ?? [] as $row) {
+        if (!is_array($row)) {
+            continue;
+        }
+        if (gig_profile_v2_source_ref_for_row($target, $row) === $ref) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+function gig_profile_v2_normalize_owned_source_ref(PDO $pdo, int $userId, string $target, string $refRaw): ?string
+{
+    $refRaw = trim($refRaw);
+    $parsed = gig_profile_v2_parse_source_ref($refRaw);
+    if ($parsed === null || (string)$parsed['target'] !== $target) {
+        return null;
+    }
+    if (($parsed['id'] ?? 0) > 0) {
+        $owned = gig_profile_v2_find_owned($pdo, $userId, $target, (int)$parsed['id']);
+
+        return $owned !== null ? gig_profile_v2_source_ref($target, (int)$parsed['id']) : null;
+    }
+    if (!gig_profile_v2_user_owns_source_ref($pdo, $userId, $refRaw)) {
+        return null;
+    }
+    if ($target === 'skills' && $refRaw === 'skills:legacy') {
+        return 'skills:legacy';
+    }
+    if ($target === 'marital_status' && $refRaw === 'marital_status:legacy') {
+        return 'marital_status:legacy';
+    }
+    $state = gig_profile_v2_state($pdo, $userId);
+    foreach ($state['valid'][$target] ?? [] as $row) {
+        if (!is_array($row)) {
+            continue;
+        }
+        $canonical = gig_profile_v2_source_ref_for_row($target, $row);
+        if ($canonical === $refRaw) {
+            return $canonical;
+        }
+    }
+
+    return null;
+}
+
+/**
+ * @return array{ok: bool, status: string, message: string, source_ref?: string}
+ */
+function gig_profile_v2_persist_verification_stamp(PDO $pdo, int $userId, string $target, string $sourceRef): array
+{
+    $entriesReady = gig_profile_v2_profiling_entries_verify_ready($pdo);
+    if ($entriesReady['ready']) {
+        try {
+            $ins = $pdo->prepare('
+                INSERT INTO `user_profiling_entries` (`user_id`, `target_key`, `source_ref`, `entry_json`, `last_verified_at`)
+                VALUES (:uid, :tk, :ref, NULL, NOW())
+            ');
+            $ins->execute([':uid' => $userId, ':tk' => $target, ':ref' => $sourceRef]);
+        } catch (Throwable $e) {
+            $upd = $pdo->prepare('
+                UPDATE `user_profiling_entries`
+                SET `last_verified_at` = NOW()
+                WHERE `user_id` = :uid AND `source_ref` = :ref
+            ');
+            $upd->execute([':uid' => $userId, ':ref' => $sourceRef]);
+            if ($upd->rowCount() < 1) {
+                return [
+                    'ok' => false,
+                    'status' => 'storage_pending',
+                    'message' => 'Konfirmasi belum dapat dicatat pada user_profiling_entries.',
+                ];
+            }
+        }
+
+        return [
+            'ok' => true,
+            'status' => 'success',
+            'source_ref' => $sourceRef,
+            'message' => 'Informasi profil Anda berhasil diverifikasi.',
+        ];
+    }
+
+    if (gig_profile_v2_record_verification_meta($pdo, $userId, $sourceRef)) {
+        return [
+            'ok' => true,
+            'status' => 'success',
+            'source_ref' => $sourceRef,
+            'message' => 'Informasi profil Anda berhasil diverifikasi.',
+        ];
+    }
+
+    return [
+        'ok' => false,
+        'status' => 'storage_pending',
+        'message' => 'Penyimpanan catatan verifikasi belum tersedia pada database ini. '
+            . 'Pastikan tabel profiling_meta (katalog V2) dapat diakses, atau lengkapi user_profiling_entries.',
+    ];
 }
 
 /**
@@ -1233,52 +1413,21 @@ function gig_profile_v2_write_profile_verification(PDO $pdo, int $userId, string
     }
     $ref = gig_profile_v2_source_ref($target, (int)$owned['id']);
 
-    $entriesReady = gig_profile_v2_profiling_entries_verify_ready($pdo);
-    if ($entriesReady['ready']) {
-        try {
-            $ins = $pdo->prepare('
-                INSERT INTO `user_profiling_entries` (`user_id`, `target_key`, `source_ref`, `entry_json`, `last_verified_at`)
-                VALUES (:uid, :tk, :ref, NULL, NOW())
-            ');
-            $ins->execute([':uid' => $userId, ':tk' => $target, ':ref' => $ref]);
-        } catch (Throwable $e) {
-            $upd = $pdo->prepare('
-                UPDATE `user_profiling_entries`
-                SET `last_verified_at` = NOW()
-                WHERE `user_id` = :uid AND `source_ref` = :ref
-            ');
-            $upd->execute([':uid' => $userId, ':ref' => $ref]);
-            if ($upd->rowCount() < 1) {
-                return [
-                    'ok' => false,
-                    'status' => 'storage_pending',
-                    'message' => 'Konfirmasi belum dapat dicatat pada user_profiling_entries.',
-                ];
-            }
-        }
-        return [
-            'ok' => true,
-            'status' => 'success',
-            'source_ref' => $ref,
-            'message' => 'Informasi profil Anda berhasil diverifikasi.',
-        ];
+    return gig_profile_v2_persist_verification_stamp($pdo, $userId, $target, $ref);
+}
+
+/**
+ * Catat verifikasi untuk sumber legacy (tanpa INSERT/UPDATE profile_v2_records atau users).
+ *
+ * @return array{ok: bool, status: string, message: string, source_ref?: string}
+ */
+function gig_profile_v2_write_legacy_profile_verification(PDO $pdo, int $userId, string $target, string $sourceRef): array
+{
+    if (!gig_profile_v2_user_owns_source_ref($pdo, $userId, $sourceRef)) {
+        return ['ok' => false, 'status' => 'error', 'message' => 'Penunjuk riwayat tidak valid atau bukan milik Anda.'];
     }
 
-    if (gig_profile_v2_record_verification_meta($pdo, $userId, $ref)) {
-        return [
-            'ok' => true,
-            'status' => 'success',
-            'source_ref' => $ref,
-            'message' => 'Informasi profil Anda berhasil diverifikasi.',
-        ];
-    }
-
-    return [
-        'ok' => false,
-        'status' => 'storage_pending',
-        'message' => 'Penyimpanan catatan verifikasi belum tersedia pada database ini. '
-            . 'Pastikan tabel profiling_meta (katalog V2) dapat diakses, atau lengkapi user_profiling_entries.',
-    ];
+    return gig_profile_v2_persist_verification_stamp($pdo, $userId, $target, $sourceRef);
 }
 
 function gig_profile_v2_question_payload(PDO $pdo, string $target, string $mode, ?array $row, array $skillNames = [], ?array $questionDbRow = null): array
@@ -1298,7 +1447,10 @@ function gig_profile_v2_question_payload(PDO $pdo, string $target, string $mode,
     $entryId = 0;
     if ($mode === 'verify' && $row !== null) {
         $entryId = (int)$row['id'];
-        $sourceRef = gig_profile_v2_source_ref($target, $entryId);
+        $sourceRef = gig_profile_v2_source_ref_for_row($target, $row);
+        if ($sourceRef === '') {
+            return [];
+        }
         $rendered = gig_profile_v2_render_verify_question($text, $target, $row, $skillNames);
         if ($rendered === null) {
             return [];
@@ -1369,7 +1521,10 @@ function gig_profile_v2_question_choices(PDO $pdo, array $validRows, array $snoo
     if ($mode !== 'verify') {
         return [];
     }
-    $skillNames = array_map(static fn(array $row): string => (string)($row['skill_name'] ?? ''), $validRows['skills'] ?? []);
+    $skillNames = array_values(array_filter(array_map(
+        static fn(array $row): string => trim((string)($row['skill_name'] ?? '')),
+        $validRows['skills'] ?? []
+    ), static fn(string $name): bool => $name !== ''));
     $skillRow = null;
     foreach ($validRows['skills'] ?? [] as $row) {
         if ((int)($row['id'] ?? 0) > 0) {
@@ -1377,12 +1532,15 @@ function gig_profile_v2_question_choices(PDO $pdo, array $validRows, array $snoo
             break;
         }
     }
+    if ($skillRow === null && ($validRows['skills'] ?? []) !== []) {
+        $skillRow = $validRows['skills'][0];
+    }
     foreach (gig_profile_v2_targets() as $target) {
         if (!isset($activeTargets[$target])) {
             continue;
         }
         if ($target === 'skills') {
-            if ($skillRow !== null) {
+            if ($skillRow !== null && $skillNames !== []) {
                 $payload = gig_profile_v2_question_payload($pdo, 'skills', 'verify', $skillRow, $skillNames);
                 if ($payload !== []) {
                     $choices[] = $payload;
@@ -1391,7 +1549,7 @@ function gig_profile_v2_question_choices(PDO $pdo, array $validRows, array $snoo
             continue;
         }
         foreach ($validRows[$target] ?? [] as $row) {
-            if ((int)($row['id'] ?? 0) <= 0) {
+            if (!is_array($row) || gig_profile_v2_source_ref_for_row($target, $row) === '') {
                 continue;
             }
             $payload = gig_profile_v2_question_payload($pdo, $target, 'verify', $row, $skillNames);
@@ -1414,10 +1572,12 @@ function gig_profile_v2_same_question(array $question, string $mode, string $tar
         }
         return (int)($question['question_id'] ?? 0) === $questionId;
     }
-    if ($target === 'skills' || $sourceRef === '') {
+    $questionRef = (string)($question['source_ref'] ?? '');
+    if ($sourceRef === '' && $questionRef === '') {
         return true;
     }
-    return (string)($question['source_ref'] ?? '') === $sourceRef;
+
+    return $questionRef === $sourceRef;
 }
 
 function gig_profile_v2_pick_question(PDO $pdo, array $validRows, array $snoozed, array $verifiedMap, ?array $pin): ?array
@@ -2108,22 +2268,38 @@ function gig_profile_v2_nudge_save(PDO $pdo, array $input, array $files): void
             ]);
         }
         $refRaw = gig_profile_v2_resolve_verify_source_ref($target, $input);
-        $parsed = gig_profile_v2_parse_source_ref($refRaw);
-        if ($parsed === null || $parsed['target'] !== $target) {
+        $canonicalRef = gig_profile_v2_normalize_owned_source_ref($pdo, $userId, $target, $refRaw);
+        if ($canonicalRef === null) {
             gig_profile_v2_nudge_respond(400, ['status' => 'error', 'message' => 'Penunjuk riwayat tidak valid.']);
         }
-        $canonicalRef = gig_profile_v2_source_ref($target, $parsed['id']);
         if ($refRaw !== $canonicalRef) {
             gig_profile_v2_nudge_respond(400, ['status' => 'error', 'message' => 'Penunjuk riwayat tidak cocok dengan data yang ditampilkan.']);
         }
+        $parsed = gig_profile_v2_parse_source_ref($canonicalRef);
+        if ($parsed === null || (string)$parsed['target'] !== $target) {
+            gig_profile_v2_nudge_respond(400, ['status' => 'error', 'message' => 'Penunjuk riwayat tidak valid.']);
+        }
         $beforeCount = null;
         $historyCountStmt = null;
-        if (!in_array($target, ['marital_status', 'skills'], true)) {
+        $profileCounts = [];
+        if ($target === 'marital_status') {
+            $profileCounts['users_marital'] = trim((string)($user['marital_status'] ?? ''));
+            $profileCounts['v2_marital'] = (int)$pdo->query(
+                'SELECT COUNT(*) FROM `profile_v2_records` WHERE `user_id` = ' . (int)$userId . " AND `target_key` = 'marital_status'"
+            )->fetchColumn();
+        } elseif ($target === 'skills') {
+            $profileCounts['users_skills'] = trim((string)($user['skills_text'] ?? ''));
+            $profileCounts['v2_skills'] = (int)$pdo->query(
+                'SELECT COUNT(*) FROM `profile_v2_records` WHERE `user_id` = ' . (int)$userId . " AND `target_key` = 'skills'"
+            )->fetchColumn();
+        } else {
             $historyCountStmt = $pdo->prepare('SELECT COUNT(*) FROM `profile_v2_records` WHERE `user_id` = :uid AND `target_key` = :tk');
             $historyCountStmt->execute([':uid' => $userId, ':tk' => $target]);
             $beforeCount = (int)$historyCountStmt->fetchColumn();
         }
-        $verifyResult = gig_profile_v2_write_profile_verification($pdo, $userId, $target, $parsed['id']);
+        $verifyResult = ($parsed['id'] ?? 0) > 0
+            ? gig_profile_v2_write_profile_verification($pdo, $userId, $target, (int)$parsed['id'])
+            : gig_profile_v2_write_legacy_profile_verification($pdo, $userId, $target, $canonicalRef);
         if (!$verifyResult['ok']) {
             $http = $verifyResult['status'] === 'error' ? 400 : 200;
             gig_profile_v2_nudge_respond($http, [
@@ -2138,6 +2314,32 @@ function gig_profile_v2_nudge_save(PDO $pdo, array $input, array $files): void
                     'status' => 'error',
                     'message' => 'Verifikasi dibatalkan karena terdeteksi perubahan riwayat profil yang tidak diharapkan.',
                 ]);
+            }
+        }
+        if ($profileCounts !== []) {
+            $userAfter = gig_profile_v2_load_user($pdo, $userId) ?? $user;
+            if ($target === 'marital_status') {
+                $v2After = (int)$pdo->query(
+                    'SELECT COUNT(*) FROM `profile_v2_records` WHERE `user_id` = ' . (int)$userId . " AND `target_key` = 'marital_status'"
+                )->fetchColumn();
+                if (trim((string)($userAfter['marital_status'] ?? '')) !== ($profileCounts['users_marital'] ?? '')
+                    || $v2After !== ($profileCounts['v2_marital'] ?? 0)) {
+                    gig_profile_v2_nudge_respond(500, [
+                        'status' => 'error',
+                        'message' => 'Verifikasi dibatalkan karena terdeteksi perubahan status perkawinan yang tidak diharapkan.',
+                    ]);
+                }
+            } elseif ($target === 'skills') {
+                $v2After = (int)$pdo->query(
+                    'SELECT COUNT(*) FROM `profile_v2_records` WHERE `user_id` = ' . (int)$userId . " AND `target_key` = 'skills'"
+                )->fetchColumn();
+                if (trim((string)($userAfter['skills_text'] ?? '')) !== ($profileCounts['users_skills'] ?? '')
+                    || $v2After !== ($profileCounts['v2_skills'] ?? 0)) {
+                    gig_profile_v2_nudge_respond(500, [
+                        'status' => 'error',
+                        'message' => 'Verifikasi dibatalkan karena terdeteksi perubahan keahlian yang tidak diharapkan.',
+                    ]);
+                }
             }
         }
         gig_profile_v2_touch_answer($pdo, $userId);
@@ -2179,11 +2381,24 @@ function gig_profile_v2_nudge_save(PDO $pdo, array $input, array $files): void
     $state = gig_profile_v2_state($pdo, $userId);
     $entryId = (int)($input['entry_id'] ?? 0);
     $alreadyFilled = ($state['completion']['targets'][$target]['filled'] ?? false) === true;
+    $saveSourceRef = trim((string)($input['source_ref'] ?? ''));
     if ($entryId <= 0 && $alreadyFilled) {
-        gig_profile_v2_nudge_respond(400, [
-            'status' => 'error',
-            'message' => 'Target ini sudah terisi. Riwayat berikutnya ditambahkan dari halaman Profil.',
-        ]);
+        $allowLegacyOrVerifyEdit = false;
+        if ($target === 'marital_status') {
+            $allowLegacyOrVerifyEdit = true;
+        } elseif ($target === 'skills') {
+            $allowLegacyOrVerifyEdit = $saveSourceRef === 'skills:legacy'
+                || gig_profile_v2_user_owns_source_ref($pdo, $userId, $saveSourceRef);
+        } elseif ($saveSourceRef !== '' && str_contains($saveSourceRef, ':legacy')
+            && gig_profile_v2_user_owns_source_ref($pdo, $userId, $saveSourceRef)) {
+            $allowLegacyOrVerifyEdit = true;
+        }
+        if (!$allowLegacyOrVerifyEdit) {
+            gig_profile_v2_nudge_respond(400, [
+                'status' => 'error',
+                'message' => 'Target ini sudah terisi. Riwayat berikutnya ditambahkan dari halaman Profil.',
+            ]);
+        }
     }
     if ($entryId > 0 && gig_profile_v2_find_owned($pdo, $userId, $target, $entryId) === null) {
         gig_profile_v2_nudge_respond(404, ['status' => 'error', 'message' => 'Riwayat yang akan diubah tidak ditemukan.']);
