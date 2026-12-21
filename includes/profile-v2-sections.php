@@ -754,7 +754,7 @@ $pv2Doc = static function (array $row): string {
       work_experience: 'Bukti riwayat pekerjaan (opsional, maks. 5 MB)',
       training: 'Sertifikat pelatihan (opsional, maks. 5 MB)',
       certification: 'Dokumen sertifikasi (opsional, maks. 5 MB)',
-      achievement: 'Dokumen (opsional, maks. 5 MB)'
+      achievement: 'Dokumen terkait pencapaian (opsional, maks. 5 MB)'
     };
     var fileLabel = document.getElementById('pv2FileLabel');
     if (fileLabel) fileLabel.textContent = fileLabels[target] || 'Dokumen (opsional, maks. 5 MB)';

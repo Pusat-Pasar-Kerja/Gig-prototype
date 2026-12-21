@@ -2798,7 +2798,7 @@ window.PP2_LIVE = {
             '<label class="pp2-label" for="pp2AchDesc">Deskripsi <span class="pp2-opt">(opsional)</span></label>' +
             '<textarea class="pp2-textarea" id="pp2AchDesc" placeholder="Tuliskan detail pencapaian atau kontribusi Anda...">' + esc(d.description || '') + '</textarea>' +
           '</div>' +
-          renderFileUploadHtml('Dokumen', 'pp2AchFile', d.documentName, d.documentSize, liveMode ? 'Berkas diunggah ke profil. Hanya PDF, maksimal 5 MB.' : 'Format: Hanya PDF, maksimal 5 MB (Simulasi lokal, opsional).', true) +
+          renderFileUploadHtml('Dokumen terkait pencapaian', 'pp2AchFile', d.documentName, d.documentSize, liveMode ? 'Berkas diunggah ke profil. Hanya PDF, maksimal 5 MB.' : 'Format: Hanya PDF, maksimal 5 MB (Simulasi lokal, opsional).', true) +
         '</div>';
       }
     }
