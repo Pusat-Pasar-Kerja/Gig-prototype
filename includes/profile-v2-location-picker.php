@@ -237,6 +237,11 @@ function gig_profile_v2_location_picker_assets(): void
     color: #334155;
     line-height: 1.35;
   }
+  .gig-pv2-loc-type-title .gig-pv2-opt,
+  .gig-pv2-loc-type-title .pp2-opt {
+    font-weight: 600;
+    color: #64748b;
+  }
   .gig-pv2-loc-type-radios {
     display: flex;
     flex-wrap: wrap;
@@ -646,7 +651,13 @@ function gig_profile_v2_location_picker_assets(): void
     }
 
     if (typeWrap) typeWrap.hidden = !showLocationType;
-  if (typeWrap && showLocationType) {
+    if (typeWrap && showLocationType) {
+      var typeTitle = typeWrap.querySelector('.gig-pv2-loc-type-title');
+      if (typeTitle) {
+        typeTitle.innerHTML = optional
+          ? 'Tipe Lokasi <span class="gig-pv2-opt pp2-opt">(opsional)</span>'
+          : 'Tipe Lokasi <span class="pp2-req">*</span>';
+      }
       root.querySelectorAll('[data-gig-loc-type-radio]').forEach(function (radio) {
         radio.checked = radio.value === sel.location_type;
       });

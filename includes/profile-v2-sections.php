@@ -515,7 +515,7 @@ $pv2Doc = static function (array $row): string {
 
       <div data-pv2-panel="location" hidden>
         <p id="pv2LocHint" style="margin:0 0 8px;color:#64748b;font-size:0.82rem;font-weight:600;">Wilayah administratif Indonesia (Kemendagri) — pilih bertingkat dalam satu field.</p>
-        <div id="pv2LocFieldWrap"><?php echo gig_profile_v2_location_field_html('pv2LocFieldRoot', false, true); ?></div>
+        <div id="pv2LocFieldWrap"><?php echo gig_profile_v2_location_field_html('pv2LocFieldRoot', true, true); ?></div>
         <div id="pv2WorkDatesWrap" hidden>
           <div class="pv2-grid" style="margin-top:14px;">
             <div class="pv2-field"><label>Tanggal mulai</label><?php echo $pv2MonthSelect('start_month'); ?><input class="pv2-control" type="number" min="1960" max="2035" name="start_year" data-field="start_year" placeholder="Tahun" /></div>
@@ -614,8 +614,8 @@ $pv2Doc = static function (array $row): string {
     pv2LocState = readLocFromRow(row);
     var locHint = document.getElementById('pv2LocHint');
     if (locHint) {
-      locHint.textContent = target === 'work_experience'
-        ? 'Pilih tipe lokasi, lalu lengkapi wilayah Indonesia atau negara dan kota untuk lokasi luar negeri.'
+      locHint.textContent = (target === 'work_experience' || target === 'education')
+        ? 'Pilih tipe lokasi, lalu lengkapi wilayah Indonesia atau negara untuk lokasi luar negeri.'
         : 'Wilayah administratif Indonesia (Kemendagri) — pilih bertingkat dalam satu field.';
     }
     var locRoot = document.getElementById('pv2LocFieldRoot');
@@ -627,7 +627,7 @@ $pv2Doc = static function (array $row): string {
       function (next) { pv2LocState = next; },
       {
         optional: optional,
-        showLocationType: target === 'work_experience',
+        showLocationType: target === 'work_experience' || target === 'education',
         onChange: function (next) { pv2LocState = next; }
       }
     );
