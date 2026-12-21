@@ -6,6 +6,8 @@
  */
 declare(strict_types=1);
 
+require_once __DIR__ . '/profile-v2-education-rules.php';
+
 function gig_profile_v2_months(): array
 {
     return ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
@@ -812,15 +814,14 @@ function gig_profile_v2_validate(string $target, array $input, array $file): ?st
         return null;
     }
 
+    if ($target === 'education') {
+        gig_profile_v2_education_sanitize_input($input);
+    }
     $gpa = gig_profile_v2_text($input, 'gpa');
-    if ($target === 'education' && $gpa !== '') {
-        $normalizedRaw = str_replace(',', '.', $gpa);
-        if (!is_numeric($normalizedRaw)) {
-            return 'IPK harus berupa angka desimal antara 0.00 sampai 4.00.';
-        }
-        $normalized = (float)$normalizedRaw;
-        if ($normalized < 0 || $normalized > 4) {
-            return 'IPK harus berupa angka desimal antara 0.00 sampai 4.00.';
+    if ($target === 'education') {
+        $gpaErr = gig_profile_v2_education_validate_gpa($gpa, gig_profile_v2_education_field_rules(gig_profile_v2_text($input, 'edu_level')));
+        if ($gpaErr !== null) {
+            return $gpaErr;
         }
     }
     $score = gig_profile_v2_text($input, 'score_value');
@@ -832,21 +833,30 @@ function gig_profile_v2_validate(string $target, array $input, array $file): ?st
     }
 
     if ($target === 'education') {
-        if (!in_array(gig_profile_v2_text($input, 'edu_level'), gig_profile_v2_education_levels(), true)) {
+        $eduLevel = gig_profile_v2_text($input, 'edu_level');
+        if (!in_array($eduLevel, gig_profile_v2_education_levels(), true)) {
             return 'Tingkat pendidikan wajib dipilih.';
         }
-        if (gig_profile_v2_text($input, 'school_name') === '') {
+        $eduRules = gig_profile_v2_education_field_rules($eduLevel);
+        if ($eduRules['school_required'] && gig_profile_v2_text($input, 'school_name') === '') {
             return 'Nama sekolah atau universitas wajib diisi.';
+        }
+        if ($eduRules['show_major'] && $eduRules['major_required'] && gig_profile_v2_text($input, 'major_name') === '') {
+            return 'Bidang studi wajib diisi.';
         }
         $start = gig_profile_v2_text($input, 'start_year');
         $end = gig_profile_v2_text($input, 'end_year');
-        if (!$yearOk($start, true)) {
-            return 'Tahun mulai wajib diisi (4 digit).';
+        if (!$yearOk($start, $eduRules['start_year_required'])) {
+            return $eduRules['start_year_required']
+                ? 'Tahun mulai wajib diisi (4 digit).'
+                : 'Tahun mulai harus 4 digit jika diisi.';
         }
-        if (!$yearOk($end, true)) {
-            return 'Tahun selesai atau perkiraan wajib diisi (4 digit).';
+        if (!$yearOk($end, $eduRules['end_year_required'])) {
+            return $eduRules['end_year_required']
+                ? 'Tahun selesai atau perkiraan wajib diisi (4 digit).'
+                : 'Tahun selesai harus 4 digit jika diisi.';
         }
-        if ((int)$end < (int)$start) {
+        if ($start !== '' && $end !== '' && (int)$end < (int)$start) {
             return 'Tahun selesai tidak boleh lebih kecil dari tahun mulai.';
         }
         $locBits = ['province', 'city', 'district', 'village', 'country', 'foreign_city'];
@@ -1157,6 +1167,9 @@ function gig_profile_v2_location_display(array $input): string
 
 function gig_profile_v2_bind(string $target, array $input, ?array $existingDoc): array
 {
+    if ($target === 'education') {
+        gig_profile_v2_education_sanitize_input($input);
+    }
     if (gig_profile_v2_text($input, 'location_type') === '') {
         $resolved = gig_profile_v2_resolve_location_type($input);
         if ($resolved !== '') {

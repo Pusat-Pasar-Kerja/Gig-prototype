@@ -14,7 +14,9 @@ $pv2Msg = trim((string)($pv2Msg ?? ''));
 $pv2Months = gig_profile_v2_months();
 $pv2Kejuruan = gig_profile_v2_kejuruan();
 require_once __DIR__ . '/profile-v2-location-picker.php';
+require_once __DIR__ . '/profile-v2-education-rules.php';
 gig_profile_v2_location_picker_assets();
+gig_profile_v2_education_rules_assets();
 
 $pv2Opt = static function (array $options, string $selected = ''): string {
     $html = '';
@@ -319,7 +321,7 @@ $pv2Doc = static function (array $row): string {
             <div class="exp-role-row">
               <span class="exp-role"><?php echo htmlspecialchars((string)($row['school_name'] ?? ''), ENT_QUOTES, 'UTF-8'); ?></span>
             </div>
-            <div class="edu-degree"><?php echo htmlspecialchars(trim((string)($row['edu_level'] ?? '') . ' ' . (string)($row['major_name'] ?? '')), ENT_QUOTES, 'UTF-8'); ?><?php if (!empty($row['gpa'])): ?> · IPK <?php echo htmlspecialchars((string)$row['gpa'], ENT_QUOTES, 'UTF-8'); ?><?php endif; ?></div>
+            <div class="edu-degree"><?php echo htmlspecialchars(trim((string)($row['edu_level'] ?? '') . ' ' . (string)($row['major_name'] ?? '')), ENT_QUOTES, 'UTF-8'); ?><?php if (!empty($row['gpa'])): ?> · <?php echo htmlspecialchars(gig_profile_v2_education_gpa_display_label((string)($row['edu_level'] ?? '')), ENT_QUOTES, 'UTF-8'); ?> <?php echo htmlspecialchars((string)$row['gpa'], ENT_QUOTES, 'UTF-8'); ?><?php endif; ?></div>
             <?php if (!empty($row['start_year'])): ?><div class="edu-period"><?php echo htmlspecialchars((string)$row['start_year'] . ' - ' . (string)($row['end_year'] ?? ''), ENT_QUOTES, 'UTF-8'); ?></div><?php endif; ?>
             <?php if (!empty($row['location_display'])): ?><div class="edu-location"><?php echo htmlspecialchars((string)$row['location_display'], ENT_QUOTES, 'UTF-8'); ?></div><?php endif; ?>
             <?php if (!empty($row['description'])): ?><p class="training-desc"><?php echo htmlspecialchars((string)$row['description'], ENT_QUOTES, 'UTF-8'); ?></p><?php endif; ?>
@@ -467,16 +469,16 @@ $pv2Doc = static function (array $row): string {
       </div>
       <div data-pv2-panel="education" hidden>
         <div class="pv2-field"><label>Tingkat pendidikan</label>
-          <select class="pv2-control" name="edu_level" data-field="edu_level"><option value="">-- Pilih Tingkat Pendidikan --</option><?php echo $pv2Opt(gig_profile_v2_education_levels()); ?></select>
+          <select class="pv2-control" name="edu_level" data-field="edu_level" id="pv2EduLevel"><option value="">-- Pilih Tingkat Pendidikan --</option><?php echo $pv2Opt(gig_profile_v2_education_levels()); ?></select>
         </div>
-        <div class="pv2-field"><label>Sekolah atau universitas</label><input class="pv2-control" name="school_name" data-field="school_name" list="pv2SchoolList" /></div>
+        <div class="pv2-field" data-pv2-edu-wrap="school"><label>Sekolah atau universitas</label><input class="pv2-control" name="school_name" data-field="school_name" list="pv2SchoolList" /></div>
         <div class="pv2-grid">
-          <div class="pv2-field"><label>Bidang studi (opsional)</label><input class="pv2-control" name="major_name" data-field="major_name" list="pv2MajorList" /></div>
-          <div class="pv2-field"><label>IPK (opsional)</label><input class="pv2-control" name="gpa" data-field="gpa" inputmode="decimal" placeholder="Contoh: 3.77" /></div>
+          <div class="pv2-field" data-pv2-edu-wrap="major"><label>Bidang studi (opsional)</label><input class="pv2-control" name="major_name" data-field="major_name" list="pv2MajorList" /></div>
+          <div class="pv2-field" data-pv2-edu-wrap="gpa"><label>Nilai (opsional)</label><input class="pv2-control" name="gpa" data-field="gpa" inputmode="decimal" placeholder="Tambahkan, apabila desimal" /></div>
         </div>
         <div class="pv2-grid">
-          <div class="pv2-field"><label>Tahun mulai</label><input class="pv2-control" type="number" min="1960" max="2035" name="start_year" data-field="start_year" inputmode="numeric" placeholder="Contoh: 2021" /></div>
-          <div class="pv2-field"><label>Tahun selesai atau perkiraan</label><input class="pv2-control" type="number" min="1960" max="2040" name="end_year" data-field="end_year" inputmode="numeric" placeholder="Contoh: 2025" /></div>
+          <div class="pv2-field" data-pv2-edu-wrap="start_year"><label>Tahun mulai</label><input class="pv2-control" type="number" min="1960" max="2035" name="start_year" data-field="start_year" inputmode="numeric" placeholder="Masukan tahun mulai" /></div>
+          <div class="pv2-field" data-pv2-edu-wrap="end_year"><label>Tahun selesai atau perkiraan</label><input class="pv2-control" type="number" min="1960" max="2040" name="end_year" data-field="end_year" inputmode="numeric" placeholder="Masukan tahun selesai" /></div>
         </div>
       </div>
       <div data-pv2-panel="work_experience" hidden>
@@ -782,8 +784,14 @@ $pv2Doc = static function (array $row): string {
     refreshLocation(row || { location_type: 'Dalam Negeri' }, target);
     resetPv2DocFromRow(row || null);
     syncConditional();
+    syncEducationFields();
     syncDeleteZone(target, row);
     backdrop.classList.add('is-open');
+  }
+  function syncEducationFields() {
+    if (targetInput.value !== 'education' || !window.GigPv2EducationRules) return;
+    var lvl = form.querySelector('[data-field="edu_level"]');
+    GigPv2EducationRules.applyProfileForm(form, lvl ? lvl.value : '');
   }
   function recordLabel(target, row) {
     row = row || {};
@@ -869,6 +877,7 @@ $pv2Doc = static function (array $row): string {
         });
       });
     }
+    if (targetInput.value === 'education') syncEducationFields();
     document.querySelectorAll('[data-pv2-panel]').forEach(function (panel) {
       var inactive = panel.hidden;
       panel.querySelectorAll('input, select, textarea').forEach(function (el) {
@@ -938,6 +947,8 @@ $pv2Doc = static function (array $row): string {
   }
   var kej = document.getElementById('pv2Kejuruan');
   if (kej) kej.addEventListener('change', function () { fillSub(kej.value, ''); });
+  var eduLvl = document.getElementById('pv2EduLevel');
+  if (eduLvl) eduLvl.addEventListener('change', syncEducationFields);
   document.getElementById('pv2Cancel').addEventListener('click', function () { backdrop.classList.remove('is-open'); });
   backdrop.addEventListener('click', function (event) { if (event.target === backdrop) backdrop.classList.remove('is-open'); });
   var maritalBtn = document.getElementById('pv2MaritalEdit');

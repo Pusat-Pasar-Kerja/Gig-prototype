@@ -16,7 +16,9 @@ if (!empty($pp2DisableWidget)) {
 
 require_once __DIR__ . '/profile-v2-location-picker.php';
 require_once __DIR__ . '/profile-v2.php';
+require_once __DIR__ . '/profile-v2-education-rules.php';
 gig_profile_v2_location_picker_assets();
+gig_profile_v2_education_rules_assets();
 $pp2LanguageLevels = gig_profile_v2_language_levels();
 $pp2LanguageLevelLegacy = gig_profile_v2_language_level_legacy_aliases();
 ?>
@@ -2415,7 +2417,10 @@ window.PP2_LIVE = {
       var line2Parts = [];
       if (edu.level) line2Parts.push(esc(edu.level));
       if (edu.major && edu.major.trim() !== '') line2Parts.push(esc(edu.major));
-      if (edu.gpa && String(edu.gpa).trim() !== '') line2Parts.push('IPK ' + esc(edu.gpa));
+      if (edu.gpa && String(edu.gpa).trim() !== '') {
+        var gpaLbl = window.GigPv2EducationRules ? GigPv2EducationRules.gpaSummaryPrefix(edu.level || '') : 'IPK';
+        line2Parts.push(esc(gpaLbl) + ' ' + esc(edu.gpa));
+      }
       var periodStr = (edu.startYear || '?') + ' - ' + (edu.endYear || 'Sekarang');
 
       html += '<div class="pp2-summary-card">' +
@@ -2560,7 +2565,38 @@ window.PP2_LIVE = {
         '</div>' +
       '</div>';
     } else if (key === 'education') {
+      var eduRules = window.GigPv2EducationRules ? GigPv2EducationRules.rules(d.level || '') : {
+        show_major: true,
+        show_gpa: true,
+        gpa_label: 'IPK',
+        gpa_mode: 'ipk',
+        school_required: true,
+        start_year_required: true,
+        end_year_required: true,
+        major_required: false,
+        gpa_required: false
+      };
+      var gpaPlaceholder = eduRules.gpa_mode === 'ipk' ? 'Contoh: 3.77' : 'Tambahkan, apabila desimal';
+      var gpaFieldHtml = eduRules.show_gpa
+        ? '<div class="pp2-field">' +
+            '<label class="pp2-label" for="pp2EduGpa">' + esc(eduRules.gpa_label) +
+              (eduRules.gpa_required ? ' <span class="pp2-req">*</span>' : ' <span class="pp2-opt">(opsional)</span>') +
+            '</label>' +
+            '<input type="text" inputmode="decimal" class="pp2-input" id="pp2EduGpa" placeholder="' + esc(gpaPlaceholder) + '" value="' + esc(d.gpa || '') + '" />' +
+          '</div>'
+        : '';
       if (state.step === 1) {
+        var majorScoreRow = '';
+        if (eduRules.show_major && eduRules.show_gpa) {
+          majorScoreRow = '<div class="pp2-field-row-wide">' +
+            renderCreatableComboHtml('pp2EduMajor', 'Bidang studi', d.major, 'Ketik bidang studi...', eduRules.major_required, !eduRules.major_required) +
+            gpaFieldHtml +
+          '</div>';
+        } else if (eduRules.show_major) {
+          majorScoreRow = renderCreatableComboHtml('pp2EduMajor', 'Bidang studi', d.major, 'Ketik bidang studi...', eduRules.major_required, !eduRules.major_required);
+        } else if (eduRules.show_gpa) {
+          majorScoreRow = gpaFieldHtml;
+        }
         html += '<div class="pp2-inner-card">' +
           '<div class="pp2-inner-title">Data Pendidikan</div>' +
           '<div class="pp2-inner-sub">' + (state.isEditingExisting ? 'Periksa atau perbarui informasi pendidikan yang tersimpan.' : 'Lengkapi data pendidikan terakhir atau yang sedang ditempuh.') + '</div>' +
@@ -2573,27 +2609,23 @@ window.PP2_LIVE = {
               }).join('') +
             '</select>' +
           '</div>' +
-          renderCreatableComboHtml('pp2EduSchool', 'Sekolah atau universitas', d.school, 'Ketik nama sekolah/universitas...', true, false) +
-          '<div class="pp2-field-row-wide">' +
-            renderCreatableComboHtml('pp2EduMajor', 'Bidang studi', d.major, 'Ketik bidang studi...', false, true) +
-            '<div class="pp2-field">' +
-              '<label class="pp2-label" for="pp2EduGpa">IPK <span class="pp2-opt">(opsional)</span></label>' +
-              '<input type="text" inputmode="decimal" class="pp2-input" id="pp2EduGpa" placeholder="Contoh: 3.77" value="' + esc(d.gpa || '') + '" />' +
-            '</div>' +
-          '</div>' +
+          renderCreatableComboHtml('pp2EduSchool', 'Sekolah atau universitas', d.school, 'Ketik nama sekolah/universitas...', eduRules.school_required, !eduRules.school_required) +
+          majorScoreRow +
         '</div>';
       } else if (state.step === 2) {
+        var startReq = eduRules.start_year_required ? ' <span class="pp2-req">*</span>' : ' <span class="pp2-opt">(opsional)</span>';
+        var endReq = eduRules.end_year_required ? ' <span class="pp2-req">*</span>' : ' <span class="pp2-opt">(opsional)</span>';
         html += '<div class="pp2-inner-card">' +
           '<div class="pp2-inner-title">Periode &amp; Lokasi</div>' +
           '<div class="pp2-inner-sub">Lengkapi atau perbarui waktu dan lokasi pendidikan Anda.</div>' +
           '<div class="pp2-field-row">' +
             '<div class="pp2-field">' +
-              '<label class="pp2-label" for="pp2EduStart">Tahun mulai <span class="pp2-req">*</span></label>' +
-              '<input type="number" min="1960" max="2035" class="pp2-input" id="pp2EduStart" placeholder="Contoh: 2021" value="' + esc(d.startYear || '') + '" />' +
+              '<label class="pp2-label" for="pp2EduStart">Tahun mulai' + startReq + '</label>' +
+              '<input type="number" min="1960" max="2035" class="pp2-input" id="pp2EduStart" placeholder="Masukan tahun mulai" value="' + esc(d.startYear || '') + '" />' +
             '</div>' +
             '<div class="pp2-field">' +
-              '<label class="pp2-label" for="pp2EduEnd">Tahun selesai atau perkiraan <span class="pp2-req">*</span></label>' +
-              '<input type="number" min="1960" max="2040" class="pp2-input" id="pp2EduEnd" placeholder="Contoh: 2025" value="' + esc(d.endYear || '') + '" />' +
+              '<label class="pp2-label" for="pp2EduEnd">Tahun selesai atau perkiraan' + endReq + '</label>' +
+              '<input type="number" min="1960" max="2040" class="pp2-input" id="pp2EduEnd" placeholder="Masukan tahun selesai" value="' + esc(d.endYear || '') + '" />' +
             '</div>' +
           '</div>' +
           renderLocationFieldsHtml(d) +
@@ -2920,21 +2952,13 @@ window.PP2_LIVE = {
       return '';
     }
     if (key === 'education') {
-      if (state.step === 1) {
-        if (!d.level) return 'Tingkat pendidikan wajib dipilih.';
-        if (!d.school || !d.school.trim()) return 'Nama sekolah atau universitas wajib diisi.';
-        if (d.gpa && String(d.gpa).trim() !== '') {
-          var normalizedGpa = Number(String(d.gpa).trim().replace(',', '.'));
-          if (isNaN(normalizedGpa) || normalizedGpa < 0 || normalizedGpa > 4) {
-            return 'IPK harus berupa angka desimal antara 0.00 sampai 4.00.';
-          }
-        }
-      } else if (state.step === 2) {
+      if (window.GigPv2EducationRules) {
+        var eduFieldErr = GigPv2EducationRules.validateDraft(d, state.step);
+        if (eduFieldErr) return eduFieldErr;
+      }
+      if (state.step === 2) {
         var eduLocErr = validateDraftLocation(d, false);
         if (eduLocErr) return eduLocErr;
-        if (!d.startYear || String(d.startYear).length !== 4) return 'Tahun mulai wajib diisi (4 digit).';
-        if (!d.endYear || String(d.endYear).length !== 4) return 'Tahun selesai atau perkiraan wajib diisi (4 digit).';
-        if (Number(d.endYear) < Number(d.startYear)) return 'Tahun selesai tidak boleh lebih kecil dari tahun mulai.';
       }
       return '';
     }
@@ -3580,7 +3604,10 @@ window.PP2_LIVE = {
 
     if (key === 'education') {
       var eLvl = document.getElementById('pp2EduLevel');
-      if (eLvl) eLvl.addEventListener('change', function () { d.level = eLvl.value; });
+      if (eLvl) eLvl.addEventListener('change', function () {
+        d.level = eLvl.value;
+        renderAll();
+      });
       setupCombo('pp2EduSchool', SAMPLE_SCHOOLS, d.school, function (val) { d.school = val; }, true);
       setupCombo('pp2EduMajor', SAMPLE_MAJORS, d.major, function (val) { d.major = val; }, true);
       var eGpa = document.getElementById('pp2EduGpa');

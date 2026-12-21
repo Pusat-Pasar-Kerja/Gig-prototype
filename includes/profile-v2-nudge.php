@@ -2078,6 +2078,9 @@ function gig_profile_v2_popup_post(string $target, array $input): array
     }
     $post['is_current'] = $flag(['is_current', 'isCurrent']);
     $post['has_expiry'] = gig_profile_v2_cert_expiry_complete($post) ? '1' : '';
+    if ($target === 'education') {
+        gig_profile_v2_education_sanitize_input($post);
+    }
     return $post;
 }
 
