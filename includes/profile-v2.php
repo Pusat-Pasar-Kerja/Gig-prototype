@@ -974,13 +974,15 @@ function gig_profile_v2_validate_location(array $input, bool $required): ?string
     if (!$required && gig_profile_v2_text($input, 'location_type') === '' && gig_profile_v2_text($input, 'province') === '' && gig_profile_v2_text($input, 'country') === '') {
         return null;
     }
-    $type = gig_profile_v2_text($input, 'location_type');
+    $type = gig_profile_v2_resolve_location_type($input);
     if ($type === '') {
-        $type = 'Dalam Negeri';
+        $type = gig_profile_v2_text($input, 'location_type') !== ''
+            ? gig_profile_v2_text($input, 'location_type')
+            : 'Dalam Negeri';
     }
     if ($type === 'Luar Negeri') {
-        if (gig_profile_v2_text($input, 'country') === '' || gig_profile_v2_text($input, 'foreign_city') === '') {
-            return 'Silakan lengkapi lokasi luar negeri.';
+        if (gig_profile_v2_text($input, 'country') === '') {
+            return 'Silakan pilih lokasi negara.';
         }
         return null;
     }
@@ -1078,10 +1080,71 @@ function gig_profile_v2_validate_file(string $target, array $file): ?string
     return null;
 }
 
+/** Negara tujuan luar negeri — selaras daftar preview SIAPKerja di Progressive Profiling. @return list<string> */
+function gig_profile_v2_foreign_countries(): array
+{
+    return [
+        'Singapura',
+        'Malaysia',
+        'Jepang',
+        'Australia',
+        'Korea Selatan',
+        'China',
+        'Thailand',
+        'Vietnam',
+        'Amerika Serikat',
+        'Inggris',
+        'Uni Emirat Arab',
+        'Hong Kong',
+        'Filipina',
+        'India',
+        'Jerman',
+    ];
+}
+
+function gig_profile_v2_resolve_location_type(array $row): string
+{
+    $type = trim((string)($row['location_type'] ?? ''));
+    if ($type === 'Luar Negeri' || $type === 'Dalam Negeri') {
+        return $type;
+    }
+    $country = trim((string)($row['country'] ?? ''));
+    $province = trim((string)($row['province'] ?? ''));
+    $city = trim((string)($row['city'] ?? ''));
+    if ($country !== '' && $province === '') {
+        return 'Luar Negeri';
+    }
+    if ($province !== '' || $city !== '') {
+        return 'Dalam Negeri';
+    }
+    return '';
+}
+
+/** @param array<string, mixed> $data */
+function gig_profile_v2_sanitize_location_fields(array $data): array
+{
+    $type = trim((string)($data['location_type'] ?? ''));
+    if ($type === 'Luar Negeri') {
+        $data['province'] = null;
+        $data['city'] = null;
+        $data['district'] = null;
+        $data['village'] = null;
+    } elseif ($type === 'Dalam Negeri') {
+        $data['country'] = null;
+        $data['foreign_city'] = null;
+    }
+    return $data;
+}
+
 function gig_profile_v2_location_display(array $input): string
 {
-    if (gig_profile_v2_text($input, 'location_type') === 'Luar Negeri') {
-        return trim(gig_profile_v2_text($input, 'foreign_city') . ', ' . gig_profile_v2_text($input, 'country'), ', ');
+    if (gig_profile_v2_resolve_location_type($input) === 'Luar Negeri') {
+        $city = gig_profile_v2_text($input, 'foreign_city');
+        $country = gig_profile_v2_text($input, 'country');
+        if ($city !== '') {
+            return trim($city . ', ' . $country, ', ');
+        }
+        return $country;
     }
     $parts = array_filter([
         gig_profile_v2_text($input, 'village'),
@@ -1094,6 +1157,12 @@ function gig_profile_v2_location_display(array $input): string
 
 function gig_profile_v2_bind(string $target, array $input, ?array $existingDoc): array
 {
+    if (gig_profile_v2_text($input, 'location_type') === '') {
+        $resolved = gig_profile_v2_resolve_location_type($input);
+        if ($resolved !== '') {
+            $input['location_type'] = $resolved;
+        }
+    }
     $text = static fn(string $key): ?string => (($v = gig_profile_v2_text($input, $key)) === '') ? null : $v;
     $data = [
         'target_key' => $target,
@@ -1145,7 +1214,7 @@ function gig_profile_v2_bind(string $target, array $input, ?array $existingDoc):
         $data['document_mime'] = null;
         $data['document_path'] = null;
     }
-    return $data;
+    return gig_profile_v2_sanitize_location_fields($data);
 }
 
 function gig_profile_v2_store_file(int $userId, int $recordId, array $file): ?array

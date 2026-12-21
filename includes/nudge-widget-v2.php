@@ -2201,8 +2201,8 @@ window.PP2_LIVE = {
 
   function draftToLocState(d) {
     d = d || {};
-    return {
-      location_type: d.locationType || 'Dalam Negeri',
+    var base = {
+      location_type: d.locationType || '',
       province: d.province || '',
       city: d.city || '',
       district: d.district || '',
@@ -2211,6 +2211,12 @@ window.PP2_LIVE = {
       foreign_city: d.foreignCity || '',
       location_display: d.locationDisplay || ''
     };
+    if (window.GigPv2LocationPicker && GigPv2LocationPicker.resolveLocationType) {
+      base.location_type = GigPv2LocationPicker.resolveLocationType(base) || 'Dalam Negeri';
+    } else {
+      base.location_type = d.locationType || 'Dalam Negeri';
+    }
+    return base;
   }
 
   function applyLocStateToDraft(d, loc) {
@@ -2226,23 +2232,29 @@ window.PP2_LIVE = {
   }
 
   function validateDraftLocation(d, required) {
-    if (window.GigPv2LocationPicker && GigPv2LocationPicker.isForeignLegacy(draftToLocState(d))) {
-      return '';
+    if (window.GigPv2LocationPicker && GigPv2LocationPicker.validateLocation) {
+      return GigPv2LocationPicker.validateLocation(draftToLocState(d), required);
     }
     if (window.GigPv2LocationPicker) {
       return GigPv2LocationPicker.validateDomestic(draftToLocState(d), required);
     }
-    if (!required && !d.province && !d.city && !d.district && !d.village) return '';
+    if (!required && !d.province && !d.city && !d.district && !d.village && !d.country && !d.foreignCity) return '';
+    if (d.locationType === 'Luar Negeri' || (d.country && !d.province)) {
+      if (d.country) return '';
+      return required ? 'Silakan pilih lokasi negara.' : '';
+    }
     if (d.province && d.city && d.district && d.village) return '';
     return required
       ? 'Silakan pilih lokasi lengkap (Kelurahan/Desa, Kecamatan, Kabupaten/Kota, Provinsi).'
       : 'Lengkapi pemilihan lokasi hingga tingkat Kelurahan/Desa, atau kosongkan lokasi.';
   }
 
-  function renderLocationFieldsHtml(d) {
+  function renderLocationFieldsHtml(d, fieldOpts) {
+    fieldOpts = fieldOpts || {};
     var optional = state.activeTarget === 'education';
+  var showLocationType = !!fieldOpts.showLocationType;
     if (window.GigPv2LocationPicker && typeof GigPv2LocationPicker.fieldHtml === 'function') {
-      return GigPv2LocationPicker.fieldHtml('pp2LocFieldRoot', optional, false);
+      return GigPv2LocationPicker.fieldHtml('pp2LocFieldRoot', optional, false, { showLocationType: showLocationType });
     }
     return '';
   }
@@ -2628,7 +2640,7 @@ window.PP2_LIVE = {
         html += '<div class="pp2-inner-card">' +
           '<div class="pp2-inner-title">Lokasi &amp; Periode Kerja</div>' +
           '<div class="pp2-inner-sub">Lengkapi lokasi dan masa kerja sesuai riwayat yang Anda miliki.</div>' +
-          renderLocationFieldsHtml(d) +
+          renderLocationFieldsHtml(d, { showLocationType: true }) +
           buildMonthYearHtml('Tanggal Mulai', 'pp2WorkStartM', 'pp2WorkStartY', d.startMonth, d.startYear, true, false, false) +
           buildMonthYearHtml('Tanggal Berakhir', 'pp2WorkEndM', 'pp2WorkEndY', d.endMonth, d.endYear, !d.isCurrent, !!d.isCurrent, false) +
           '<label class="pp2-check-inline" style="display:inline-flex;align-items:center;gap:8px;font-size:0.8rem;font-weight:700;color:#1e293b;cursor:pointer;margin-top:2px;">' +
@@ -3214,7 +3226,14 @@ window.PP2_LIVE = {
   }
 
   function updateLocationDisplay(d) {
-    if (window.GigPv2LocationPicker && GigPv2LocationPicker.isForeignLegacy(draftToLocState(d))) {
+    var loc = draftToLocState(d);
+    if (window.GigPv2LocationPicker && loc.location_type === 'Luar Negeri') {
+      var fc = String(d.foreignCity || loc.foreign_city || '').trim();
+      var co = String(d.country || loc.country || '').trim();
+      d.locationDisplay = fc && co ? fc + ', ' + co : co;
+      return;
+    }
+    if (window.GigPv2LocationPicker && GigPv2LocationPicker.isForeignLegacy(loc)) {
       if (!d.locationDisplay) {
         d.locationDisplay = GigPv2LocationPicker.formatDisplay(d.foreignCity, '', '', d.country);
       }
@@ -3671,6 +3690,7 @@ window.PP2_LIVE = {
         function (next) { applyLocStateToDraft(d, next); },
         {
           optional: state.activeTarget === 'education',
+          showLocationType: state.activeTarget === 'work_experience',
           onChange: function (next) { applyLocStateToDraft(d, next); }
         }
       );

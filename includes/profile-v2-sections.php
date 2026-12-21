@@ -485,11 +485,6 @@ $pv2Doc = static function (array $row): string {
         <div class="pv2-field"><label>Tipe pekerjaan</label>
           <select class="pv2-control" name="work_type" data-field="work_type"><option value="">Pilih tipe pekerjaan</option><?php echo $pv2Opt(gig_profile_v2_work_types()); ?></select>
         </div>
-        <div class="pv2-grid">
-          <div class="pv2-field"><label>Tanggal mulai</label><?php echo $pv2MonthSelect('start_month'); ?><input class="pv2-control" type="number" min="1960" max="2035" name="start_year" data-field="start_year" placeholder="Tahun" /></div>
-          <div class="pv2-field" id="pv2WorkEnd"><label>Tanggal berakhir</label><?php echo $pv2MonthSelect('end_month'); ?><input class="pv2-control" type="number" min="1960" max="2035" name="end_year" data-field="end_year" placeholder="Tahun" /></div>
-        </div>
-        <label class="pv2-check"><input type="checkbox" name="is_current" value="1" data-field="is_current" /> Masih bekerja hingga sekarang</label>
       </div>
       <div data-pv2-panel="training" hidden>
         <div class="pv2-field"><label>Lembaga pelatihan</label><input class="pv2-control" name="issuer_name" data-field="issuer_name" /></div>
@@ -517,8 +512,15 @@ $pv2Doc = static function (array $row): string {
       </div>
 
       <div data-pv2-panel="location" hidden>
-        <p style="margin:0 0 8px;color:#64748b;font-size:0.82rem;font-weight:600;">Wilayah administratif Indonesia (Kemendagri) — pilih bertingkat dalam satu field.</p>
+        <p id="pv2LocHint" style="margin:0 0 8px;color:#64748b;font-size:0.82rem;font-weight:600;">Wilayah administratif Indonesia (Kemendagri) — pilih bertingkat dalam satu field.</p>
         <div id="pv2LocFieldWrap"><?php echo gig_profile_v2_location_field_html('pv2LocFieldRoot', false, true); ?></div>
+        <div id="pv2WorkDatesWrap" hidden>
+          <div class="pv2-grid" style="margin-top:14px;">
+            <div class="pv2-field"><label>Tanggal mulai</label><?php echo $pv2MonthSelect('start_month'); ?><input class="pv2-control" type="number" min="1960" max="2035" name="start_year" data-field="start_year" placeholder="Tahun" /></div>
+            <div class="pv2-field" id="pv2WorkEnd"><label>Tanggal berakhir</label><?php echo $pv2MonthSelect('end_month'); ?><input class="pv2-control" type="number" min="1960" max="2035" name="end_year" data-field="end_year" placeholder="Tahun" /></div>
+          </div>
+          <label class="pv2-check"><input type="checkbox" name="is_current" value="1" data-field="is_current" /> Masih bekerja hingga sekarang</label>
+        </div>
       </div>
       <datalist id="pv2LanguageList">
         <?php foreach (['Bahasa Indonesia', 'English (Bahasa Inggris)', 'Mandarin (Bahasa Mandarin)', 'Bahasa Jepang', 'Bahasa Korea', 'Bahasa Arab', 'Bahasa Jerman', 'Bahasa Prancis', 'Bahasa Jawa', 'Bahasa Sunda'] as $pv2Lang): ?>
@@ -588,8 +590,8 @@ $pv2Doc = static function (array $row): string {
   var pv2LocState = {};
   function readLocFromRow(row) {
     row = row || {};
-    return {
-      location_type: row.location_type || 'Dalam Negeri',
+    var base = {
+      location_type: row.location_type || '',
       province: row.province || '',
       city: row.city || '',
       district: row.district || '',
@@ -598,9 +600,22 @@ $pv2Doc = static function (array $row): string {
       foreign_city: row.foreign_city || '',
       location_display: row.location_display || ''
     };
+    if (window.GigPv2LocationPicker && typeof GigPv2LocationPicker.resolveLocationType === 'function') {
+      var resolved = GigPv2LocationPicker.resolveLocationType(base);
+      base.location_type = resolved || 'Dalam Negeri';
+    } else {
+      base.location_type = row.location_type || 'Dalam Negeri';
+    }
+    return base;
   }
   function refreshLocation(row, target) {
     pv2LocState = readLocFromRow(row);
+    var locHint = document.getElementById('pv2LocHint');
+    if (locHint) {
+      locHint.textContent = target === 'work_experience'
+        ? 'Pilih tipe lokasi, lalu lengkapi wilayah Indonesia atau negara dan kota untuk lokasi luar negeri.'
+        : 'Wilayah administratif Indonesia (Kemendagri) — pilih bertingkat dalam satu field.';
+    }
     var locRoot = document.getElementById('pv2LocFieldRoot');
     if (!locRoot || !window.GigPv2LocationPicker) return;
     var optional = target === 'education';
@@ -608,7 +623,11 @@ $pv2Doc = static function (array $row): string {
       locRoot,
       function () { return pv2LocState; },
       function (next) { pv2LocState = next; },
-      { optional: optional, onChange: function (next) { pv2LocState = next; } }
+      {
+        optional: optional,
+        showLocationType: target === 'work_experience',
+        onChange: function (next) { pv2LocState = next; }
+      }
     );
   }
   var backdrop = document.getElementById('pv2Backdrop');
@@ -719,6 +738,10 @@ $pv2Doc = static function (array $row): string {
     document.querySelectorAll('[data-pv2-panel]').forEach(function (panel) {
       panel.hidden = panelsFor(target).indexOf(panel.getAttribute('data-pv2-panel')) === -1;
     });
+    var workDatesWrap = document.getElementById('pv2WorkDatesWrap');
+    if (workDatesWrap) {
+      workDatesWrap.hidden = target !== 'work_experience';
+    }
     document.querySelectorAll('#pv2File').forEach(function (input) {
       input.accept = target === 'achievement' ? '.pdf,application/pdf' : '.jpg,.jpeg,.png,.pdf,image/jpeg,image/png,application/pdf';
     });

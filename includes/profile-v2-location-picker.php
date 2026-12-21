@@ -10,6 +10,10 @@ function gig_profile_v2_location_picker_assets(): void
         return;
     }
     $done = true;
+    if (!function_exists('gig_profile_v2_foreign_countries')) {
+        require_once __DIR__ . '/profile-v2.php';
+    }
+    $foreignCountries = gig_profile_v2_foreign_countries();
     ?>
 <style>
   .gig-pv2-loc-field { margin: 0; }
@@ -224,6 +228,58 @@ function gig_profile_v2_location_picker_assets(): void
     cursor: pointer;
     padding: 0;
   }
+  .gig-pv2-loc-type-wrap { margin: 0 0 12px; }
+  .gig-pv2-loc-type-title {
+    display: block;
+    margin-bottom: 8px;
+    font-size: 0.82rem;
+    font-weight: 600;
+    color: #334155;
+    line-height: 1.35;
+  }
+  .gig-pv2-loc-type-radios {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 18px;
+  }
+  .gig-pv2-loc-type-opt {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.86rem;
+    font-weight: 600;
+    color: #0f172a;
+    cursor: pointer;
+    user-select: none;
+  }
+  .gig-pv2-loc-type-opt input {
+    width: 18px;
+    height: 18px;
+    margin: 0;
+    accent-color: #0ea5e9;
+    cursor: pointer;
+  }
+  .gig-pv2-loc-foreign { margin-top: 2px; }
+  .gig-pv2-loc-foreign .gig-pv2-loc-sub-label {
+    display: block;
+    margin-bottom: 6px;
+    font-size: 0.82rem;
+    font-weight: 600;
+    color: #334155;
+  }
+  .gig-pv2-loc-foreign .gig-pv2-loc-sub-label + .gig-pv2-loc-control { margin-bottom: 12px; }
+  .gig-pv2-loc-control {
+    width: 100%;
+    min-height: 44px;
+    padding: 10px 12px;
+    border: 1px solid #cbd5e1;
+    border-radius: 10px;
+    background: #fff;
+    color: #0f172a;
+    font: inherit;
+    font-size: 0.86rem;
+  }
+  .gig-pv2-loc-control:focus { outline: 2px solid #0ea5e9; border-color: #0ea5e9; }
 </style>
 <div id="gigPv2LocModal" class="gig-pv2-loc-modal" hidden aria-hidden="true">
   <div class="gig-pv2-loc-sheet" role="dialog" aria-modal="true" aria-labelledby="gigPv2LocBreadcrumb">
@@ -246,6 +302,7 @@ function gig_profile_v2_location_picker_assets(): void
   if (global.GigPv2LocationPicker) return;
 
   var API_URL = <?php echo json_encode('wilayah-v2.php', JSON_UNESCAPED_UNICODE); ?>;
+  var FOREIGN_COUNTRIES = <?php echo json_encode($foreignCountries, JSON_UNESCAPED_UNICODE); ?>;
   var STEP_PROMPT = ['Pilih Provinsi', 'Pilih Kabupaten/Kota', 'Pilih Kecamatan', 'Pilih Kelurahan/Desa'];
 
   var modal = document.getElementById('gigPv2LocModal');
@@ -262,10 +319,42 @@ function gig_profile_v2_location_picker_assets(): void
     return [village, district, city, province].filter(function (x) { return x && String(x).trim() !== ''; }).join(', ');
   }
 
+  function resolveLocationType(sel) {
+    sel = sel || {};
+    var type = String(sel.location_type || '').trim();
+    if (type === 'Luar Negeri' || type === 'Dalam Negeri') return type;
+    var country = String(sel.country || '').trim();
+    var province = String(sel.province || '').trim();
+    var city = String(sel.city || '').trim();
+    if (country && !province) return 'Luar Negeri';
+    if (province || city) return 'Dalam Negeri';
+    return '';
+  }
+
   function isForeignLegacy(sel) {
     if (!sel) return false;
-    if (sel.location_type === 'Luar Negeri') return true;
+    if (resolveLocationType(sel) === 'Luar Negeri') return true;
     return !!(sel.country && String(sel.country).trim() !== '' && (!sel.province || String(sel.province).trim() === ''));
+  }
+
+  function clearIncompatibleLocation(sel, nextType) {
+    var out = cloneSel(sel);
+    out.location_type = nextType;
+    if (nextType === 'Luar Negeri') {
+      out.province = out.city = out.district = out.village = '';
+    } else {
+      out.country = out.foreign_city = '';
+    }
+    out.location_display = '';
+    return out;
+  }
+
+  function foreignCountryOptionsHtml(selected) {
+    selected = selected || '';
+    return '<option value="">Pilih Lokasi Negara</option>' + (FOREIGN_COUNTRIES || []).map(function (name) {
+      var safe = String(name).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+      return '<option value="' + safe + '"' + (name === selected ? ' selected' : '') + '>' + safe + '</option>';
+    }).join('');
   }
 
   function isCompleteDomestic(sel) {
@@ -484,7 +573,7 @@ function gig_profile_v2_location_picker_assets(): void
 
   function validateDomestic(sel, required) {
     sel = sel || {};
-    if (isForeignLegacy(sel)) return '';
+    if (resolveLocationType(sel) === 'Luar Negeri') return '';
     var empty = !sel.province && !sel.city && !sel.district && !sel.village;
     if (!required && empty) return '';
     if (isCompleteDomestic(sel)) return '';
@@ -497,16 +586,71 @@ function gig_profile_v2_location_picker_assets(): void
     return '';
   }
 
+  function validateForeign(sel, required) {
+    sel = sel || {};
+    var empty = !sel.country;
+    if (!required && empty) return '';
+    if (sel.country) return '';
+    return 'Silakan pilih lokasi negara.';
+  }
+
+  function foreignLocationDisplay(sel) {
+    sel = sel || {};
+    var country = String(sel.country || '').trim();
+    var city = String(sel.foreign_city || '').trim();
+    if (city && country) return city + ', ' + country;
+    return country;
+  }
+
+  function validateLocation(sel, required) {
+    sel = sel || {};
+    if (resolveLocationType(sel) === 'Luar Negeri') {
+      return validateForeign(sel, required);
+    }
+    return validateDomestic(sel, required);
+  }
+
+  function locationTypeRadiosBlock() {
+    return '<div class="gig-pv2-loc-type-wrap" data-gig-loc-type-wrap hidden>'
+      + '<span class="gig-pv2-loc-type-title">Tipe Lokasi <span class="pp2-req">*</span></span>'
+      + '<div class="gig-pv2-loc-type-radios">'
+      + '<label class="gig-pv2-loc-type-opt"><input type="radio" value="Dalam Negeri" data-gig-loc-type-radio /> Dalam Negeri</label>'
+      + '<label class="gig-pv2-loc-type-opt"><input type="radio" value="Luar Negeri" data-gig-loc-type-radio /> Luar Negeri</label>'
+      + '</div></div>';
+  }
+
+  function foreignFieldsBlock() {
+    return '<div class="gig-pv2-loc-foreign" data-gig-loc-foreign hidden>'
+      + '<select class="gig-pv2-loc-control" data-gig-loc-foreign-country aria-label="Lokasi">' + foreignCountryOptionsHtml('') + '</select>'
+      + '</div>';
+  }
+
   function syncRoot(root, getSel, setSel, options) {
     if (!root) return;
     options = options || {};
     var optional = !!options.optional;
+    var showLocationType = !!options.showLocationType;
     var legacyBox = root.querySelector('[data-gig-loc-legacy]');
     var pickerBox = root.querySelector('[data-gig-loc-picker]');
+    var foreignBox = root.querySelector('[data-gig-loc-foreign]');
+    var typeWrap = root.querySelector('[data-gig-loc-type-wrap]');
     var trigger = root.querySelector('[data-gig-loc-trigger]');
     var display = root.querySelector('[data-gig-loc-display]');
     var caption = root.querySelector('[data-gig-loc-caption]');
-    var sel = getSel() || {};
+    var sel = cloneSel(getSel() || {});
+    var resolvedType = resolveLocationType(sel);
+    if (resolvedType) {
+      sel.location_type = resolvedType;
+    } else if (showLocationType) {
+      sel.location_type = 'Dalam Negeri';
+    }
+
+    if (typeWrap) typeWrap.hidden = !showLocationType;
+  if (typeWrap && showLocationType) {
+      root.querySelectorAll('[data-gig-loc-type-radio]').forEach(function (radio) {
+        radio.checked = radio.value === sel.location_type;
+      });
+    }
 
     if (caption) {
       caption.innerHTML = optional
@@ -514,29 +658,54 @@ function gig_profile_v2_location_picker_assets(): void
         : 'Lokasi <span class="pp2-req">*</span>';
     }
 
-    function writeHidden() {
+    function writeHidden(current) {
+      current = current || sel;
       ['location_type', 'province', 'city', 'district', 'village', 'country', 'foreign_city'].forEach(function (key) {
         var input = root.querySelector('[data-gig-loc="' + key + '"]');
-        if (input) input.value = sel[key] == null ? '' : String(sel[key]);
+        if (input) input.value = current[key] == null ? '' : String(current[key]);
       });
     }
 
-    if (isForeignLegacy(sel)) {
+    var foreignLegacyReadonly = isForeignLegacy(sel) && !showLocationType;
+    var foreignEditable = showLocationType && sel.location_type === 'Luar Negeri';
+
+    if (foreignLegacyReadonly) {
       if (legacyBox) {
         legacyBox.hidden = false;
         var legText = legacyBox.querySelector('[data-gig-loc-legacy-text]');
         if (legText) {
           legText.textContent = sel.location_display
-            || formatDisplay(sel.foreign_city, '', '', sel.country)
+            || foreignLocationDisplay(sel)
             || 'Lokasi luar negeri tersimpan';
         }
       }
       if (pickerBox) pickerBox.hidden = true;
+      if (foreignBox) foreignBox.hidden = true;
       writeHidden();
       return;
     }
 
     if (legacyBox) legacyBox.hidden = true;
+
+    if (foreignEditable) {
+      if (pickerBox) pickerBox.hidden = true;
+      if (foreignBox) {
+        foreignBox.hidden = false;
+        var countryEl = foreignBox.querySelector('[data-gig-loc-foreign-country]');
+        if (countryEl && countryEl.options.length <= 1) {
+          countryEl.innerHTML = foreignCountryOptionsHtml(sel.country);
+        } else if (countryEl) {
+          countryEl.value = sel.country || '';
+        }
+      }
+      sel.foreign_city = '';
+      sel.location_display = foreignLocationDisplay(sel);
+      writeHidden();
+      setSel(sel);
+      return;
+    }
+
+    if (foreignBox) foreignBox.hidden = true;
     if (pickerBox) pickerBox.hidden = false;
 
     var complete = isCompleteDomestic(sel);
@@ -549,12 +718,11 @@ function gig_profile_v2_location_picker_assets(): void
         display.textContent = labelText;
         if (trigger) trigger.classList.remove('is-placeholder');
       } else {
-        display.textContent = optional ? 'Pilih lokasi (opsional)' : 'Pilih lokasi';
+        display.textContent = optional ? 'Pilih lokasi daerah' : 'Pilih lokasi daerah';
         if (trigger) trigger.classList.add('is-placeholder');
       }
     }
 
-    if (!sel.location_type) sel.location_type = 'Dalam Negeri';
     if (complete) {
       sel.location_display = formatDisplay(sel.village, sel.district, sel.city, sel.province);
     }
@@ -563,6 +731,30 @@ function gig_profile_v2_location_picker_assets(): void
 
     if (!root.__gigLocBound) {
       root.__gigLocBound = true;
+      root.addEventListener('change', function (event) {
+        var radio = event.target.closest('[data-gig-loc-type-radio]');
+        if (!radio || !root.contains(radio)) return;
+        var nextType = radio.value;
+        var cleared = clearIncompatibleLocation(getSel() || {}, nextType);
+        setSel(cleared);
+        if (typeof options.onChange === 'function') options.onChange(cleared);
+        syncRoot(root, getSel, setSel, options);
+      });
+      root.addEventListener('change', function (event) {
+        var countrySelect = event.target.closest('[data-gig-loc-foreign-country]');
+        if (!countrySelect || !root.contains(countrySelect)) return;
+        var box = root.querySelector('[data-gig-loc-foreign]');
+        if (!box || box.hidden) return;
+        var next = cloneSel(getSel() || {});
+        next.location_type = 'Luar Negeri';
+        next.country = countrySelect.value || '';
+        next.foreign_city = '';
+        next.province = next.city = next.district = next.village = '';
+        next.location_display = foreignLocationDisplay(next);
+        setSel(next);
+        writeHidden(next);
+        if (typeof options.onChange === 'function') options.onChange(next);
+      });
       root.addEventListener('click', function (event) {
         var btn = event.target.closest('[data-gig-loc-trigger]');
         if (!btn || !root.contains(btn)) return;
@@ -591,11 +783,14 @@ function gig_profile_v2_location_picker_assets(): void
     }
   }
 
-  function fieldHtml(id, optional, withNames) {
+  function fieldHtml(id, optional, withNames, fieldOptions) {
+    fieldOptions = fieldOptions || {};
     var nameAttr = function (field) {
       return withNames ? ' name="' + field + '"' : '';
     };
+    var placeholder = optional ? 'Pilih lokasi (opsional)' : 'Pilih lokasi daerah';
     return '<div class="gig-pv2-loc-field" id="' + id + '" data-gig-loc-root>'
+      + locationTypeRadiosBlock()
       + '<label class="gig-pv2-loc-caption" data-gig-loc-caption">' + (optional ? 'Lokasi <span class="pp2-opt">(opsional)</span>' : 'Lokasi <span class="pp2-req">*</span>') + '</label>'
       + '<input type="hidden"' + nameAttr('location_type') + ' value="Dalam Negeri" data-gig-loc="location_type" />'
       + '<input type="hidden"' + nameAttr('province') + ' data-gig-loc="province" />'
@@ -605,9 +800,10 @@ function gig_profile_v2_location_picker_assets(): void
       + '<input type="hidden"' + nameAttr('country') + ' data-gig-loc="country" />'
       + '<input type="hidden"' + nameAttr('foreign_city') + ' data-gig-loc="foreign_city" />'
       + '<div data-gig-loc-legacy hidden><div class="gig-pv2-loc-readonly" data-gig-loc-legacy-text"></div></div>'
+      + foreignFieldsBlock()
       + '<div data-gig-loc-picker>'
       + '<button type="button" class="gig-pv2-loc-trigger is-placeholder" data-gig-loc-trigger>'
-      + '<span class="gig-pv2-loc-value" data-gig-loc-display>' + (optional ? 'Pilih lokasi (opsional)' : 'Pilih lokasi') + '</span>'
+      + '<span class="gig-pv2-loc-value" data-gig-loc-display>' + placeholder + '</span>'
       + '<span class="gig-pv2-loc-chevron" aria-hidden="true">&#8250;</span>'
       + '</button></div></div>';
   }
@@ -694,10 +890,13 @@ function gig_profile_v2_location_picker_assets(): void
   global.GigPv2LocationPicker = {
     apiUrl: API_URL,
     source: <?php echo json_encode(GIG_WILAYAH_V2_SOURCE_LABEL, JSON_UNESCAPED_UNICODE); ?>,
+    foreignCountries: FOREIGN_COUNTRIES,
     formatDisplay: formatDisplay,
     isCompleteDomestic: isCompleteDomestic,
     isForeignLegacy: isForeignLegacy,
+    resolveLocationType: resolveLocationType,
     validateDomestic: validateDomestic,
+    validateLocation: validateLocation,
     syncRoot: syncRoot,
     fieldHtml: fieldHtml
   };
@@ -706,20 +905,37 @@ function gig_profile_v2_location_picker_assets(): void
     <?php
 }
 
+function gig_profile_v2_foreign_country_options_html(string $selected = ''): string
+{
+    if (!function_exists('gig_profile_v2_foreign_countries')) {
+        require_once __DIR__ . '/profile-v2.php';
+    }
+    $html = '<option value="">Pilih Lokasi Negara</option>';
+    foreach (gig_profile_v2_foreign_countries() as $country) {
+        $safe = htmlspecialchars($country, ENT_QUOTES, 'UTF-8');
+        $html .= '<option value="' . $safe . '"' . ($country === $selected ? ' selected' : '') . '>' . $safe . '</option>';
+    }
+    return $html;
+}
+
 function gig_profile_v2_location_field_html(string $elementId, bool $optional, bool $withFormNames = true): string
 {
     gig_profile_v2_location_picker_assets();
     $reqMark = $optional ? '(opsional)' : '*';
-    $reqClass = $optional ? 'gig-pv2-opt' : '';
-    $placeholder = $optional ? 'Pilih lokasi (opsional)' : 'Pilih lokasi';
+    $placeholder = $optional ? 'Pilih lokasi (opsional)' : 'Pilih lokasi daerah';
     $nameAttr = static function (string $field) use ($withFormNames): string {
         return $withFormNames ? ' name="' . $field . '"' : '';
     };
     $caption = $optional
         ? 'Lokasi <span class="gig-pv2-opt">(opsional)</span>'
         : 'Lokasi <span style="color:#dc2626;">' . htmlspecialchars($reqMark, ENT_QUOTES, 'UTF-8') . '</span>';
-
     return '<div class="gig-pv2-loc-field" id="' . htmlspecialchars($elementId, ENT_QUOTES, 'UTF-8') . '" data-gig-loc-root>'
+        . '<div class="gig-pv2-loc-type-wrap" data-gig-loc-type-wrap hidden>'
+        . '<span class="gig-pv2-loc-type-title">Tipe Lokasi <span style="color:#dc2626;">*</span></span>'
+        . '<div class="gig-pv2-loc-type-radios">'
+        . '<label class="gig-pv2-loc-type-opt"><input type="radio" value="Dalam Negeri" data-gig-loc-type-radio /> Dalam Negeri</label>'
+        . '<label class="gig-pv2-loc-type-opt"><input type="radio" value="Luar Negeri" data-gig-loc-type-radio /> Luar Negeri</label>'
+        . '</div></div>'
         . '<label class="gig-pv2-loc-caption" data-gig-loc-caption">' . $caption . '</label>'
         . '<input type="hidden"' . $nameAttr('location_type') . ' value="Dalam Negeri" data-gig-loc="location_type" />'
         . '<input type="hidden"' . $nameAttr('province') . ' data-gig-loc="province" />'
@@ -730,6 +946,9 @@ function gig_profile_v2_location_field_html(string $elementId, bool $optional, b
         . '<input type="hidden"' . $nameAttr('foreign_city') . ' data-gig-loc="foreign_city" />'
         . '<div data-gig-loc-legacy hidden>'
         . '<div class="gig-pv2-loc-readonly" data-gig-loc-legacy-text"></div>'
+        . '</div>'
+        . '<div class="gig-pv2-loc-foreign" data-gig-loc-foreign hidden>'
+        . '<select class="gig-pv2-loc-control" data-gig-loc-foreign-country aria-label="Lokasi">' . gig_profile_v2_foreign_country_options_html() . '</select>'
         . '</div>'
         . '<div data-gig-loc-picker>'
         . '<button type="button" class="gig-pv2-loc-trigger is-placeholder" data-gig-loc-trigger>'
