@@ -933,6 +933,16 @@ $pp2LanguageOptions = gig_profile_v2_language_options();
     font-size: 0.78rem;
     font-weight: 700;
   }
+  .pp2-alert-info .pp2-thanks-profile-link {
+    color: #1d4ed8;
+    font-weight: 800;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+  .pp2-alert-info .pp2-thanks-profile-link:hover,
+  .pp2-alert-info .pp2-thanks-profile-link:focus {
+    color: #1e40af;
+  }
   .pp2-footer .pp2-btn-random {
     flex: 1 1 100%;
   }
@@ -2900,6 +2910,9 @@ window.PP2_LIVE = {
       var thanksText = (state.thanksMessage && String(state.thanksMessage).trim())
         ? String(state.thanksMessage).trim()
         : thanksDefault;
+      if (thanksText === 'Baik, pertanyaan ini ditunda selama satu bulan.') {
+        thanksText = 'Jawaban Anda berhasil dicatat. Kami akan menanyakan kembali informasi ini bulan depan.';
+      }
       bodyEl.innerHTML =
         '<div class="pp2-inner-card">' +
           '<div class="pp2-thanks">' +
@@ -2907,7 +2920,7 @@ window.PP2_LIVE = {
             '<h3 class="pp2-thanks-title">Terima kasih!</h3>' +
             '<p class="pp2-thanks-msg">' + esc(thanksText) + '</p>' +
             (state.quotaReached
-              ? '<div class="pp2-alert-info" style="text-align:left;margin:0 0 16px;">Anda telah menyelesaikan pertanyaan hari ini. Pertanyaan berikutnya dapat tersedia mulai besok.</div>'
+              ? '<div class="pp2-alert-info" style="text-align:left;margin:0 0 16px;">Pertanyaan hari ini selesai. Lanjutkan besok atau <a class="pp2-thanks-profile-link" href="profil.php">lengkapi profil langsung di SIAPKerja</a>.</div>'
               : '') +
             '<button type="button" class="pp2-btn pp2-btn-primary" id="pp2ThanksCloseBtn" style="width:100%;padding:12px 18px;font-size:0.9rem;">Tutup</button>' +
           '</div>' +
@@ -3256,7 +3269,9 @@ window.PP2_LIVE = {
     clearActiveDraft();
     state.quotaReached = true;
     state.answeredTodayCount += 1;
-    state.thanksMessage = state.thanksMessage || 'Jawaban Anda telah disimpan. Sampai jumpa di pertanyaan berikutnya.';
+    state.thanksMessage = state.isEditingExisting
+      ? 'Informasi profil Anda berhasil diverifikasi.'
+      : 'Data profil berhasil disimpan.';
     state.screen = 'thanks';
     state.formError = '';
 
@@ -3514,7 +3529,7 @@ window.PP2_LIVE = {
         clearActiveDraft();
         state.quotaReached = true;
         state.answeredTodayCount += 1;
-        state.thanksMessage = 'Baik, pertanyaan ini ditunda selama satu bulan.';
+        state.thanksMessage = 'Jawaban Anda berhasil dicatat. Kami akan menanyakan kembali informasi ini bulan depan.';
         state.screen = 'thanks';
         logAction('Pilih "Belum memiliki" untuk ' + CATALOG[key].shortLabel + ' -> ditunda 1 bulan, tidak mengisi profil');
         renderAll();
